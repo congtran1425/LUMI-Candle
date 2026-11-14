@@ -1,0 +1,69 @@
+## ===================================================
+## .gitignore for ASP.NET Core MVC (LUMI Candle)
+## ===================================================
+
+# 1. Thư mục Build & File thực thi của .NET
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+TestResults/
+*.pdb
+*.x86.dll
+*.x64.dll
+
+# 2. Visual Studio & IDE Caches (Bắt buộc ignore)
+.vs/
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+*.userprefs
+*.launchSettings.json.user
+
+# Visual Studio Code & Rider
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.iml
+
+# 3. File cấu hình môi trường & Secret nhạy cảm
+# (Không commit file production hoặc cấu hình chứa password DB / API Key thanh toán)
+appsettings.Production.json
+appsettings.*.local.json
+*.env
+*.env.*
+
+# 4. Đặc thù dự án TMĐT: File uploads / Media do Admin & Khách hàng tải lên
+# (Không đưa ảnh sản phẩm upload lúc chạy web vào Git tránh phình to repo)
+wwwroot/uploads/*
+!wwwroot/uploads/.gitkeep
+wwwroot/images/products/*
+!wwwroot/images/products/.gitkeep
+
+# 5. Cơ sở dữ liệu cục bộ (Local Database / SQLite)
+*.mdf
+*.ldf
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# 6. Node / Frontend Tooling (nếu sau này dùng Tailwind, Webpack, npm...)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# 7. OS & File hệ thống
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
