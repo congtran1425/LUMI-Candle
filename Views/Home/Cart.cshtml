@@ -1,0 +1,79 @@
+@{
+    ViewData["Title"] = "Giỏ hàng";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page">
+    <div class="customer-width customer-content">
+        <header class="customer-heading">
+            <h1 class="customer-title">Giỏ hàng của bạn</h1>
+            <p class="customer-intro">Kiểm tra những mùi hương bạn đã chọn trước khi đặt hàng.</p>
+        </header>
+        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <span aria-hidden="true">/</span><span aria-current="page">Giỏ hàng</span>
+        </nav>
+
+        <div class="customer-order-layout">
+            <section class="customer-panel customer-panel-raised" aria-labelledby="cart-title">
+                <div class="customer-cart-header customer-panel-heading">
+                    <h2 id="cart-title" class="customer-section-title">Sản phẩm đã chọn</h2>
+                    <span id="cart-count" class="customer-note" role="status">0 sản phẩm</span>
+                </div>
+                <div id="cart-items" class="customer-cart-items"></div>
+                <div id="cart-empty" class="customer-cart-empty" hidden>
+                    <span class="cart-empty-icon" aria-hidden="true"><i class="fa-regular fa-heart"></i></span>
+                    <h3 class="customer-section-title mb-2">Giỏ hàng đang trống</h3>
+                    <p class="customer-note mb-3">Bạn chưa chọn sản phẩm nào. Hãy khám phá các mùi hương của LUMI nhé.</p>
+                    <a class="customer-button" asp-controller="Home" asp-action="Products">Khám phá sản phẩm</a>
+                </div>
+                <a id="cart-continue" class="customer-text-link d-inline-block mt-3" asp-controller="Home" asp-action="Products">
+                    <span aria-hidden="true">←</span> Tiếp tục mua sắm
+                </a>
+                <p id="cart-notice" class="customer-feedback" role="status"></p>
+                <noscript><p class="customer-note mt-3">Bật JavaScript để xem giỏ hàng.</p></noscript>
+            </section>
+
+            <aside class="customer-panel customer-panel-soft customer-sticky" aria-labelledby="cart-summary-title">
+                <h2 id="cart-summary-title" class="customer-section-title customer-panel-heading">Tóm tắt đơn hàng</h2>
+                <dl class="customer-order-totals">
+                    <div><dt>Tạm tính</dt><dd id="cart-subtotal">0đ</dd></div>
+                    <div><dt>Phí vận chuyển</dt><dd>Tính khi đặt hàng</dd></div>
+                    <div class="customer-order-total"><dt>Tổng cộng</dt><dd id="cart-total">0đ</dd></div>
+                </dl>
+                <p class="customer-note mb-3">Phí vận chuyển sẽ được xác nhận khi cửa hàng tiếp nhận đơn hàng.</p>
+                <form asp-controller="Home" asp-action="Checkout" method="get">
+                    <button id="cart-checkout" class="customer-button w-100" type="submit" disabled>Tiến hành đặt hàng</button>
+                </form>
+            </aside>
+        </div>
+    </div>
+</div>
+
+<template id="cart-item-template">
+    <article class="customer-cart-item">
+        <div class="customer-cart-image"><img alt="" width="84" height="98" loading="lazy" hidden /></div>
+        <div class="customer-cart-info">
+            <h3 class="customer-cart-name"></h3>
+            <p class="customer-note" data-line-variant></p>
+            <p class="customer-note" data-line-price></p>
+            <div class="customer-quantity mt-2">
+                <button type="button" data-quantity="-1" aria-label="Giảm số lượng">−</button>
+                <output aria-label="Số lượng"></output>
+                <button type="button" data-quantity="1" aria-label="Tăng số lượng">+</button>
+            </div>
+        </div>
+        <div class="customer-cart-actions">
+            <strong data-line-total></strong>
+            <button class="customer-remove" type="button" data-remove>Xóa</button>
+        </div>
+    </article>
+</template>
+
+@section Scripts {
+    <script type="module" src="~/js/customer/cart.js" asp-append-version="true"></script>
+}

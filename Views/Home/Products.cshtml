@@ -1,0 +1,83 @@
+@model IReadOnlyList<CustomerProduct>
+@{
+    ViewData["Title"] = "Sản phẩm";
+
+    var scents = new (string Group, string Label)[]
+    {
+        ("", "Tất cả mùi hương"),
+        ("Lavender", "Lavender (Thư giãn)"),
+        ("Vanilla", "Vanilla (Ngọt ấm)"),
+        ("Rose", "Rose (Hoa hồng)"),
+        ("Citrus", "Citrus & Trà (Tươi mát)"),
+        ("Coffee", "Coffee (Tỉnh táo)"),
+        ("Sandalwood", "Sandalwood (Hương gỗ)"),
+        ("Gift Set", "Bộ quà tặng")
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/catalog.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page">
+    <div class="customer-width customer-content customer-catalog">
+        <header class="customer-heading">
+            <h1 class="customer-title">Bộ Sưu Tập Nến Thơm Handmade</h1>
+            <p class="customer-intro">100% sáp đậu nành tự nhiên và tinh dầu thiên nhiên an toàn cho không gian sống</p>
+        </header>
+
+        <div class="catalog-toolbar">
+            <div class="catalog-search">
+                <label class="visually-hidden" for="catalog-search">Tìm kiếm tên nến, mùi hương</label>
+                <input type="search" id="catalog-search" class="form-control customer-control"
+                       placeholder="Tìm kiếm tên nến, mùi hương…" />
+            </div>
+            <div>
+                <label class="visually-hidden" for="catalog-sort">Sắp xếp sản phẩm</label>
+                <select id="catalog-sort" class="form-select customer-control">
+                    <option value="default">Sắp xếp mặc định</option>
+                    <option value="price-asc">Giá thấp đến cao</option>
+                    <option value="price-desc">Giá cao đến thấp</option>
+                </select>
+            </div>
+            <a class="customer-button customer-button-outline" asp-controller="Home" asp-action="Cart">
+                <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i> Giỏ hàng <span data-cart-count></span>
+            </a>
+        </div>
+
+        <div id="catalog-filters" class="catalog-filters" role="group" aria-label="Lọc theo nhóm hương">
+            @foreach (var scent in scents)
+            {
+                <button type="button" class="customer-chip" data-scent="@scent.Group"
+                        aria-pressed="@(scent.Group.Length == 0 ? "true" : "false")">@scent.Label</button>
+            }
+        </div>
+
+        <p id="catalog-count" class="catalog-count" role="status">Hiển thị @Model.Count sản phẩm</p>
+        <div id="catalog-empty" class="customer-panel text-center" hidden>
+            <h2 class="customer-section-title mb-2">Không tìm thấy sản phẩm phù hợp</h2>
+            <p class="customer-note">Vui lòng thử từ khóa khác hoặc chọn lại nhóm hương.</p>
+        </div>
+        <div id="catalog-grid" class="catalog-grid">
+            @foreach (var product in Model)
+            {
+                <article class="catalog-card" data-product-id="@product.Id" data-scent="@product.ScentGroup"
+                         data-price="@product.BasePrice" data-search="@($"{product.Name} {product.Sku} {product.ScentLabel} {product.Description}")">
+                    <a class="catalog-card-link" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
+                        <div class="catalog-image">
+                            <img src="@Url.Content(product.ImagePath)" alt="" width="576" height="576" loading="lazy" />
+                        </div>
+                        <p class="catalog-scent">@product.ScentGroup · @product.ScentLabel</p>
+                        <h2 class="catalog-name">@product.Name</h2>
+                        <p class="catalog-price">Từ @CustomerCatalog.FormatPrice(product.BasePrice)</p>
+                    </a>
+                </article>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script type="module" src="~/js/customer/products.js" asp-append-version="true"></script>
+}

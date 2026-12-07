@@ -1,0 +1,39 @@
+.customer-contact {
+    --support-sidebar: 350px;
+}
+
+.customer-contact-details {
+    display: grid;
+    gap: .875rem;
+    margin-bottom: 1.125rem;
+}
+
+.customer-contact-details dt {
+    color: var(--terracotta);
+    font-size: .76rem;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.customer-contact-details dd {
+    margin-top: .125rem;
+    font-size: .92rem;
+    overflow-wrap: anywhere;
+}
+
+.customer-contact-note {
+    margin-bottom: 1.25rem;
+    padding-top: .75rem;
+    border-top: 1px dashed var(--border-soft);
+}
+
+.customer-contact-submit {
+    justify-self: start;
+}
+
+@media (max-width: 768px) {
+    .customer-contact-submit {
+        width: 100%;
+    }
+}

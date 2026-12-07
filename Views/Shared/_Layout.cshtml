@@ -1,48 +1,143 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@{
+    var isHomePage = ViewData["IsHomePage"] is true;
+    var isAboutPage = ViewData["IsAboutPage"] is true;
+    var isContactPage = ViewData["IsContactPage"] is true;
+    var navbarClass = isHomePage ? "lumi-navbar-over-hero" : "";
+    var mainClass = isHomePage || isAboutPage ? "flex-grow-1" : "container flex-grow-1 py-4";
+}
+<!DOCTYPE html>
+<html lang="vi">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - LUMI_Candle</title>
-    <script type="importmap"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | LUMI Candle</title>
+    <link rel="icon" type="image/jpeg" href="~/images/lumi/logo.jpg" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@@400;500;600&family=Cormorant+Garamond:wght@@400;600;700&display=swap" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/LUMI_Candle.styles.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">LUMI_Candle</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+<body class="d-flex flex-column min-vh-100">
+    <header class="lumi-header position-relative">
+        <nav class="navbar navbar-expand-lg lumi-navbar @navbarClass" aria-label="Điều hướng chính">
+            <div class="container-fluid lumi-wide px-3 px-lg-4">
+                <a class="navbar-brand d-inline-flex align-items-center gap-2 me-auto me-lg-3"
+                   asp-controller="Home" asp-action="Index" aria-label="LUMI Candle — Trang chủ">
+                    <img src="~/images/lumi/logo.jpg" width="32" height="32" class="rounded-circle object-fit-cover"
+                         alt="" asp-append-version="true" />
+                    <span class="lumi-wordmark">LUMI</span>
+                </a>
+                <div class="lumi-header-actions d-flex align-items-center gap-1 gap-sm-2 order-lg-2 ms-lg-3">
+                    <button class="btn lumi-icon-button" type="button" aria-label="Tìm kiếm" disabled>
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    </button>
+                    <button class="btn lumi-icon-button" type="button" aria-label="Tài khoản" disabled>
+                        <i class="fa-regular fa-user" aria-hidden="true"></i>
+                    </button>
+                    <button class="btn lumi-icon-button position-relative" type="button" aria-label="Giỏ hàng, 0 sản phẩm" disabled>
+                        <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+                        <span class="lumi-cart-count badge rounded-pill position-absolute" aria-hidden="true">0</span>
+                    </button>
+                </div>
+                <button class="navbar-toggler ms-2" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#lumi-main-nav" aria-controls="lumi-main-nav"
+                        aria-expanded="false" aria-label="Bật hoặc tắt menu">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
+                <div class="collapse navbar-collapse justify-content-center" id="lumi-main-nav">
+                    <ul class="navbar-nav gap-lg-2 gap-xl-4 pt-2 pt-lg-0">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link @(isHomePage ? "active" : "")"
+                               aria-current="@(isHomePage ? "page" : null)"
+                               asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                            <a class="nav-link" asp-controller="Home" asp-action="Products">Sản phẩm</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(isAboutPage ? "active" : "")"
+                               aria-current="@(isAboutPage ? "page" : null)"
+                               asp-controller="Home" asp-action="About">Câu chuyện Lumi</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Home" asp-action="Index" asp-fragment="relax">Góc thư giãn</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(isContactPage ? "active" : "")"
+                               aria-current="@(isContactPage ? "page" : null)"
+                               asp-controller="Home" asp-action="Contact">Liên hệ</a>
                         </li>
                     </ul>
                 </div>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - LUMI_Candle - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <main id="main-content" class="@mainClass">
+        @RenderBody()
+    </main>
+
+    <footer class="lumi-footer position-relative overflow-hidden pt-4 pt-lg-5 pb-3" id="contact">
+        <div class="container-fluid lumi-wide position-relative z-1 px-3 px-lg-4">
+            <div class="row gy-4 gx-md-4 mb-4">
+                <div class="col-12 col-lg-4">
+                    <a class="lumi-footer-brand d-inline-flex align-items-baseline gap-2 text-decoration-none"
+                       asp-controller="Home" asp-action="Index" aria-label="LUMI Candle — Trang chủ">
+                        <span class="lumi-wordmark">LUMI</span>
+                        <span class="lumi-wordmark-caption">CANDLE</span>
+                    </a>
+                    <p class="my-3">Thắp sáng bình yên bên trong bạn.</p>
+                    <div class="d-flex gap-3">
+                        <button class="btn lumi-icon-button p-0" type="button" aria-label="Facebook" disabled>
+                            <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
+                        </button>
+                        <button class="btn lumi-icon-button p-0" type="button" aria-label="Instagram" disabled>
+                            <i class="fa-brands fa-instagram" aria-hidden="true"></i>
+                        </button>
+                        <button class="btn lumi-icon-button p-0" type="button" aria-label="Pinterest" disabled>
+                            <i class="fa-brands fa-pinterest-p" aria-hidden="true"></i>
+                        </button>
+                        <button class="btn lumi-icon-button p-0" type="button" aria-label="YouTube" disabled>
+                            <i class="fa-brands fa-youtube" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <h2 class="h6 mb-3">Danh mục</h2>
+                    <ul class="list-unstyled d-grid gap-2 mb-0">
+                        <li><a asp-controller="Home" asp-action="Index" asp-fragment="products">Sản phẩm</a></li>
+                        <li><a asp-controller="Home" asp-action="About">Câu chuyện Lumi</a></li>
+                        <li><a asp-controller="Home" asp-action="Index" asp-fragment="relax">Góc thư giãn</a></li>
+                        <li><a asp-controller="Home" asp-action="Contact">Liên hệ</a></li>
+                    </ul>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <h2 class="h6 mb-3">Hỗ trợ khách hàng</h2>
+                    <ul class="list-unstyled d-grid gap-2 mb-0">
+                        <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="mua-hang">Chính sách mua hàng</a></li>
+                        <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="doi-tra">Chính sách đổi trả</a></li>
+                        <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="giao-hang">Vận chuyển</a></li>
+                        <li>FAQ</li>
+                        <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="thong-tin">Chính sách bảo mật</a></li>
+                    </ul>
+                </div>
+                <div class="col-12 col-lg-3">
+                    <h2 class="h6 mb-3">Liên hệ với chúng tôi</h2>
+                    <ul class="list-unstyled d-grid gap-2 mb-0">
+                        <li><i class="fa-regular fa-envelope fa-fw me-2" aria-hidden="true"></i>hello@lumi-candle.vn</li>
+                        <li><i class="fa-solid fa-phone fa-fw me-2" aria-hidden="true"></i>(+84) 123 456 789</li>
+                    </ul>
+                </div>
+            </div>
+            <p class="lumi-footer-note d-flex align-items-center gap-3 text-center mb-0">
+                © @DateTime.UtcNow.Year LUMI-CANDLE. All rights reserved.
+            </p>
         </div>
     </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

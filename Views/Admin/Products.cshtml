@@ -1,0 +1,130 @@
+@{
+    ViewData["Title"] = "Quản lý sản phẩm";
+    var stats = new (string Label, string Id, string Icon)[]
+    {
+        ("Tổng sản phẩm", "products-total", "fa-box-open"),
+        ("Đang bán", "products-active", "fa-tags"),
+        ("Nhóm hương", "products-categories", "fa-layer-group")
+    };
+    string[] categories = ["Floral", "Sweet/Fruity", "Warm/Relaxing"];
+}
+
+<partial name="_Stats" model="stats" />
+
+<section class="card admin-card rounded-3" aria-labelledby="products-title">
+    <div class="card-body p-3 p-md-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 id="products-title" class="admin-section-title mb-0">Danh sách sản phẩm</h2>
+            <button id="product-add" class="btn lumi-btn-primary rounded-3" type="button"
+                    data-bs-toggle="modal" data-bs-target="#product-modal" disabled>
+                <i class="fa-solid fa-plus me-1" aria-hidden="true"></i> Thêm sản phẩm
+            </button>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-12 col-sm">
+                <label class="visually-hidden" for="product-search">Tìm mã hoặc tên sản phẩm</label>
+                <input class="form-control" id="product-search" type="search" placeholder="Tìm mã hoặc tên sản phẩm…" />
+            </div>
+            <div class="col-12 col-sm-5 col-lg-4">
+                <label class="visually-hidden" for="product-filter">Lọc theo nhóm hương</label>
+                <select class="form-select" id="product-filter">
+                    <option value="">Tất cả nhóm hương</option>
+                    @foreach (var category in categories)
+                    {
+                        <option value="@category">@category</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <p id="product-feedback" class="admin-feedback small" role="status"></p>
+        <p class="d-sm-none small text-body-secondary mb-2">Vuốt ngang bảng để xem thêm cột.</p>
+        <div class="table-responsive" role="region" aria-label="Bảng sản phẩm" tabindex="0">
+            <table class="table table-hover align-middle admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Mã sản phẩm</th>
+                        <th scope="col">Tên sản phẩm</th>
+                        <th scope="col">Nhóm hương</th>
+                        <th scope="col" class="text-end">Giá bán</th>
+                        <th scope="col" class="text-end">Tồn kho</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="product-table-body"></tbody>
+            </table>
+        </div>
+        <p id="product-count" class="small text-body-secondary mt-3 mb-0" role="status"></p>
+    </div>
+</section>
+
+<div id="product-modal" class="modal fade" tabindex="-1" aria-labelledby="product-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form id="product-form" class="modal-content">
+            <div class="modal-header">
+                <h2 id="product-modal-title" class="admin-section-title mb-0">Thêm sản phẩm</h2>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1" for="product-name">Tên sản phẩm</label>
+                        <input class="form-control" id="product-name" name="name" type="text" required />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1" for="product-category">Nhóm hương</label>
+                        <select class="form-select" id="product-category" name="category" required>
+                            <option value="">Chọn nhóm hương</option>
+                            @foreach (var category in categories)
+                            {
+                                <option value="@category">@category</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold mb-1" for="product-price">Giá bán (VNĐ)</label>
+                        <input class="form-control" id="product-price" name="price" type="number" min="0" step="1" required />
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold mb-1" for="product-stock">Số lượng tồn kho</label>
+                        <input class="form-control" id="product-stock" name="stock" type="number" min="0" step="1" required />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1" for="product-status">Trạng thái</label>
+                        <select class="form-select" id="product-status" name="status">
+                            <option value="active">Đang bán</option>
+                            <option value="inactive">Ngừng bán</option>
+                        </select>
+                    </div>
+                </div>
+                <p id="product-form-feedback" class="admin-feedback small text-danger" role="status"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn lumi-btn-outline rounded-3" type="button" data-bs-dismiss="modal">Hủy</button>
+                <button class="btn lumi-btn-primary rounded-3" type="submit">Lưu sản phẩm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<template id="product-row-template">
+    <tr>
+        <th scope="row" class="admin-code"></th>
+        <td class="admin-table-name fw-semibold"></td>
+        <td></td>
+        <td class="text-nowrap text-end"></td>
+        <td class="text-end"></td>
+        <td><span class="badge admin-status rounded-pill"></span></td>
+        <td>
+            <div class="d-flex flex-nowrap gap-1">
+                <button class="btn btn-link btn-sm link-offset-2" type="button"
+                        data-bs-toggle="modal" data-bs-target="#product-modal">Sửa</button>
+                <button class="btn btn-link btn-sm text-danger link-offset-2" type="button" data-delete-product>Xóa</button>
+            </div>
+        </td>
+    </tr>
+</template>
+
+@section Scripts {
+    <script type="module" src="~/js/admin/products.js" asp-append-version="true"></script>
+}

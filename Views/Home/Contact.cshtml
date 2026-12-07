@@ -1,0 +1,89 @@
+@{
+    ViewData["Title"] = "Liên hệ";
+    ViewData["IsContactPage"] = true;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/contact.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page">
+    <div class="customer-width customer-content customer-support customer-contact">
+        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <span aria-hidden="true">/</span><span aria-current="page">Liên hệ</span>
+        </nav>
+        <h1 class="customer-title">Liên hệ</h1>
+        <p class="customer-intro">
+            Bạn đang chọn mùi nến làm quà hay cần hỗ trợ về đơn hàng? Hãy để lại lời nhắn cho LUMI-CANDLE.
+        </p>
+
+        <div class="customer-support-layout">
+            <aside class="customer-panel customer-panel-soft customer-sticky" aria-labelledby="contact-details-title">
+                <h2 id="contact-details-title" class="customer-section-title customer-panel-heading">Thông tin cửa hàng</h2>
+                <dl class="customer-contact-details">
+                    <div>
+                        <dt>Điện thoại</dt>
+                        <dd>028 0000 0000</dd>
+                    </div>
+                    <div>
+                        <dt>Email</dt>
+                        <dd>chao@lumi-candle.example</dd>
+                    </div>
+                    <div>
+                        <dt>Địa chỉ</dt>
+                        <dd>279 Nguyễn Tri Phương, phường Diên Hồng, TP. Hồ Chí Minh</dd>
+                    </div>
+                </dl>
+                <p class="customer-contact-note customer-note">Thông tin liên hệ mẫu của đồ án.</p>
+                <a class="customer-button" asp-controller="Home" asp-action="Privacy" asp-fragment="mua-hang">
+                    Xem chính sách mua hàng <span aria-hidden="true">→</span>
+                </a>
+            </aside>
+
+            <section class="customer-panel customer-panel-raised" aria-labelledby="contact-form-title">
+                <h2 id="contact-form-title" class="customer-section-title mb-4">Gửi lời nhắn</h2>
+                <form id="contact-form" aria-labelledby="contact-form-title">
+                    <fieldset class="customer-fields" disabled>
+                        <div class="customer-field">
+                            <label for="contact-fullname">Họ và tên</label>
+                            <input class="form-control customer-control" id="contact-fullname" name="fullname" type="text"
+                                   autocomplete="name" required maxlength="100" />
+                        </div>
+                        <div class="customer-field">
+                            <label for="contact-email">Email liên hệ</label>
+                            <input class="form-control customer-control" id="contact-email" name="email" type="email"
+                                   autocomplete="email" required maxlength="254" />
+                        </div>
+                        <div class="customer-field">
+                            <label for="contact-topic">Chủ đề</label>
+                            <select class="form-select customer-control" id="contact-topic" name="topic" required>
+                                <option value="">Chọn chủ đề</option>
+                                <option value="scent">Tư vấn mùi hương</option>
+                                <option value="order">Đặt hàng và thanh toán</option>
+                                <option value="shipping">Giao hàng</option>
+                                <option value="returns">Đổi trả</option>
+                                <option value="other">Vấn đề khác</option>
+                            </select>
+                        </div>
+                        <div class="customer-field">
+                            <label for="contact-message">Nội dung</label>
+                            <textarea class="form-control customer-control" id="contact-message" name="message" rows="4"
+                                      required maxlength="2000" placeholder="Bạn muốn cửa hàng hỗ trợ điều gì?"></textarea>
+                        </div>
+                        <p id="contact-form-note" class="customer-note">Biểu mẫu mô phỏng. Bạn có thể dùng thông tin mẫu để thử.</p>
+                        <button class="customer-button customer-contact-submit" type="submit"
+                                aria-describedby="contact-form-note">Gửi lời nhắn</button>
+                    </fieldset>
+                    <p id="contact-status" class="customer-feedback" role="status"></p>
+                    <noscript><p class="customer-note mt-3">Bật JavaScript để thử biểu mẫu.</p></noscript>
+                </form>
+            </section>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/contact.js" asp-append-version="true"></script>
+}

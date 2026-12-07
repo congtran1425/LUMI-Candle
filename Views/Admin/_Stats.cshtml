@@ -1,0 +1,18 @@
+@model IReadOnlyList<(string Label, string Id, string Icon)>
+
+<section class="row row-cols-2 row-cols-xl-@(Model.Count) g-3 mb-4" aria-label="Số liệu tổng hợp">
+    @foreach (var stat in Model)
+    {
+        <div class="col">
+            <div class="card admin-card h-100 rounded-3">
+                <div class="card-body px-3 py-3 px-md-4">
+                    <p class="d-flex align-items-center gap-2 text-body-secondary small mb-2">
+                        <i class="fa-solid @stat.Icon fa-fw" aria-hidden="true"></i>
+                        <span>@stat.Label</span>
+                    </p>
+                    <p id="@stat.Id" class="admin-stat-value mb-0">0</p>
+                </div>
+            </div>
+        </div>
+    }
+</section>

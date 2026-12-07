@@ -1,0 +1,142 @@
+@{
+    ViewData["Title"] = "Quản lý đơn hàng";
+    var stats = new (string Label, string Id, string Icon)[]
+    {
+        ("Tổng đơn hàng", "orders-total", "fa-bag-shopping"),
+        ("Chờ xác nhận", "orders-pending", "fa-clock"),
+        ("Đã hoàn thành", "orders-completed", "fa-circle-check")
+    };
+}
+
+<partial name="_Stats" model="stats" />
+
+<section class="card admin-card rounded-3" aria-labelledby="orders-title">
+    <div class="card-body p-3 p-md-4">
+        <h2 id="orders-title" class="admin-section-title mb-3">Danh sách đơn hàng</h2>
+        <div class="row g-2 mb-3">
+            <div class="col-12 col-sm">
+                <label class="visually-hidden" for="order-search">Tìm mã đơn hoặc tên khách hàng</label>
+                <input class="form-control" id="order-search" type="search" placeholder="Tìm mã đơn hoặc tên khách hàng…" />
+            </div>
+            <div class="col-12 col-sm-5 col-lg-4">
+                <label class="visually-hidden" for="order-filter">Lọc theo trạng thái</label>
+                <select class="form-select" id="order-filter">
+                    <option value="">Tất cả trạng thái</option>
+                </select>
+            </div>
+        </div>
+        <p id="order-feedback" class="admin-feedback small" role="status"></p>
+        <p class="d-sm-none small text-body-secondary mb-2">Vuốt ngang bảng để xem thêm cột.</p>
+        <div class="table-responsive" role="region" aria-label="Bảng đơn hàng" tabindex="0">
+            <table class="table table-hover align-middle admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Mã đơn</th>
+                        <th scope="col">Khách hàng</th>
+                        <th scope="col">Ngày đặt</th>
+                        <th scope="col" class="text-end">Số lượng</th>
+                        <th scope="col" class="text-end">Tổng tiền</th>
+                        <th scope="col">Thanh toán</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="order-table-body"></tbody>
+            </table>
+        </div>
+        <p id="order-count" class="small text-body-secondary mt-3 mb-0" role="status"></p>
+    </div>
+</section>
+
+<div id="order-modal" class="modal fade" tabindex="-1" aria-labelledby="order-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form id="order-form" class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 id="order-modal-title" class="admin-section-title mb-1">Chi tiết đơn hàng</h2>
+                    <p id="order-detail-id" class="small text-body-secondary mb-0"></p>
+                </div>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Đóng chi tiết đơn hàng"></button>
+            </div>
+            <div class="modal-body">
+                <h3 class="h6 mb-3">Thông tin khách hàng</h3>
+                <dl class="row g-3 mb-4">
+                    <div class="col-sm-6">
+                        <dt class="small fw-normal text-body-secondary">Họ và tên</dt>
+                        <dd id="order-detail-name" class="mb-0"></dd>
+                    </div>
+                    <div class="col-sm-6">
+                        <dt class="small fw-normal text-body-secondary">Số điện thoại</dt>
+                        <dd id="order-detail-phone" class="mb-0"></dd>
+                    </div>
+                    <div class="col-12">
+                        <dt class="small fw-normal text-body-secondary">Địa chỉ giao hàng</dt>
+                        <dd id="order-detail-address" class="mb-0"></dd>
+                    </div>
+                    <div class="col-sm-6">
+                        <dt class="small fw-normal text-body-secondary">Ngày đặt hàng</dt>
+                        <dd id="order-detail-date" class="mb-0"></dd>
+                    </div>
+                    <div class="col-sm-6">
+                        <dt class="small fw-normal text-body-secondary">Phương thức thanh toán</dt>
+                        <dd>Thanh toán khi nhận hàng (COD)</dd>
+                    </div>
+                </dl>
+
+                <h3 class="h6 mb-3">Sản phẩm trong đơn hàng</h3>
+                <div class="table-responsive" role="region" aria-label="Sản phẩm trong đơn hàng" tabindex="0">
+                    <table class="table align-middle admin-table admin-detail-table mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Sản phẩm</th>
+                                <th scope="col" class="text-end">Đơn giá</th>
+                                <th scope="col" class="text-end">Số lượng</th>
+                                <th scope="col" class="text-end">Thành tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody id="order-detail-items"></tbody>
+                    </table>
+                </div>
+                <p class="d-flex flex-wrap justify-content-between gap-2 mt-3 mb-4">
+                    <span>Tổng thanh toán</span><strong id="order-detail-total"></strong>
+                </p>
+                <label class="form-label small fw-semibold mb-1" for="order-status">Trạng thái đơn hàng</label>
+                <select class="form-select" id="order-status" name="status" required></select>
+                <p id="order-form-feedback" class="admin-feedback small text-danger" role="status"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn lumi-btn-outline rounded-3" type="button" data-bs-dismiss="modal">Đóng</button>
+                <button class="btn lumi-btn-primary rounded-3" type="submit">Cập nhật trạng thái</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<template id="order-row-template">
+    <tr>
+        <th scope="row" class="admin-code"></th>
+        <td class="admin-table-name fw-semibold"></td>
+        <td class="text-nowrap"></td>
+        <td class="text-end"></td>
+        <td class="text-nowrap text-end fw-semibold"></td>
+        <td>COD</td>
+        <td><span class="badge admin-status rounded-pill"></span></td>
+        <td>
+            <button class="btn btn-link btn-sm text-nowrap link-offset-2" type="button"
+                    data-bs-toggle="modal" data-bs-target="#order-modal">Chi tiết</button>
+        </td>
+    </tr>
+</template>
+
+<template id="order-item-template">
+    <tr>
+        <th scope="row" class="fw-normal"></th>
+        <td class="text-nowrap text-end"></td>
+        <td class="text-end"></td>
+        <td class="text-nowrap text-end"></td>
+    </tr>
+</template>
+
+@section Scripts {
+    <script type="module" src="~/js/admin/orders.js" asp-append-version="true"></script>
+}

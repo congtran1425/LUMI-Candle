@@ -1,6 +1,78 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
-}
-<h1>@ViewData["Title"]</h1>
+@{
+    ViewData["Title"] = "Chính sách";
 
-<p>Use this page to detail your site's privacy policy.</p>
+    var policies = new (string Id, string Title, string Content, string Topic)[]
+    {
+        (
+            "mua-hang",
+            "Mua hàng và thanh toán",
+            "Chọn mùi hương, số lượng rồi thêm nến vào giỏ. Trước khi xác nhận, kiểm tra sản phẩm, tổng tiền, số điện thoại và địa chỉ nhận hàng. Cửa hàng áp dụng thanh toán khi nhận hàng (COD).",
+            "order"
+        ),
+        (
+            "giao-hang",
+            "Giao hàng",
+            "Nến được bọc chống va đập trước khi đóng hộp. Thời gian giao dự kiến từ 2–5 ngày làm việc sau khi xác nhận đơn, tùy khu vực. Nếu cần đổi địa chỉ, hãy liên hệ trước khi đơn được bàn giao cho bên vận chuyển.",
+            "shipping"
+        ),
+        (
+            "doi-tra",
+            "Đổi trả sản phẩm",
+            "Nếu nhận sai mùi hương, thiếu sản phẩm hoặc hũ nến bị vỡ khi giao, hãy liên hệ trong vòng 48 giờ kể từ khi nhận hàng. Cung cấp mã đơn và mô tả tình trạng, giữ lại bao bì để cửa hàng đối chiếu và hướng dẫn đổi sản phẩm.",
+            "returns"
+        ),
+        (
+            "thong-tin",
+            "Thông tin khách hàng",
+            "Giỏ hàng và đơn đặt thử được lưu trong trình duyệt. Biểu mẫu liên hệ kiểm tra dữ liệu trên thiết bị và hiển thị thông báo mô phỏng. Bạn có thể dùng thông tin mẫu để trải nghiệm.",
+            "other"
+        )
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/privacy.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page">
+    <div class="customer-width customer-content customer-support">
+        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <span aria-hidden="true">/</span><span aria-current="page">Chính sách</span>
+        </nav>
+        <h1 class="customer-title">Chính sách</h1>
+        <p class="customer-intro">
+            Tìm hiểu cách đặt nến, nhận hàng và yêu cầu đổi trả. Các điều khoản dưới đây dùng cho cửa hàng mô phỏng của đồ án.
+        </p>
+
+        <div class="customer-support-layout">
+            <aside class="customer-panel customer-panel-soft customer-sticky" aria-labelledby="policy-support-title">
+                <h2 id="policy-support-title" class="customer-section-title mb-2">Bạn cần hỗ trợ?</h2>
+                <p class="customer-note mb-3">
+                    Nếu có thắc mắc về một đơn nến cụ thể, hãy ghi mã đơn trong lời nhắn để cửa hàng dễ đối chiếu.
+                </p>
+                <a class="customer-button" asp-controller="Home" asp-action="Contact">
+                    Liên hệ cửa hàng <span aria-hidden="true">→</span>
+                </a>
+            </aside>
+
+            <section id="customer-policies" class="customer-policies" aria-label="Các chính sách">
+                @foreach (var policy in policies)
+                {
+                    <details class="customer-policy" id="@policy.Id" open="@(policy.Id == "mua-hang")">
+                        <summary>@policy.Title</summary>
+                        <p>@policy.Content</p>
+                        <a class="customer-text-link" asp-controller="Home" asp-action="Contact" asp-route-topic="@policy.Topic">
+                            Hỏi về nội dung này <span aria-hidden="true">→</span>
+                        </a>
+                    </details>
+                }
+            </section>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/privacy.js" asp-append-version="true"></script>
+}

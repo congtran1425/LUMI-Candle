@@ -1,0 +1,94 @@
+@{
+    ViewData["Title"] = "Giới thiệu";
+    ViewData["IsAboutPage"] = true;
+
+    var process = new (string Title, string Description)[]
+    {
+        ("Select", "Finest natural ingredients."),
+        ("Pour", "Hand-poured in small batches."),
+        ("Illuminate", "Designed to cast a gentle light.")
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/about.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page lumi-about-page" lang="en">
+    <section class="hero-section" aria-labelledby="about-title">
+        <div class="hero-media">
+            <img src="~/images/lumi/about/banner.png" alt="" width="1493" height="640"
+                 fetchpriority="high" asp-append-version="true" />
+        </div>
+        <div class="hero-content customer-width">
+            <h1 class="hero-title" id="about-title">Crafting Light.<br />Igniting Calm.</h1>
+            <p class="hero-slogan">The Story of LUMI-CANDLE.</p>
+        </div>
+    </section>
+
+    <section class="essence-section customer-width" aria-labelledby="essence-title">
+        <div class="essence-layout">
+            <div class="essence-media">
+                <img src="~/images/lumi/about/essence.png" alt="Various LUMI candles on a shelf"
+                     width="1152" height="864" loading="lazy" asp-append-version="true" />
+            </div>
+            <div class="essence-content">
+                <h2 id="essence-title">Our Essence</h2>
+                <p>Born from a desire to bring warmth and tranquility into everyday spaces, LUMI-CANDLE is a journey of scent and self-discovery.</p>
+                <p>We believe in mindful moments, handcrafted quality, and the power of a simple flame to transform a room and a mood.</p>
+                <ul class="ps-0">
+                    <li>Mindfully Sourced Ingredients</li>
+                    <li>Artisanal Craftsmanship</li>
+                    <li>Sustainable Practices</li>
+                    <li>The Pursuit of Inner Peace</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section class="process-section customer-width" aria-labelledby="process-title">
+        <h2 id="process-title">Our Process</h2>
+        <div class="process-container">
+            @foreach (var step in process)
+            {
+                <article class="process-card">
+                    <div class="process-icon">
+                        <img src="~/images/lumi/about/process.jpg" alt="" width="72" height="72"
+                             loading="lazy" asp-append-version="true" />
+                    </div>
+                    <h3>@step.Title</h3>
+                    <p>@step.Description</p>
+                </article>
+            }
+        </div>
+    </section>
+
+    <section class="makers-section customer-width" aria-labelledby="makers-title">
+        <div class="makers-layout">
+            <div class="makers-content">
+                <h2 id="makers-title">Meet the Makers</h2>
+                <p>A dedicated team bringing light to your life.</p>
+            </div>
+            <div class="makers-media">
+                <img src="~/images/lumi/about/team.jpg" alt="The LUMI-CANDLE team"
+                     width="736" height="736" loading="lazy" asp-append-version="true" />
+            </div>
+        </div>
+    </section>
+
+    <section class="cta-section" aria-labelledby="about-collection-title">
+        <div class="cta-layout customer-width">
+            <div class="cta-content">
+                <h2 id="about-collection-title">Begin Your Journey<br />with LUMI.</h2>
+                <a class="about-collection-link" asp-controller="Home" asp-action="Products">
+                    Discover Our Collection
+                </a>
+            </div>
+            <div class="cta-media">
+                <img src="~/images/lumi/about/candle.jpg" alt="A lit LUMI candle"
+                     width="1024" height="1024" loading="lazy" asp-append-version="true" />
+            </div>
+        </div>
+    </section>
+</div>

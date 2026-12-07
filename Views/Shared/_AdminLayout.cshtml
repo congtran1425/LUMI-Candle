@@ -1,0 +1,96 @@
+@inject AdminAccessOptions AdminAccess
+@{
+    var action = ViewContext.RouteData.Values["action"] as string;
+    var isLogin = action == "Login";
+    var navigation = new (string Action, string Label, string Icon)[]
+    {
+        ("Dashboard", "Tổng quan", "fa-table-columns"),
+        ("Products", "Sản phẩm", "fa-box-open"),
+        ("Orders", "Đơn hàng", "fa-bag-shopping")
+    };
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | Quản trị LUMI Candle</title>
+    <link rel="icon" type="image/jpeg" href="~/images/lumi/logo.jpg" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@@400;500;600&family=Cormorant+Garamond:wght@@400;600;700&display=swap" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+</head>
+<body class="admin-app">
+    @if (isLogin)
+    {
+        <main class="admin-login d-grid align-items-center px-3 py-4">
+            @RenderBody()
+        </main>
+    }
+    else
+    {
+        <div class="admin-shell">
+            <aside class="admin-sidebar px-3 py-3 py-lg-4">
+                <a class="admin-brand d-inline-flex align-items-center gap-2 text-decoration-none"
+                   asp-controller="Admin" asp-action="Dashboard" aria-label="LUMI Candle — Tổng quan quản trị">
+                    <img src="~/images/lumi/logo.jpg" alt="" width="36" height="36"
+                         class="rounded-circle object-fit-cover" asp-append-version="true" />
+                    <span class="lumi-wordmark">LUMI</span>
+                </a>
+                <nav class="admin-nav" aria-label="Điều hướng quản trị">
+                    @foreach (var item in navigation)
+                    {
+                        var isActive = action == item.Action;
+                        <a class="admin-nav-link @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)"
+                           asp-controller="Admin" asp-action="@item.Action">
+                            <i class="fa-solid @item.Icon fa-fw" aria-hidden="true"></i>
+                            <span>@item.Label</span>
+                        </a>
+                    }
+                </nav>
+                @if (AdminAccess.RequireAuthentication)
+                {
+                    <form class="admin-sidebar-action" asp-controller="Admin" asp-action="Logout" method="post">
+                        <button class="admin-nav-link w-100" type="submit">
+                            <i class="fa-solid fa-right-from-bracket fa-fw" aria-hidden="true"></i>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <a class="admin-nav-link admin-sidebar-action" asp-controller="Home" asp-action="Index">
+                        <i class="fa-solid fa-house fa-fw" aria-hidden="true"></i>
+                        <span>Về trang chủ</span>
+                    </a>
+                }
+            </aside>
+
+            <main class="admin-content px-3 px-md-4 px-xl-5 py-4 py-xl-5">
+                <header class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-4">
+                    <div>
+                        <h1 class="admin-title mb-1">@ViewData["Title"]</h1>
+                        <p class="small text-body-secondary mb-0">Dữ liệu mẫu lưu trong tab này.</p>
+                    </div>
+                    @if (AdminAccess.RequireAuthentication)
+                    {
+                        <p class="admin-user d-none d-sm-flex align-items-center gap-2 rounded-pill small px-3 py-2 mb-0">
+                            <i class="fa-regular fa-circle-user" aria-hidden="true"></i>
+                            <span>@(User.Identity?.Name)</span>
+                        </p>
+                    }
+                </header>
+                <noscript><p class="alert alert-warning">Bật JavaScript để thao tác với dữ liệu mẫu.</p></noscript>
+                @RenderBody()
+            </main>
+        </div>
+    }
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

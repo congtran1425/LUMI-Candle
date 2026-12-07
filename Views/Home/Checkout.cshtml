@@ -1,0 +1,84 @@
+@{
+    ViewData["Title"] = "Đặt hàng";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page">
+    <div class="customer-width customer-content">
+        <header class="customer-heading">
+            <h1 class="customer-title">Thanh toán &amp; Đặt hàng</h1>
+            <p class="customer-intro">Đặt hàng mô phỏng. Bạn có thể dùng thông tin mẫu để thử.</p>
+        </header>
+        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Cart">Giỏ hàng</a>
+            <span aria-hidden="true">/</span><span aria-current="page">Đặt hàng</span>
+        </nav>
+
+        <div class="customer-order-layout">
+            <section class="customer-panel customer-panel-raised" aria-labelledby="checkout-title">
+                <h2 id="checkout-title" class="customer-section-title mb-3">Thông tin nhận hàng</h2>
+                <form id="checkout-form" method="post" aria-labelledby="checkout-title">
+                    <fieldset id="checkout-fields" class="customer-fields" disabled>
+                        <div class="customer-field">
+                            <label for="checkout-name">Họ và tên</label>
+                            <input class="form-control customer-control" id="checkout-name" name="fullname" type="text"
+                                   placeholder="Nguyễn Văn A" autocomplete="name" maxlength="100" required />
+                        </div>
+                        <div class="customer-field">
+                            <label for="checkout-phone">Số điện thoại</label>
+                            <input class="form-control customer-control" id="checkout-phone" name="phone" type="tel"
+                                   placeholder="Nhập số điện thoại" autocomplete="tel" maxlength="20" required />
+                        </div>
+                        <div class="customer-field">
+                            <label for="checkout-address">Địa chỉ nhận hàng</label>
+                            <textarea class="form-control customer-control" id="checkout-address" name="address" rows="4"
+                                      placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"
+                                      autocomplete="street-address" maxlength="500" required></textarea>
+                        </div>
+                        <div>
+                            <h3 class="customer-section-title mb-2">Phương thức thanh toán</h3>
+                            <label class="customer-payment" for="checkout-cod">
+                                <input id="checkout-cod" type="radio" name="payment" value="COD" checked />
+                                <span>
+                                    <strong>Thanh toán khi nhận hàng (COD)</strong>
+                                    <small>Thanh toán bằng tiền mặt khi nhận sản phẩm.</small>
+                                </span>
+                            </label>
+                        </div>
+                        <button id="checkout-submit" class="customer-button w-100" type="submit">Xác nhận đặt hàng</button>
+                    </fieldset>
+                </form>
+                <p id="checkout-notice" class="customer-feedback" role="status"></p>
+                <noscript><p class="customer-note mt-3">Bật JavaScript để thử đặt hàng.</p></noscript>
+            </section>
+
+            <aside class="customer-panel customer-panel-soft customer-sticky" aria-labelledby="checkout-summary-title">
+                <h2 id="checkout-summary-title" class="customer-section-title customer-panel-heading">Đơn hàng của bạn</h2>
+                <div id="checkout-items" class="customer-checkout-items"></div>
+                <p id="checkout-empty" class="customer-note" hidden>Giỏ hàng của bạn đang trống.</p>
+                <dl class="customer-order-totals">
+                    <div class="customer-order-total"><dt>Tổng thanh toán</dt><dd id="checkout-total">0đ</dd></div>
+                </dl>
+                <p class="customer-note">Phí vận chuyển sẽ được cửa hàng thông báo khi xác nhận đơn hàng.</p>
+            </aside>
+        </div>
+    </div>
+</div>
+
+<template id="checkout-item-template">
+    <div class="customer-checkout-item">
+        <div>
+            <p class="fw-semibold" data-line-name></p>
+            <p class="customer-note" data-line-details></p>
+        </div>
+        <strong data-line-total></strong>
+    </div>
+</template>
+
+@section Scripts {
+    <script type="module" src="~/js/customer/checkout.js" asp-append-version="true"></script>
+}

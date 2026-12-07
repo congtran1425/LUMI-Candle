@@ -1,0 +1,73 @@
+@model CustomerProduct
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/catalog.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page">
+    <div class="customer-width customer-content">
+        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a><span aria-hidden="true">/</span>
+            <a asp-controller="Home" asp-action="Products">Sản phẩm</a><span aria-hidden="true">/</span>
+            <span aria-current="page">@Model.Name</span>
+        </nav>
+
+        <div class="catalog-detail" id="catalog-detail" data-product-id="@Model.Id"
+             data-product-sku="@Model.Sku" data-product-name="@Model.Name">
+            <div class="catalog-detail-image customer-panel customer-panel-raised customer-sticky">
+                <img src="@Url.Content(Model.ImagePath)" alt="@Model.Name" width="576" height="576" fetchpriority="high" />
+            </div>
+            <div>
+                <div class="catalog-detail-meta">
+                    <span class="catalog-tag">@Model.ScentGroup · @Model.ScentLabel</span>
+                    <span class="catalog-sku">SKU @Model.Sku</span>
+                </div>
+                <h1 class="customer-title">@Model.Name</h1>
+                <p id="detail-price" class="catalog-detail-price" aria-live="polite">@CustomerCatalog.FormatPrice(Model.Variants[0].Price)</p>
+                <p class="customer-intro mb-4">@Model.Description</p>
+
+                <section class="catalog-notes" aria-labelledby="catalog-notes-title">
+                    <h2 id="catalog-notes-title">Cấu trúc tầng hương đặc trưng</h2>
+                    <ul class="list-unstyled mb-0">
+                        <li><strong>Hương đầu (Top)</strong> · @Model.Notes.Top</li>
+                        <li><strong>Hương giữa (Heart)</strong> · @Model.Notes.Heart</li>
+                        <li><strong>Hương cuối (Base)</strong> · @Model.Notes.Base</li>
+                    </ul>
+                </section>
+
+                <fieldset id="catalog-options" disabled>
+                    <legend class="catalog-option-label">Chọn phân loại</legend>
+                    <div id="catalog-variants" class="catalog-variants">
+                        @for (var index = 0; index < Model.Variants.Count; index++)
+                        {
+                            var variant = Model.Variants[index];
+                            <button type="button" class="customer-chip" data-variant="@variant.Name" data-price="@variant.Price"
+                                    aria-pressed="@(index == 0 ? "true" : "false")">@variant.Name</button>
+                        }
+                    </div>
+                    <span id="detail-quantity-label" class="catalog-option-label">Số lượng</span>
+                    <div class="catalog-purchase">
+                        <div class="customer-quantity" role="group" aria-labelledby="detail-quantity-label">
+                            <button type="button" id="detail-minus" aria-label="Giảm số lượng" disabled>−</button>
+                            <output id="detail-quantity" aria-label="Số lượng đã chọn">1</output>
+                            <button type="button" id="detail-plus" aria-label="Tăng số lượng">+</button>
+                        </div>
+                        <button type="button" id="detail-add" class="customer-button">Thêm vào giỏ hàng</button>
+                    </div>
+                </fieldset>
+                <a class="customer-text-link d-inline-block mt-3" asp-controller="Home" asp-action="Cart">
+                    Xem giỏ hàng <span data-cart-count></span> <span aria-hidden="true">→</span>
+                </a>
+                <p id="detail-notice" class="catalog-toast" role="status"></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script type="module" src="~/js/customer/product-detail.js" asp-append-version="true"></script>
+}

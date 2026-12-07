@@ -1,0 +1,87 @@
+@{
+    ViewData["Title"] = "Tổng quan";
+    var stats = new (string Label, string Id, string Icon)[]
+    {
+        ("Tổng doanh thu", "dashboard-revenue", "fa-wallet"),
+        ("Tổng đơn hàng", "dashboard-orders", "fa-bag-shopping"),
+        ("Tổng sản phẩm", "dashboard-products", "fa-box-open"),
+        ("Chờ xác nhận", "dashboard-pending", "fa-clock")
+    };
+}
+
+<partial name="_Stats" model="stats" />
+
+<div class="row g-3 mb-4">
+    <section class="col-12 col-xl-7" aria-labelledby="admin-revenue-title">
+        <div class="card admin-card h-100 rounded-3">
+            <div class="card-body p-3 p-md-4">
+                <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+                    <h2 id="admin-revenue-title" class="admin-section-title mb-0">Doanh thu theo tháng</h2>
+                    <p id="dashboard-revenue-year" class="small text-body-secondary mb-0"></p>
+                </div>
+                <p class="small text-body-secondary mb-3">Theo đơn hàng đã hoàn thành.</p>
+                <div id="dashboard-revenue-chart" class="admin-chart" role="list" aria-label="Doanh thu 12 tháng"></div>
+            </div>
+        </div>
+    </section>
+    <section class="col-12 col-xl-5" aria-labelledby="admin-status-title">
+        <div class="card admin-card h-100 rounded-3">
+            <div class="card-body p-3 p-md-4">
+                <h2 id="admin-status-title" class="admin-section-title mb-3">Tình trạng đơn hàng</h2>
+                <ul id="dashboard-order-statuses" class="list-group list-group-flush"></ul>
+            </div>
+        </div>
+    </section>
+</div>
+
+<section class="card admin-card rounded-3" aria-labelledby="recent-orders-title">
+    <div class="card-body p-3 p-md-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+            <h2 id="recent-orders-title" class="admin-section-title mb-0">Đơn hàng gần đây</h2>
+            <a class="small fw-semibold link-offset-3" asp-controller="Admin" asp-action="Orders">
+                Xem tất cả đơn hàng <span aria-hidden="true">→</span>
+            </a>
+        </div>
+        <div class="table-responsive" role="region" aria-label="Bảng đơn hàng gần đây" tabindex="0">
+            <table class="table table-hover align-middle admin-table mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Mã đơn</th>
+                        <th scope="col">Khách hàng</th>
+                        <th scope="col">Ngày đặt</th>
+                        <th scope="col" class="text-end">Tổng tiền</th>
+                        <th scope="col">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody id="dashboard-recent-orders"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<template id="dashboard-month-template">
+    <div class="admin-chart-column" role="listitem">
+        <div class="admin-chart-track" aria-hidden="true"><div class="admin-chart-bar"></div></div>
+        <span class="admin-chart-label" aria-hidden="true"></span>
+        <span class="visually-hidden"></span>
+    </div>
+</template>
+<template id="dashboard-status-template">
+    <li class="list-group-item d-flex align-items-center justify-content-between gap-2 px-0 py-2">
+        <span class="badge admin-status rounded-pill"></span>
+        <strong></strong>
+    </li>
+</template>
+<template id="dashboard-order-template">
+    <tr>
+        <th scope="row" class="admin-code"></th>
+        <td></td>
+        <td class="text-nowrap"></td>
+        <td class="text-nowrap text-end fw-semibold"></td>
+        <td><span class="badge admin-status rounded-pill"></span></td>
+    </tr>
+</template>
+
+@section Scripts {
+    <script type="module" src="~/js/admin/dashboard.js" asp-append-version="true"></script>
+}

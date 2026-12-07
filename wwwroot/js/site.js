@@ -1,4 +1,7 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+﻿const mainNav = document.getElementById('lumi-main-nav');
 
-// Write your JavaScript code.
+mainNav.addEventListener('click', event => {
+    if (event.target.closest('a') && mainNav.classList.contains('show')) {
+        bootstrap.Collapse.getInstance(mainNav)?.hide();
+    }
+});

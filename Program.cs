@@ -1,7 +1,32 @@
+using LUMI_Candle.Controllers;
+using LUMI_Candle.Models;
+
 var builder = WebApplication.CreateBuilder(args);
+var adminAccess = new AdminAccessOptions(
+    RequireAuthentication: !builder.Environment.IsDevelopment() ||
+                           builder.Configuration.GetValue("Admin:RequireAuthentication", true));
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton(adminAccess);
+builder.Services.AddAuthentication()
+    .AddCookie(AdminController.AuthenticationScheme, options =>
+    {
+        options.LoginPath = "/Admin/Login";
+    });
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AdminController.AccessPolicy, policy =>
+    {
+        if (adminAccess.RequireAuthentication)
+        {
+            policy.AddAuthenticationSchemes(AdminController.AuthenticationScheme)
+                  .RequireAuthenticatedUser();
+        }
+        else
+        {
+            policy.RequireAssertion(_ => true);
+        }
+    });
 
 var app = builder.Build();
 
@@ -16,6 +41,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
