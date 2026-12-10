@@ -1,4 +1,6 @@
-import { cartItemKey, cartTotals, formatPrice, updateCart, watchCart } from './storage.js';
+import { loadJson } from '../store-api.js';
+import { cartLineForVariant, resolveCart, showLineStatus } from './cart-catalog.js';
+import { canRetryCheckout, cartItemKey, cartTotals, formatPrice, lineTotal, readCart, updateCart, watchCart } from './storage.js';
 
 const items = document.getElementById('cart-items');
 const itemTemplate = document.getElementById('cart-item-template').content.firstElementChild;
@@ -9,29 +11,34 @@ const subtotal = document.getElementById('cart-subtotal');
 const total = document.getElementById('cart-total');
 const checkoutButton = document.getElementById('cart-checkout');
 const notice = document.getElementById('cart-notice');
+const availability = document.getElementById('cart-availability');
+const catalogUrl = items.dataset.catalogUrl;
+let catalog;
+let catalogMessage = catalogUrl ? 'Đang kiểm tra giá và tồn kho.' : '';
 
-async function changeItem(key, amount, action) {
+async function changeItem(key, change, action, focusSelector) {
+    const restoreFocus = document.activeElement === action;
     try {
         const cart = await updateCart(current => {
-            const index = current.findIndex(line => cartItemKey(line) === key);
+            const lines = resolveCart(current, catalog).cart;
+            const index = lines.findIndex(line => cartItemKey(line) === key);
             if (index !== -1) {
-                const quantity = current[index].quantity + (amount ?? 0);
-                if (amount === null || quantity <= 0) {
-                    current.splice(index, 1);
+                const line = change(lines[index]);
+                if (line) {
+                    lines[index] = line;
                 } else {
-                    current[index].quantity = quantity;
+                    lines.splice(index, 1);
                 }
             }
-            return current;
+            return resolveCart(lines, catalog).cart;
         });
 
-        const restoreFocus = document.activeElement === action;
         notice.textContent = '';
         renderCart(cart);
 
         if (restoreFocus) {
             const row = items.querySelector(`[data-line-key="${CSS.escape(key)}"]`);
-            const next = row?.querySelector(amount === null ? '[data-remove]' : `[data-quantity="${amount}"]`);
+            const next = row?.querySelector(focusSelector);
             (next ?? items.querySelector('button') ?? emptyState.querySelector('a')).focus();
         }
     } catch {
@@ -40,16 +47,21 @@ async function changeItem(key, amount, action) {
 }
 
 function renderCart(cart) {
-    const totals = cartTotals(cart);
+    const quote = resolveCart(cart, catalog);
+    const totals = cartTotals(quote.cart);
     const empty = cart.length === 0;
     count.textContent = `${totals.quantity} sản phẩm`;
     subtotal.textContent = formatPrice(totals.subtotal);
     total.textContent = subtotal.textContent;
     emptyState.hidden = !empty;
     continueShopping.hidden = empty;
-    checkoutButton.disabled = empty;
+    const retry = canRetryCheckout(cart);
+    checkoutButton.disabled = empty || Boolean(catalogUrl && !quote.items && !retry);
+    availability.textContent = empty ? '' : catalogMessage ||
+        (catalogUrl && !quote.items && !retry ? 'Vui lòng xử lý các dòng cần điều chỉnh trước khi đặt hàng.' : '');
 
-    const rows = cart.map(line => {
+    const rows = quote.rows.map(entry => {
+        const { line, product, stock } = entry;
         const row = itemTemplate.cloneNode(true);
         const key = cartItemKey(line);
         row.dataset.lineKey = key;
@@ -62,14 +74,40 @@ function renderCart(cart) {
         row.querySelector('[data-line-variant]').textContent = line.variant;
         row.querySelector('[data-line-price]').textContent = `${formatPrice(line.price)} / sản phẩm`;
         row.querySelector('output').value = line.quantity;
-        row.querySelector('[data-line-total]').textContent = formatPrice(line.price * line.quantity);
+        row.querySelector('[data-line-total]').textContent = formatPrice(lineTotal(line));
+        showLineStatus(row.querySelector('[data-line-status]'), entry);
+
+        const replacement = row.querySelector('[data-replacement]');
+        if (product) {
+            replacement.hidden = false;
+            replacement.setAttribute('aria-label', 'Chọn lại phân loại cho ' + line.name);
+            const placeholder = new Option('Chọn lại phân loại', '', true, true);
+            placeholder.disabled = true;
+            const options = product.variants.map(variant => {
+                const option = new Option(variant.name + ' · ' + formatPrice(variant.price), variant.id);
+                option.disabled = variant.stock === 0 || variant.id === line.variantId;
+                return option;
+            });
+            replacement.replaceChildren(placeholder, ...options);
+            replacement.addEventListener('change', () => {
+                const variant = product.variants.find(option => option.id === Number(replacement.value));
+                if (variant) {
+                    return changeItem(key, saved => cartLineForVariant(saved, product, variant), replacement, '[data-remove]');
+                }
+            });
+        }
 
         for (const button of row.querySelectorAll('[data-quantity]')) {
-            button.addEventListener('click', () => changeItem(key, Number(button.dataset.quantity), button));
+            const amount = Number(button.dataset.quantity);
+            button.disabled = amount > 0 && (line.quantity >= Number.MAX_SAFE_INTEGER || (stock !== undefined && line.quantity >= stock));
+            button.addEventListener('click', () => changeItem(key, saved => {
+                const quantity = saved.quantity + amount;
+                return quantity > 0 ? { ...saved, quantity } : null;
+            }, button, `[data-quantity="${amount}"]`));
         }
         const remove = row.querySelector('[data-remove]');
         remove.setAttribute('aria-label', `Xóa ${line.name}${line.variant ? `, ${line.variant}` : ''}`);
-        remove.addEventListener('click', () => changeItem(key, null, remove));
+        remove.addEventListener('click', () => changeItem(key, () => null, remove, '[data-remove]'));
         return row;
     });
 
@@ -77,3 +115,23 @@ function renderCart(cart) {
 }
 
 watchCart(renderCart);
+
+if (catalogUrl) {
+    refreshCatalog();
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) {
+            refreshCatalog();
+        }
+    });
+}
+
+async function refreshCatalog() {
+    try {
+        catalog = await loadJson(catalogUrl);
+        catalogMessage = '';
+        renderCart(await updateCart(current => resolveCart(current, catalog).cart));
+    } catch {
+        catalogMessage = 'Chưa cập nhật được giá và tồn kho. Vui lòng tải lại trang.';
+        renderCart(readCart());
+    }
+}

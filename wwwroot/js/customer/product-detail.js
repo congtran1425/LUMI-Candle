@@ -4,6 +4,7 @@ const detail = document.getElementById('catalog-detail');
 const options = document.getElementById('catalog-options');
 const variants = Array.from(document.querySelectorAll('#catalog-variants [data-variant]'));
 const price = document.getElementById('detail-price');
+const stockLabel = document.getElementById('detail-stock');
 const quantityDisplay = document.getElementById('detail-quantity');
 const minus = document.getElementById('detail-minus');
 const plus = document.getElementById('detail-plus');
@@ -12,14 +13,16 @@ const notice = document.getElementById('detail-notice');
 const cartCount = document.querySelector('[data-cart-count]');
 
 const maxQuantity = 50;
-let selected = variants[0];
+let selected = variants.find(variant => !variant.disabled) ?? null;
 let quantity = 1;
 let noticeTimeout;
 
 function showQuantity() {
     quantityDisplay.value = quantity;
     minus.disabled = quantity <= 1;
-    plus.disabled = quantity >= maxQuantity;
+    const stock = selected ? Number(selected.dataset.stock) : 0;
+    plus.disabled = quantity >= maxQuantity || quantity >= stock;
+    add.disabled = !selected || stock <= 0;
 }
 
 function showCartCount(cart) {
@@ -34,10 +37,18 @@ function showMessage(message) {
 
 for (const variant of variants) {
     variant.addEventListener('click', () => {
+        if (variant.disabled) {
+            return;
+        }
         selected.setAttribute('aria-pressed', 'false');
         selected = variant;
+        quantity = 1;
         selected.setAttribute('aria-pressed', 'true');
-        price.textContent = formatPrice(Number(selected.dataset.price));
+        price.textContent = formatPrice(selected.dataset.price);
+        if (stockLabel) {
+            stockLabel.textContent = `Tồn kho: ${selected.dataset.stock}`;
+        }
+        showQuantity();
     });
 }
 
@@ -51,12 +62,17 @@ plus.addEventListener('click', () => {
 });
 
 add.addEventListener('click', async () => {
+    if (!selected) {
+        return;
+    }
+
     const line = {
         id: Number(detail.dataset.productId),
+        variantId: Number(selected.dataset.variantId) || null,
         sku: detail.dataset.productSku,
         name: detail.dataset.productName,
         variant: selected.dataset.variant,
-        price: Number(selected.dataset.price),
+        price: selected.dataset.price,
         quantity
     };
 
@@ -65,7 +81,8 @@ add.addEventListener('click', async () => {
         const cart = await updateCart(current => {
             const existing = current.find(item => cartItemKey(item) === cartItemKey(line));
             if (existing) {
-                existing.quantity += line.quantity;
+                const nextQuantity = existing.quantity + line.quantity;
+                Object.assign(existing, line, { quantity: nextQuantity });
             } else {
                 current.push(line);
             }
@@ -81,5 +98,14 @@ add.addEventListener('click', async () => {
 });
 
 showQuantity();
+for (const variant of variants) {
+    variant.setAttribute('aria-pressed', String(variant === selected));
+}
+if (selected) {
+    price.textContent = formatPrice(selected.dataset.price);
+}
+if (selected && stockLabel) {
+    stockLabel.textContent = `Tồn kho: ${selected.dataset.stock}`;
+}
 watchCart(showCartCount);
-options.disabled = false;
+options.disabled = selected === null;

@@ -24,7 +24,8 @@
                     <h2 id="cart-title" class="customer-section-title">Sản phẩm đã chọn</h2>
                     <span id="cart-count" class="customer-note" role="status">0 sản phẩm</span>
                 </div>
-                <div id="cart-items" class="customer-cart-items"></div>
+                <div id="cart-items" class="customer-cart-items"
+                     data-catalog-url="@(ViewData["UseDatabaseCheckout"] is true ? Url.Action("CheckoutCatalog") : null)"></div>
                 <div id="cart-empty" class="customer-cart-empty" hidden>
                     <span class="cart-empty-icon" aria-hidden="true"><i class="fa-regular fa-heart"></i></span>
                     <h3 class="customer-section-title mb-2">Giỏ hàng đang trống</h3>
@@ -35,6 +36,7 @@
                     <span aria-hidden="true">←</span> Tiếp tục mua sắm
                 </a>
                 <p id="cart-notice" class="customer-feedback" role="status"></p>
+                <p id="cart-availability" class="customer-note" role="status"></p>
                 <noscript><p class="customer-note mt-3">Bật JavaScript để xem giỏ hàng.</p></noscript>
             </section>
 
@@ -61,6 +63,8 @@
             <h3 class="customer-cart-name"></h3>
             <p class="customer-note" data-line-variant></p>
             <p class="customer-note" data-line-price></p>
+            <p class="customer-note" data-line-status hidden></p>
+            <select class="form-select customer-control mt-2" data-replacement aria-label="Chọn lại phân loại" hidden></select>
             <div class="customer-quantity mt-2">
                 <button type="button" data-quantity="-1" aria-label="Giảm số lượng">−</button>
                 <output aria-label="Số lượng"></output>
