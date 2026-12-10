@@ -1,21 +1,15 @@
-﻿@{
+﻿@model HomePageModel
+@{
     ViewData["Title"] = "Trang chủ";
     ViewData["IsHomePage"] = true;
 
-    var products = new (string Name, string ImageFile, string Price)[]
-    {
-        ("Nắng Trong Hiên", "CANDLE-COF-005.png", "680.000 VNĐ"),
-        ("Mộc An", "CANDLE-SAN-006.png", "720.000 VNĐ"),
-        ("Đêm Dịu", "CANDLE-BLD-009.png", "690.000 VNĐ"),
-        ("Vườn Tĩnh", "CANDLE-BLD-008.png", "750.000 VNĐ"),
-        ("Thu Êm", "CANDLE-BLD-007.png", "710.000 VNĐ")
-    };
+    var products = Model.FeaturedProducts;
     var previews = new (int Offset, string ClassName)[]
     {
-        (-2, "lumi-preview-far-start d-none d-lg-block"),
-        (2, "lumi-preview-far-end d-none d-lg-block"),
         (-1, "lumi-preview-start"),
-        (1, "lumi-preview-end")
+        (1, "lumi-preview-end"),
+        (-2, "lumi-preview-far-start d-none d-lg-block"),
+        (2, "lumi-preview-far-end d-none d-lg-block")
     };
 }
 
@@ -74,62 +68,81 @@
             <p class="lumi-eyebrow lumi-featured-eyebrow d-flex justify-content-center align-items-center gap-3 mb-2">Sản phẩm nổi bật</p>
             <h2 class="lumi-section-title mb-0" id="lumi-products-title">Chạm vào những dịu dàng</h2>
         </div>
-        <div class="carousel slide carousel-fade lumi-carousel mx-auto" id="lumi-products-carousel"
+        <div class="carousel slide carousel-fade lumi-carousel mx-auto" id="lumi-products-carousel" hidden="@(products.Count == 0)"
              role="group" aria-roledescription="băng chuyền" aria-label="Bộ sưu tập nến nổi bật">
             <div class="carousel-inner pt-2 pb-3">
-                @for (var index = 0; index < products.Length; index++)
+                @for (var index = 0; index < products.Count; index++)
                 {
                     var product = products[index];
+                    var shownPreviews = new HashSet<int> { index };
                     <div class="carousel-item @(index == 0 ? "active" : "")">
                         <div class="position-relative">
                             @foreach (var preview in previews)
                             {
-                                var image = products[(index + preview.Offset + products.Length) % products.Length].ImageFile;
+                                var previewIndex = (index + preview.Offset + products.Count * 2) % products.Count;
+                                var image = products[previewIndex].ImagePath;
+                                if (!shownPreviews.Add(previewIndex) || image.Length == 0)
+                                {
+                                    continue;
+                                }
                                 <img class="lumi-product-preview @preview.ClassName rounded-3 object-fit-cover"
-                                     src="@Url.Content($"~/images/lumi/{image}")" width="576" height="576"
+                                     src="@Url.Content(image)" width="576" height="576"
                                      alt="" loading="lazy" decoding="async" />
                             }
                             <article class="card lumi-product-card bg-transparent border-0 position-relative z-1 mx-auto text-center">
                                 <div class="ratio lumi-product-cover rounded-3 overflow-hidden">
-                                    <img class="object-fit-cover" src="@Url.Content($"~/images/lumi/{product.ImageFile}")"
-                                         width="576" height="576" alt="Nến @product.Name" loading="lazy" decoding="async" />
+                                    @if (product.ImagePath.Length > 0)
+                                    {
+                                        <img class="object-fit-cover" src="@Url.Content(product.ImagePath)"
+                                             width="576" height="576" alt="@product.Name" loading="lazy" decoding="async" />
+                                    }
                                 </div>
                                 <button class="btn lumi-wishlist position-absolute rounded-circle" type="button"
+                                        data-favorite-sku="@product.Sku" aria-pressed="false"
                                         aria-label="Yêu thích @product.Name" disabled>
                                     <i class="fa-regular fa-heart" aria-hidden="true"></i>
                                 </button>
                                 <div class="card-body px-0 pt-3 pb-0">
                                     <h3 class="h6 mb-1">@product.Name</h3>
-                                    <p class="lumi-product-price small mb-2">@product.Price</p>
-                                    <button class="btn btn-sm lumi-btn-outline rounded-pill px-3" type="button" disabled>
-                                        <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i> Thêm vào giỏ
-                                    </button>
+                                    <p class="lumi-product-price small mb-2">Từ @CustomerCatalog.FormatPrice(product.BasePrice)</p>
+                                    <a class="btn btn-sm lumi-btn-outline rounded-pill px-3"
+                                       asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
+                                        <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>
+                                        @(product.Variants.Any(variant => variant.Stock > 0) ? "Chọn biến thể" : "Xem sản phẩm")
+                                    </a>
                                 </div>
                             </article>
                         </div>
                     </div>
                 }
             </div>
-            <button class="carousel-control-prev lumi-carousel-control rounded-circle" type="button"
-                    data-bs-target="#lumi-products-carousel" data-bs-slide="prev">
-                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
-                <span class="visually-hidden">Sản phẩm trước</span>
-            </button>
-            <button class="carousel-control-next lumi-carousel-control rounded-circle" type="button"
-                    data-bs-target="#lumi-products-carousel" data-bs-slide="next">
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                <span class="visually-hidden">Sản phẩm tiếp theo</span>
-            </button>
-            <div class="carousel-indicators position-static m-0">
-                @for (var index = 0; index < products.Length; index++)
-                {
-                    <button type="button" data-bs-target="#lumi-products-carousel" data-bs-slide-to="@index"
-                            class="@(index == 0 ? "active" : "")" aria-current="@(index == 0 ? "true" : null)"
-                            aria-label="Xem nến @products[index].Name"></button>
-                }
-            </div>
+            @if (products.Count > 1)
+            {
+                <button class="carousel-control-prev lumi-carousel-control rounded-circle" type="button"
+                        data-bs-target="#lumi-products-carousel" data-bs-slide="prev">
+                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                    <span class="visually-hidden">Sản phẩm trước</span>
+                </button>
+                <button class="carousel-control-next lumi-carousel-control rounded-circle" type="button"
+                        data-bs-target="#lumi-products-carousel" data-bs-slide="next">
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                    <span class="visually-hidden">Sản phẩm tiếp theo</span>
+                </button>
+                <div class="carousel-indicators position-static m-0">
+                    @for (var index = 0; index < products.Count; index++)
+                    {
+                        <button type="button" data-bs-target="#lumi-products-carousel" data-bs-slide-to="@index"
+                                class="@(index == 0 ? "active" : "")" aria-current="@(index == 0 ? "true" : null)"
+                                aria-label="Xem @products[index].Name"></button>
+                    }
+                </div>
+            }
             <p class="visually-hidden mb-0" id="lumi-carousel-status" role="status"></p>
         </div>
+        @if (products.Count == 0)
+        {
+            <p class="text-center mb-0">Hiện chưa có sản phẩm đang bán.</p>
+        }
     </div>
 </section>
 
@@ -159,16 +172,21 @@
     <div class="container position-relative z-1 text-center">
         <h2 class="lumi-section-title mb-2" id="lumi-newsletter-title">Cùng Lumi lan tỏa bình yên</h2>
         <p class="small mb-3">Đăng ký để nhận những điều dịu dàng từ Lumi nhé!</p>
-        <fieldset class="lumi-newsletter-fields d-flex flex-column flex-sm-row gap-2 w-100 mx-auto" disabled>
-            <legend class="visually-hidden">Đăng ký nhận bản tin</legend>
-            <label class="visually-hidden" for="lumi-newsletter-email">Email của bạn</label>
-            <input class="form-control form-control-sm rounded-pill px-3" id="lumi-newsletter-email" type="email"
-                   placeholder="Nhập email của bạn..." autocomplete="email" />
-            <button class="btn lumi-btn-primary rounded-pill px-4 text-nowrap" type="button">Đăng ký</button>
-        </fieldset>
+        <form id="lumi-newsletter-form" method="post" action="@Url.Action("SubscribeNewsletter")"
+              data-enabled="@Model.CanSubscribe.ToString().ToLowerInvariant()">
+            @Html.AntiForgeryToken()
+            <fieldset class="lumi-newsletter-fields d-flex flex-column flex-sm-row gap-2 w-100 mx-auto" disabled>
+                <legend class="visually-hidden">Đăng ký nhận bản tin</legend>
+                <label class="visually-hidden" for="lumi-newsletter-email">Email của bạn</label>
+                <input class="form-control form-control-sm rounded-pill px-3" id="lumi-newsletter-email" name="email" type="email"
+                       placeholder="Nhập email của bạn..." autocomplete="email" maxlength="254" required />
+                <button class="btn lumi-btn-primary rounded-pill px-4 text-nowrap" type="submit">Đăng ký</button>
+            </fieldset>
+            <p id="lumi-newsletter-status" class="small mt-2 mb-0" role="status"></p>
+        </form>
     </div>
 </section>
 
 @section Scripts {
-    <script src="~/js/home.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/home.js" asp-append-version="true"></script>
 }

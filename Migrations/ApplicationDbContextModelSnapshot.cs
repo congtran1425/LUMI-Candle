@@ -22,6 +22,41 @@ namespace LUMI_Candle.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("LUMI_Candle.Models.ContactMessage", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("RequestId");
+
+                    b.HasIndex("ReceivedAt");
+
+                    b.ToTable("ContactMessages");
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.Category", b =>
                 {
                     b.Property<int>("CategoryId")
@@ -600,6 +635,28 @@ namespace LUMI_Candle.Migrations
                             IsActive = true,
                             Name = "Hương gỗ"
                         });
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.NewsletterSubscription", b =>
+                {
+                    b.Property<string>("EmailKey")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<DateTimeOffset>("RegisteredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("EmailKey");
+
+                    b.HasIndex("RegisteredAt");
+
+                    b.ToTable("NewsletterSubscriptions");
                 });
 
             modelBuilder.Entity("LUMI_Candle.Models.Database.OrderItem", b =>

@@ -1,30 +1,60 @@
+import { sendJson } from './store-api.js';
+
 const contactForm = document.getElementById('contact-form');
 const contactStatus = document.getElementById('contact-status');
-const { fullname, topic, message } = contactForm.elements;
+const fields = contactForm.querySelector('fieldset');
+const { fullname, email, topic, message } = contactForm.elements;
 const requestedTopic = new URLSearchParams(window.location.search).get('topic');
 
 if (Array.from(topic.options).some(option => option.value === requestedTopic)) {
     topic.value = requestedTopic;
 }
 
-contactForm.addEventListener('input', event => {
-    event.target.setCustomValidity('');
-    contactStatus.textContent = '';
-});
+if (contactForm.dataset.enabled === 'true') {
+    let pending;
+    fields.disabled = false;
 
-contactForm.addEventListener('submit', event => {
-    event.preventDefault();
+    contactForm.addEventListener('input', event => {
+        event.target.setCustomValidity('');
+        contactStatus.textContent = '';
+    });
 
-    for (const field of [fullname, message]) {
-        if (!field.value.trim()) {
-            field.setCustomValidity('Vui lòng nhập nội dung cho mục này.');
-            field.reportValidity();
+    contactForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (fields.disabled) {
             return;
         }
-    }
 
-    contactForm.reset();
-    contactStatus.textContent = 'Đã hoàn tất yêu cầu mô phỏng. Thông tin chỉ được xử lý trên trình duyệt.';
-});
+        for (const field of [fullname, message]) {
+            if (!field.value.trim()) {
+                field.setCustomValidity('Vui lòng nhập nội dung cho mục này.');
+                field.reportValidity();
+                return;
+            }
+        }
 
-contactForm.querySelector('fieldset').disabled = false;
+        const payload = {
+            fullName: fullname.value.trim(),
+            email: email.value.trim(),
+            topic: topic.value,
+            message: message.value.trim()
+        };
+        const signature = JSON.stringify(payload);
+
+        fields.disabled = true;
+        contactStatus.textContent = 'Đang gửi lời nhắn…';
+        try {
+            if (pending?.signature !== signature) {
+                pending = { signature, requestId: crypto.randomUUID() };
+            }
+            await sendJson(contactForm.action, contactForm, { ...payload, requestId: pending.requestId });
+            pending = undefined;
+            contactForm.reset();
+            contactStatus.textContent = 'Đã gửi lời nhắn. Quản trị viên có thể xem trong bản chạy thử.';
+        } catch (error) {
+            contactStatus.textContent = error.status ? error.message : 'Chưa nhận được phản hồi. Bạn có thể thử gửi lại.';
+        } finally {
+            fields.disabled = false;
+        }
+    });
+}

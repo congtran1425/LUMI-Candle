@@ -17,7 +17,7 @@ using Xunit;
 
 namespace LUMI_Candle.WebIntegrationTests;
 
-public sealed class CustomerAdminDatabaseFlowTests
+public sealed partial class CustomerAdminDatabaseFlowTests
 {
     [Fact]
     public async Task Customer_catalog_checkout_and_admin_order_lifecycle_share_the_database()
