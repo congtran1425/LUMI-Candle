@@ -60,6 +60,9 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
+        public IActionResult Profile() => View();
+
+        [HttpGet]
         public IActionResult Checkout()
         {
             ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;

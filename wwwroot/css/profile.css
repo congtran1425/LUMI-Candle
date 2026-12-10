@@ -1,0 +1,120 @@
+.lumi-profile-page {
+    --bg-cream: #fae8d5;
+    --bg-cream-soft: #f4ddc8;
+    --bg-card: #fffaf4;
+    --wine-dark: #633522;
+    --wine-mid: #784630;
+    --terracotta: #784630;
+    --accent-gold: #c58d60;
+    --text-main: #39271f;
+    --text-muted: #705748;
+    --text-light: #fff8f0;
+    --border-soft: rgb(99 53 34 / 18%);
+    --border-strong: rgb(99 53 34 / 34%);
+}
+
+.lumi-profile-shell {
+    --customer-width: 850px;
+}
+
+.lumi-profile-heading {
+    margin-bottom: 1.75rem;
+    padding-bottom: 1.25rem;
+}
+
+.lumi-profile-card {
+    padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.lumi-profile-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(1rem, 4vw, 2.5rem);
+    margin: 0;
+}
+
+.lumi-profile-details > div {
+    min-width: 0;
+    padding: 1rem .25rem;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.lumi-profile-details dt {
+    margin-bottom: .4rem;
+    color: var(--text-muted);
+    font-size: .76rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+}
+
+.lumi-profile-details dd {
+    color: var(--text-main);
+    font-size: .92rem;
+    overflow-wrap: anywhere;
+}
+
+.lumi-profile-address {
+    grid-column: 1 / -1;
+}
+
+.lumi-profile-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-top: 1.5rem;
+}
+
+.lumi-profile-actions .customer-button {
+    min-height: 44px;
+}
+
+.lumi-profile-form .customer-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.lumi-profile-form .customer-field {
+    min-width: 0;
+}
+
+.lumi-profile-address-input {
+    min-height: 7rem;
+    resize: vertical;
+}
+
+.lumi-profile-error {
+    margin: 0 !important;
+    color: #963a2d;
+    font-size: .8rem;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+.lumi-profile-form .customer-control[aria-invalid="true"] {
+    border-color: #963a2d;
+    box-shadow: 0 0 0 3px rgb(150 58 45 / 12%);
+}
+
+.lumi-profile-demo-note {
+    margin-top: 1rem !important;
+}
+
+.lumi-profile-feedback {
+    color: var(--wine-dark);
+}
+
+@media (max-width: 640px) {
+    .lumi-profile-details,
+    .lumi-profile-form .customer-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lumi-profile-address {
+        grid-column: auto;
+    }
+
+    .lumi-profile-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
