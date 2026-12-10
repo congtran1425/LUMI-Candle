@@ -1,0 +1,56 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace LUMI_Candle.Services;
+
+public sealed record AdminCatalogOption(int Id, string Name);
+
+public sealed record AdminCatalogVariant(int Id, string Name, string Price, int Stock, bool IsActive, byte[] RowVersion);
+
+public sealed record AdminCatalogProduct(int Id, string Sku, string Name, int CategoryId, int ScentGroupId,
+    string? Description, bool IsActive, DateTime? UpdatedAt, IReadOnlyList<AdminCatalogVariant> Variants);
+
+public sealed record AdminCatalog(IReadOnlyList<AdminCatalogOption> Categories,
+    IReadOnlyList<AdminCatalogOption> ScentGroups, IReadOnlyList<AdminCatalogProduct> Products);
+
+public sealed class SaveAdminProductRequest
+{
+    [Required, StringLength(50)]
+    public string Sku { get; init; } = string.Empty;
+
+    [Required, StringLength(150)]
+    public string Name { get; init; } = string.Empty;
+
+    [Range(1, int.MaxValue)]
+    public int CategoryId { get; init; }
+
+    [Range(1, int.MaxValue)]
+    public int ScentGroupId { get; init; }
+
+    public string? Description { get; init; }
+    public bool IsActive { get; init; } = true;
+    public DateTime? UpdatedAt { get; init; }
+
+    [Required]
+    public IReadOnlyList<SaveAdminVariantRequest> Variants { get; init; } = [];
+}
+
+public sealed class SaveAdminVariantRequest
+{
+    [Range(1, int.MaxValue)]
+    public int? Id { get; init; }
+
+    [Required, StringLength(100)]
+    public string Name { get; init; } = string.Empty;
+
+    [Required, JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public decimal? Price { get; init; }
+
+    [Range(0, int.MaxValue)]
+    public int? Stock { get; init; }
+
+    public bool IsActive { get; init; } = true;
+    public byte[]? RowVersion { get; init; }
+}
+
+public sealed record StopAdminProductRequest(DateTime? UpdatedAt);

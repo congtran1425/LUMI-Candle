@@ -1,11 +1,13 @@
+using System.Data;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace LUMI_Candle.Services;
 
-public sealed record CheckoutOrderLine(int VariantId, int Quantity);
+public sealed record CheckoutOrderLine(int VariantId, int Quantity, decimal? ExpectedUnitPrice = null);
 
 public sealed record CheckoutOrderRequest(
     Guid CheckoutRequestId,
@@ -13,7 +15,8 @@ public sealed record CheckoutOrderRequest(
     string Phone,
     string ShippingAddress,
     IReadOnlyCollection<CheckoutOrderLine> Items,
-    string? Note = null);
+    string? Note = null,
+    bool ReplayOnly = false);
 
 public interface IOrderService
 {
@@ -25,6 +28,9 @@ public interface IOrderService
 public sealed class OrderRequestConflictException(string message) : InvalidOperationException(message);
 public sealed class InsufficientStockException(int variantId) : InvalidOperationException($"Variant {variantId} is inactive or has insufficient stock.");
 public sealed class InvalidOrderTransitionException(string message) : InvalidOperationException(message);
+public sealed class CheckoutBusyException : InvalidOperationException;
+public sealed class CheckoutPriceChangedException : InvalidOperationException;
+public sealed class CheckoutReplayNotFoundException : InvalidOperationException;
 
 public sealed class OrderService(ApplicationDbContext db) : IOrderService
 {
@@ -32,23 +38,27 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
     {
         ValidateRequest(request);
         var quantities = request.Items.GroupBy(x => x.VariantId).ToDictionary(x => x.Key, x => x.Sum(line => line.Quantity));
+        var expectedPrices = request.Items.Where(x => x.ExpectedUnitPrice.HasValue)
+            .ToLookup(x => x.VariantId, x => x.ExpectedUnitPrice!.Value);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        await AcquireCheckoutLockAsync(transaction, request.CheckoutRequestId, cancellationToken);
         var existing = await db.Orders.AsNoTracking().Include(x => x.Items)
             .SingleOrDefaultAsync(x => x.CheckoutRequestId == request.CheckoutRequestId, cancellationToken);
         if (existing is not null)
         {
-            EnsureSameRequest(existing, request, quantities);
+            EnsureSameRequest(existing, request, quantities, expectedPrices);
             await transaction.RollbackAsync(cancellationToken);
             return existing;
         }
+        if (request.ReplayOnly)
+            throw new CheckoutReplayNotFoundException();
 
         var variants = await db.ProductVariants.AsNoTracking()
             .Where(x => quantities.Keys.Contains(x.VariantId) && x.IsActive && x.Product.IsActive)
             .Select(x => new
             {
                 x.VariantId,
-                x.ProductId,
                 ProductName = x.Product.Name,
                 ProductSku = x.Product.SKU,
                 VariantName = x.Name,
@@ -61,6 +71,9 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             var missingId = quantities.Keys.First(id => !variants.ContainsKey(id));
             throw new InsufficientStockException(missingId);
         }
+
+        if (expectedPrices.Any(group => group.Any(price => price != variants[group.Key].Price)))
+            throw new CheckoutPriceChangedException();
 
         var now = DateTime.UtcNow;
         var order = new Order
@@ -89,7 +102,13 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
                 };
             }).ToList()
         };
+        if (order.Items.Any(item => item.LineTotal > DatabaseMoney.Maximum))
+            throw new ArgumentException("Thành tiền của một dòng vượt giới hạn lưu trữ.", nameof(request));
+
         order.Subtotal = order.Items.Sum(x => x.LineTotal);
+        if (order.Subtotal > DatabaseMoney.Maximum)
+            throw new ArgumentException("Tiền hàng vượt giới hạn lưu trữ.", nameof(request));
+
         order.StatusHistories.Add(new OrderStatusHistory
         {
             OldStatus = null,
@@ -98,12 +117,14 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             Note = "Đơn COD được tạo."
         });
 
-        foreach (var pair in quantities)
+        foreach (var pair in quantities.OrderBy(pair => pair.Key))
         {
             var variantId = pair.Key;
             var quantity = pair.Value;
+            var price = variants[variantId].Price;
             var affected = await db.ProductVariants
-                .Where(x => x.VariantId == variantId && x.IsActive && x.Product.IsActive && x.Stock >= quantity)
+                .Where(x => x.VariantId == variantId && x.IsActive && x.Product.IsActive &&
+                            x.Stock >= quantity && x.Price == price)
                 .ExecuteUpdateAsync(update => update.SetProperty(x => x.Stock, x => x.Stock - quantity), cancellationToken);
             if (affected != 1)
             {
@@ -130,14 +151,14 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
                 throw;
             }
 
-            EnsureSameRequest(duplicate, request, quantities);
+            EnsureSameRequest(duplicate, request, quantities, expectedPrices);
             return duplicate;
         }
     }
 
     public async Task ConfirmAsync(int orderId, decimal shippingFee, string? note = null, CancellationToken cancellationToken = default)
     {
-        if (shippingFee < 0 || decimal.Truncate(shippingFee) != shippingFee)
+        if (!DatabaseMoney.IsWholeVnd(shippingFee))
         {
             throw new ArgumentOutOfRangeException(nameof(shippingFee), "Shipping fee must be a non-negative whole VND amount.");
         }
@@ -151,6 +172,9 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         }
 
         var total = pending.Subtotal + shippingFee;
+        if (total > DatabaseMoney.Maximum)
+            throw new ArgumentOutOfRangeException(nameof(shippingFee), "Tổng COD vượt giới hạn lưu trữ.");
+
         var now = DateTime.UtcNow;
         var affected = await db.Orders.Where(x => x.OrderId == orderId && x.Status == OrderStatuses.Pending)
             .ExecuteUpdateAsync(update => update
@@ -202,7 +226,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
 
         if (newStatus == OrderStatuses.Cancelled)
         {
-            foreach (var item in order.Items)
+            foreach (var item in order.Items.OrderBy(item => item.VariantId))
             {
                 await db.ProductVariants.Where(x => x.VariantId == item.VariantId)
                     .ExecuteUpdateAsync(update => update.SetProperty(x => x.Stock, x => x.Stock + item.Quantity), cancellationToken);
@@ -221,6 +245,30 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         await transaction.CommitAsync(cancellationToken);
     }
 
+    private async Task AcquireCheckoutLockAsync(IDbContextTransaction transaction, Guid requestId, CancellationToken cancellationToken)
+    {
+        // Acquire the per-request lock before checking for a replay or touching inventory.
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.Transaction = transaction.GetDbTransaction();
+        command.CommandText = """
+            DECLARE @result int;
+            EXEC @result = sys.sp_getapplock @Resource = @resource, @LockMode = 'Exclusive',
+                @LockOwner = 'Transaction', @LockTimeout = 5000;
+            SELECT @result;
+            """;
+        command.Parameters.Add(new SqlParameter("@resource", SqlDbType.NVarChar, 255)
+        {
+            Value = $"LUMI:Checkout:{requestId:N}"
+        });
+
+        var result = await command.ExecuteScalarAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (result is -1 or -2 or -3)
+            throw new CheckoutBusyException();
+        if (result is not int code || code < 0)
+            throw new InvalidOperationException($"Unable to acquire the checkout lock (result: {result}).");
+    }
+
     private static void ValidateRequest(CheckoutOrderRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -234,16 +282,21 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             throw new ArgumentException("Shipping address is required and must be at most 500 characters.", nameof(request));
         if (request.Note?.Length > 500)
             throw new ArgumentException("Note must be at most 500 characters.", nameof(request));
-        if (request.Items is null || request.Items.Count == 0 || request.Items.Any(x => x.VariantId <= 0 || x.Quantity <= 0))
+        if (request.Items is null || request.Items.Count == 0 ||
+            request.Items.Any(x => x is null || x.VariantId <= 0 || x.Quantity <= 0))
             throw new ArgumentException("An order must contain at least one valid variant and positive quantity.", nameof(request));
+        if (request.Items.Any(x => x.ExpectedUnitPrice is decimal price && !DatabaseMoney.IsWholeVnd(price)))
+            throw new ArgumentException("Đơn giá phải là số nguyên VND trong giới hạn lưu trữ.", nameof(request));
         if (request.Items.GroupBy(x => x.VariantId).Any(group => group.Sum(x => (long)x.Quantity) > int.MaxValue))
             throw new ArgumentException("Total quantity for a variant is too large.", nameof(request));
     }
 
-    private static void EnsureSameRequest(Order existing, CheckoutOrderRequest request, IReadOnlyDictionary<int, int> quantities)
+    private static void EnsureSameRequest(Order existing, CheckoutOrderRequest request,
+        IReadOnlyDictionary<int, int> quantities, ILookup<int, decimal> expectedPrices)
     {
         var sameItems = existing.Items.Count == quantities.Count && existing.Items.All(item =>
-            quantities.TryGetValue(item.VariantId, out var quantity) && item.Quantity == quantity);
+            quantities.TryGetValue(item.VariantId, out var quantity) && item.Quantity == quantity &&
+            expectedPrices[item.VariantId].All(price => price == item.UnitPrice));
         if (!sameItems || existing.RecipientName != request.RecipientName.Trim() || existing.Phone != request.Phone.Trim() ||
             existing.ShippingAddress != request.ShippingAddress.Trim() || existing.Note != NormalizeNote(request.Note))
         {

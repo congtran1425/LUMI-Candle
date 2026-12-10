@@ -44,7 +44,7 @@ for (const variant of variants) {
         selected = variant;
         quantity = 1;
         selected.setAttribute('aria-pressed', 'true');
-        price.textContent = formatPrice(Number(selected.dataset.price));
+        price.textContent = formatPrice(selected.dataset.price);
         if (stockLabel) {
             stockLabel.textContent = `Tồn kho: ${selected.dataset.stock}`;
         }
@@ -72,7 +72,7 @@ add.addEventListener('click', async () => {
         sku: detail.dataset.productSku,
         name: detail.dataset.productName,
         variant: selected.dataset.variant,
-        price: Number(selected.dataset.price),
+        price: selected.dataset.price,
         quantity
     };
 
@@ -102,7 +102,7 @@ for (const variant of variants) {
     variant.setAttribute('aria-pressed', String(variant === selected));
 }
 if (selected) {
-    price.textContent = formatPrice(Number(selected.dataset.price));
+    price.textContent = formatPrice(selected.dataset.price);
 }
 if (selected && stockLabel) {
     stockLabel.textContent = `Tồn kho: ${selected.dataset.stock}`;

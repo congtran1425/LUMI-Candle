@@ -66,6 +66,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         entity.Property(x => x.IsActive).HasDefaultValue(true);
         entity.Property(x => x.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
         entity.Property(x => x.UpdatedAt).HasColumnType("datetime2");
+        entity.Property(x => x.UpdatedAt).IsConcurrencyToken();
         entity.HasOne(x => x.Category).WithMany(x => x.Products).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         entity.HasOne(x => x.ScentGroup).WithMany(x => x.Products).HasForeignKey(x => x.ScentGroupId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -85,6 +86,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         entity.Property(x => x.IsActive).HasDefaultValue(true);
         entity.Property(x => x.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
         entity.Property(x => x.UpdatedAt).HasColumnType("datetime2");
+        entity.Property(x => x.RowVersion).IsRowVersion();
         entity.HasOne(x => x.Product).WithMany(x => x.Variants).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
     }
 

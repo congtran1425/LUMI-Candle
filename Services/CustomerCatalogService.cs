@@ -45,5 +45,10 @@ public sealed class CustomerCatalogService(ApplicationDbContext db) : ICustomerC
                 variant.VariantId,
                 variant.Stock,
                 variant.IsActive))
-            .ToArray());
+            .ToArray())
+        {
+            CatalogImagePath = product.ImagePath is { } path && path.StartsWith("/images/lumi/", StringComparison.Ordinal)
+                ? "~" + path
+                : "~/images/lumi/logo.jpg"
+        };
 }

@@ -61,6 +61,7 @@ Không có CHECK constraint ở cấp DB trên bảng này.
 | `IsActive` | `BIT` | NOT NULL | DEFAULT `1` |
 | `CreatedAt` | `DATETIME2` | NOT NULL | DEFAULT `SYSUTCDATETIME()`, UTC |
 | `UpdatedAt` | `DATETIME2` | NULL | UTC theo quy ước ứng dụng |
+| `RowVersion` | `ROWVERSION` | NOT NULL | SQL Server tự tăng phiên bản khi dòng thay đổi. Admin dùng giá trị đã đọc để kiểm tra xung đột. |
 
 ## 5. Orders
 
@@ -183,6 +184,7 @@ erDiagram
         bit IsActive
         datetime2 CreatedAt
         datetime2 UpdatedAt
+        rowversion RowVersion
     }
     Orders {
         int OrderId PK

@@ -104,6 +104,48 @@ await Run("duplicate CheckoutRequestId is idempotent; different content is rejec
     Check(stockBefore.OrderBy(x => x.Key).SequenceEqual(stockAfterConflict.OrderBy(x => x.Key)), "Conflicting replay changed stock.");
 });
 
+await Run("simultaneous identical checkout requests share the last unit and return the same order", async () =>
+{
+    await using var db = new ApplicationDbContext(options);
+    var product = await new CatalogService(db).CreateProductAsync(new NewProduct(
+        1, 1, $"E2E-REPLAY-{Guid.NewGuid():N}", "E2E checkout replay", null, null, null, null, null,
+        [new NewVariant("Last available unit", 15000, 1)]));
+    var variantId = product.Variants.Single().VariantId;
+    var request = new CheckoutOrderRequest(Guid.NewGuid(), "Replay E2E Buyer", "0900000003",
+        "LocalDB replay test address", [new CheckoutOrderLine(variantId, 1, 15000)]);
+
+    async Task<Order> Attempt()
+    {
+        await using var concurrentDb = new ApplicationDbContext(options);
+        return await new OrderService(concurrentDb).CreateCodOrderAsync(request);
+    }
+
+    // Hold the same resource so both submissions reach checkout while the key is busy.
+    await using var gate = await db.Database.BeginTransactionAsync();
+    var resource = $"LUMI:Checkout:{request.CheckoutRequestId:N}";
+    await db.Database.ExecuteSqlInterpolatedAsync($"""
+        DECLARE @result int;
+        EXEC @result = sys.sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive',
+            @LockOwner = 'Transaction', @LockTimeout = 5000;
+        IF @result < 0 THROW 51000, 'Unable to hold the test checkout lock.', 1;
+        """);
+
+    var first = Attempt();
+    var second = Attempt();
+    var attempts = Task.WhenAll(first, second);
+    await Task.WhenAny(attempts, Task.Delay(250));
+    var waitedForLock = !first.IsCompleted && !second.IsCompleted;
+    await gate.CommitAsync();
+    var orders = await attempts.WaitAsync(TimeSpan.FromSeconds(15));
+
+    Check(waitedForLock, "Both requests must wait while their checkout key is locked.");
+    Check(orders[0].OrderId == orders[1].OrderId, "Concurrent retries must return the same order.");
+    Check(await db.Orders.CountAsync(x => x.CheckoutRequestId == request.CheckoutRequestId) == 1,
+        "The concurrent retry must persist exactly one order.");
+    Check(await db.ProductVariants.Where(x => x.VariantId == variantId).Select(x => x.Stock).SingleAsync() == 0,
+        "The last unit must be deducted exactly once.");
+});
+
 await Run("insufficient stock rolls back earlier line deductions and writes", async () =>
 {
     await using var db = new ApplicationDbContext(options);

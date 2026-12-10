@@ -50,7 +50,7 @@
                         {
                             var variant = Model.Variants[index];
                             <button type="button" class="customer-chip" data-variant-id="@variant.Id" data-variant="@variant.Name"
-                                    data-price="@variant.Price" data-stock="@variant.Stock"
+                                    data-price="@variant.Price.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" data-stock="@variant.Stock"
                                     aria-pressed="@(index == 0 ? "true" : "false")" disabled="@(!variant.IsActive || variant.Stock == 0)">@variant.Name</button>
                         }
                     </div>

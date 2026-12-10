@@ -117,7 +117,8 @@ Price : DECIMAL(18,0) NOT NULL CHECK &gt;= 0
 Stock : INT NOT NULL CHECK &gt;= 0
 IsActive : BIT NOT NULL DEFAULT 1
 CreatedAt : DATETIME2 NOT NULL UTC
-UpdatedAt : DATETIME2 NULL" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;fontFamily=Arial;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=#ffffff;overflow=hidden;" vertex="1" parent="5">
+UpdatedAt : DATETIME2 NULL
+RowVersion : ROWVERSION NOT NULL" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;fontFamily=Arial;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=#ffffff;overflow=hidden;" vertex="1" parent="5">
           
           
           <mxGeometry x="0" y="30" width="350" height="230" as="geometry"/>

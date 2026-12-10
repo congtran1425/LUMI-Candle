@@ -2,6 +2,7 @@ using LUMI_Candle.Models;
 using LUMI_Candle.Services;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace LUMI_Candle.Controllers
 {
@@ -52,14 +53,43 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult Cart() => View();
+        public IActionResult Cart()
+        {
+            ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;
+            return View();
+        }
 
         [HttpGet]
         public IActionResult Checkout()
         {
-            ViewData["UseDatabaseCheckout"] = configuration.GetValue("Database:UseCustomerCheckout", false);
+            ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;
             return View();
         }
+
+        [HttpGet]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public async Task<IActionResult> CheckoutCatalog(CancellationToken cancellationToken)
+        {
+            if (!UseDatabaseCheckout)
+                return NotFound();
+
+            var products = await customerCatalog.GetActiveProductsAsync(cancellationToken);
+            return Ok(products.Select(product => new
+            {
+                product.Id,
+                product.Sku,
+                product.Name,
+                Variants = product.Variants.Select(variant => new
+                {
+                    variant.Id,
+                    variant.Name,
+                    Price = variant.Price.ToString("0", CultureInfo.InvariantCulture),
+                    variant.Stock
+                })
+            }));
+        }
+
+        private bool UseDatabaseCheckout => configuration.GetValue("Database:UseCustomerCheckout", false);
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -67,7 +97,7 @@ namespace LUMI_Candle.Controllers
             [FromBody] CustomerCheckoutSubmission submission,
             CancellationToken cancellationToken)
         {
-            if (submission is null || !ModelState.IsValid)
+            if (submission is null || !ModelState.IsValid || submission.Items.Any(item => item is null))
                 return ValidationProblem(ModelState);
 
             try
@@ -77,14 +107,16 @@ namespace LUMI_Candle.Controllers
                     submission.RecipientName,
                     submission.Phone,
                     submission.ShippingAddress,
-                    submission.Items.Select(item => new CheckoutOrderLine(item.VariantId, item.Quantity)).ToArray(),
-                    submission.Note), cancellationToken);
+                    submission.Items.Select(item => new CheckoutOrderLine(item.VariantId, item.Quantity, item.ExpectedUnitPrice)).ToArray(),
+                    submission.Note,
+                    submission.ReplayOnly), cancellationToken);
 
                 return Ok(new
                 {
                     order.OrderId,
                     order.OrderCode,
                     order.Subtotal,
+                    subtotalText = order.Subtotal.ToString("0", CultureInfo.InvariantCulture),
                     order.ShippingFee,
                     order.TotalAmount,
                     order.Status
@@ -92,7 +124,24 @@ namespace LUMI_Candle.Controllers
             }
             catch (InsufficientStockException)
             {
-                return Conflict(new { code = "insufficient_stock", message = "Một sản phẩm đã hết hàng hoặc không còn đủ số lượng. Vui lòng kiểm tra lại giỏ hàng." });
+                return Conflict(new { code = "insufficient_stock", message = "Giá hoặc tồn kho của một sản phẩm đã thay đổi. Vui lòng kiểm tra lại giỏ hàng." });
+            }
+            catch (CheckoutPriceChangedException)
+            {
+                return Conflict(new { code = "price_changed", message = "Giá bán vừa thay đổi. Vui lòng xem lại giá mới trước khi đặt hàng." });
+            }
+            catch (CheckoutReplayNotFoundException)
+            {
+                return Conflict(new { code = "checkout_not_found", message = "Lượt đặt cũ chưa tạo đơn. Vui lòng kiểm tra lại giá và tồn kho trước khi đặt." });
+            }
+            catch (CheckoutBusyException)
+            {
+                Response.Headers.RetryAfter = "1";
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                {
+                    code = "checkout_busy",
+                    message = "Yêu cầu đặt hàng đang được xử lý. Vui lòng thử lại sau giây lát."
+                });
             }
             catch (OrderRequestConflictException)
             {

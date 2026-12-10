@@ -54,7 +54,9 @@ dotnet ef migrations has-pending-model-changes
 dotnet run
 ```
 
-The verified Customer catalog, Customer COD checkout, and Admin order screens use SQL Server by default. Set `Database:UseCustomerCatalog`, `Database:UseCustomerCheckout`, or `Database:UseAdminOrders` to `false` to restore the corresponding existing demo path. The Customer cart remains localStorage-backed; Admin product management and dashboard remain sessionStorage demos. Database access uses `ApplicationDbContext`, `ICatalogService`, `ICustomerCatalogService`, `IOrderService`, and `IAdminOrderQueryService`. Migrations are not run automatically at application startup.
+Customer catalog, Customer COD checkout, and Admin product/order screens use SQL Server by default. Set `Database:UseCustomerCatalog`, `Database:UseCustomerCheckout`, or `Database:UseAdminOrders` to `false` to restore the corresponding demo path. The Customer cart is stored in localStorage and checked against SQL Server when opening the cart or checkout. The Admin dashboard uses sessionStorage demo data. Apply migrations before starting the app.
+
+For an existing DB v1 database, `dotnet ef database update` applies `AddProductVariantRowVersion` and preserves existing product, variant, and order rows. A concurrent checkout or cancellation changes the variant version. An Admin edit submitted with an old version receives HTTP 409 and can reload the latest values.
 
 ## Acceptance scenarios
 
@@ -122,3 +124,18 @@ dotnet test .\tests\DatabaseV1.WebIntegration\DatabaseV1.WebIntegration.csproj
 ```
 
 **Actual result: 1 passed, 0 failed.** The test confirmed DB-backed product listing/detail HTML including variant ID, price and stock; submitted checkout with antiforgery and verified the DB-backed order result; read the same order in Admin list/detail; confirmed its fee and COD total; cancelled it and checked stock restoration/history; and verified static/sessionStorage demo selection remains available when the feature switches are off. Six service-level business test groups were also rerun: **6 passed, 0 failed**. `node --check` passed for modified Customer/Admin JavaScript.
+
+## PR #6 follow-up regression checks
+
+With `ConnectionStrings__DefaultConnection` set to a disposable SQL Server database, apply both migrations before running the service and HTTP suites:
+
+```powershell
+dotnet ef database update
+dotnet run --project tests/DatabaseV1.E2E/DatabaseV1.E2E.csproj
+dotnet test tests/DatabaseV1.WebIntegration/DatabaseV1.WebIntegration.csproj
+node --test tests/DatabaseV1.Browser/cart-catalog.test.mjs
+```
+
+The service suite includes concurrent identical checkout submissions for the last unit. The HTTP suite covers Admin product writes, a stale variant edit, changed prices, stop selling, and restocking while preserving the order snapshot. The JavaScript suite covers legacy mapping, duplicate lines, availability, and preserving the original request after a lost response.
+
+The follow-up passed 7 SQL-backed service scenarios, 2 MVC HTTP integration tests, and 4 JavaScript tests. A separate Chrome run against the same disposable LocalDB verified legacy cart recovery, variant replacement and COD, stale Admin inventory edits, and replay after a lost response with zero stock.

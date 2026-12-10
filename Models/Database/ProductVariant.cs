@@ -10,6 +10,7 @@ public sealed class ProductVariant
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+    public byte[] RowVersion { get; set; } = null!;
     public Product Product { get; set; } = null!;
     public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
 }

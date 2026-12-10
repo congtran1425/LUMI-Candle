@@ -67,9 +67,16 @@ Implement the seven Issue #3 tables with SQL Server and EF Core: `Categories`, `
 - The six SQL-backed business-logic test groups were rerun after app integration and passed (6 passed, 0 failed). JavaScript syntax checks for the changed customer/admin modules passed with `node --check`.
 - Initial local EF tool restore was blocked from writing to the user NuGet cache by the sandbox; it was rerun with approved elevated execution and succeeded. No secrets were output or added.
 
-## Progress and remaining work
+## Initial implementation status
 
 - Implemented: seven entities, mappings/constraints/indexes, catalog seed, DI, migration, catalog creation service, COD order service, transaction/concurrency/idempotency/status/snapshot logic, and setup/academic transfer documentation.
 - Still untested: processing → shipping → completed progression; simultaneously submitted duplicate request IDs; simultaneous cancellation race; and snapshot persistence after later product edits. The isolated test database remains for inspection and was not deleted.
 - Integration limitation: Customer cart state remains in localStorage by design. Admin product CRUD and dashboard summaries remain sessionStorage-driven; the requested order flow and Customer purchase flows use SQL Server.
 - Documentation limitation: the Google Docs DATABASE section could not be accessed, so no claims of alignment to that section are made beyond Issue #3 and repository evidence.
+
+## PR #6 follow-up
+
+- Checkout takes a transaction-owned lock per request ID before checking existing orders or reserving stock.
+- The Admin product form and catalog use SQL Server. A version on each variant prevents stale changes after a checkout or cancellation.
+- The browser cart resolves older lines against active SQL variants. Customers can correct individual lines and review the current prices before checkout.
+- The setup guide records the follow-up regression checks.
