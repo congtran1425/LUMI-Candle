@@ -14,6 +14,14 @@
         ("Gift Set", "Bộ quà tặng")
     };
 }
+@{
+    if (Model.Any(product => product.Variants.Any(variant => variant.Id > 0)))
+    {
+        var allScentsLabel = scents[0].Label;
+        scents = Model.Select(product => (product.ScentGroup, product.ScentLabel))
+            .DistinctBy(scent => scent.Item1).Prepend(("", allScentsLabel)).ToArray();
+    }
+}
 
 @section Styles {
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />

@@ -21,7 +21,9 @@
         <div class="customer-order-layout">
             <section class="customer-panel customer-panel-raised" aria-labelledby="checkout-title">
                 <h2 id="checkout-title" class="customer-section-title mb-3">Thông tin nhận hàng</h2>
-                <form id="checkout-form" method="post" aria-labelledby="checkout-title">
+                <form id="checkout-form" method="post" aria-labelledby="checkout-title"
+                      data-database-checkout="@((ViewData["UseDatabaseCheckout"] is true).ToString().ToLowerInvariant())">
+                    @Html.AntiForgeryToken()
                     <fieldset id="checkout-fields" class="customer-fields" disabled>
                         <div class="customer-field">
                             <label for="checkout-name">Họ và tên</label>

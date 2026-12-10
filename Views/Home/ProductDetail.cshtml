@@ -28,6 +28,10 @@
                 </div>
                 <h1 class="customer-title">@Model.Name</h1>
                 <p id="detail-price" class="catalog-detail-price" aria-live="polite">@CustomerCatalog.FormatPrice(Model.Variants[0].Price)</p>
+                @if (Model.Variants[0].Id > 0)
+                {
+                    <p id="detail-stock" class="customer-note" aria-live="polite">Tồn kho: @Model.Variants[0].Stock</p>
+                }
                 <p class="customer-intro mb-4">@Model.Description</p>
 
                 <section class="catalog-notes" aria-labelledby="catalog-notes-title">
@@ -45,8 +49,9 @@
                         @for (var index = 0; index < Model.Variants.Count; index++)
                         {
                             var variant = Model.Variants[index];
-                            <button type="button" class="customer-chip" data-variant="@variant.Name" data-price="@variant.Price"
-                                    aria-pressed="@(index == 0 ? "true" : "false")">@variant.Name</button>
+                            <button type="button" class="customer-chip" data-variant-id="@variant.Id" data-variant="@variant.Name"
+                                    data-price="@variant.Price" data-stock="@variant.Stock"
+                                    aria-pressed="@(index == 0 ? "true" : "false")" disabled="@(!variant.IsActive || variant.Stock == 0)">@variant.Name</button>
                         }
                     </div>
                     <span id="detail-quantity-label" class="catalog-option-label">Số lượng</span>

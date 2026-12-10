@@ -13,16 +13,16 @@ public sealed record CustomerProduct(
     IReadOnlyList<CustomerVariant> Variants)
 {
     public string ImagePath => $"~/images/lumi/{Sku}.png";
-    public int BasePrice => Variants.Min(variant => variant.Price);
+    public decimal BasePrice => Variants.Min(variant => variant.Price);
 }
 
-public sealed record CustomerVariant(string Name, int Price);
+public sealed record CustomerVariant(string Name, decimal Price, int Id = 0, int Stock = int.MaxValue, bool IsActive = true);
 
 public static class CustomerCatalog
 {
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
-    public static string FormatPrice(int price) => price.ToString("N0", Vietnamese) + "đ";
+    public static string FormatPrice(decimal price) => price.ToString("N0", Vietnamese) + "đ";
 
     public static IReadOnlyList<CustomerProduct> Products { get; } =
     [

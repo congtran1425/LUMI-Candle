@@ -30,12 +30,14 @@ function normalizeCart(cart) {
         }
 
         const id = Number(line.id);
+        const variantId = Number(line.variantId);
         const sku = typeof line.sku === 'string' ? line.sku : '';
         const imageSku = skuPattern.test(sku) ? sku : String(line.image ?? '')
             .match(/(?:^|\/)(CANDLE-[A-Z]+-\d{3})\.png(?:[?#].*)?$/)?.[1];
 
         return [{
             id: Number.isSafeInteger(id) && id > 0 ? id : null,
+            variantId: Number.isSafeInteger(variantId) && variantId > 0 ? variantId : null,
             sku,
             name: line.name,
             variant: typeof line.variant === 'string' ? line.variant : '',
@@ -50,7 +52,11 @@ function readState() {
     const stored = readJson(storageKey);
     const cart = stored?.cart ?? readJson(legacyCartKey);
     const orders = stored?.orders ?? readJson('orders');
-    return { cart: normalizeCart(cart), orders: Array.isArray(orders) ? orders : [] };
+    return {
+        cart: normalizeCart(cart),
+        orders: Array.isArray(orders) ? orders : [],
+        checkoutRequestId: typeof stored?.checkoutRequestId === 'string' ? stored.checkoutRequestId : null
+    };
 }
 
 function withCartLock(change) {
@@ -69,8 +75,28 @@ export function updateCart(change) {
     return withCartLock(() => {
         const state = readState();
         const cart = change(state.cart);
-        localStorage.setItem(storageKey, JSON.stringify({ ...state, cart }));
+        localStorage.setItem(storageKey, JSON.stringify({ ...state, cart, checkoutRequestId: null }));
         return cart;
+    });
+}
+
+export function getCheckoutRequestId() {
+    return withCartLock(() => {
+        const state = readState();
+        if (state.checkoutRequestId) {
+            return state.checkoutRequestId;
+        }
+
+        const requestId = crypto.randomUUID();
+        localStorage.setItem(storageKey, JSON.stringify({ ...state, checkoutRequestId: requestId }));
+        return requestId;
+    });
+}
+
+export function clearCartAfterSuccessfulCheckout() {
+    return withCartLock(() => {
+        const state = readState();
+        localStorage.setItem(storageKey, JSON.stringify({ ...state, cart: [], checkoutRequestId: null }));
     });
 }
 
@@ -89,7 +115,7 @@ export function saveOrder(details) {
             total: cartTotals(cart).subtotal,
             status: 'Chờ xác nhận'
         };
-        localStorage.setItem(storageKey, JSON.stringify({ cart: [], orders: [...orders, order] }));
+        localStorage.setItem(storageKey, JSON.stringify({ cart: [], orders: [...orders, order], checkoutRequestId: null }));
         return order;
     });
 }
