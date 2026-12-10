@@ -262,33 +262,6 @@
     background-color: #fbefdf;
 }
 
-.lumi-newsletter::before,
-.lumi-newsletter::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    opacity: .58;
-}
-
-.lumi-newsletter::before {
-    left: 2%;
-    bottom: -1.5rem;
-    width: clamp(6rem, 14vw, 12rem);
-    height: 9.5rem;
-    background: no-repeat left bottom / contain;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 180' fill='none' stroke='%23b68a63' stroke-width='1.2'%3E%3Cpath d='M30 175 Q90 120 130 20 M80 130 Q35 100 20 80 Q65 85 80 130 M105 92 Q140 45 170 42 Q145 90 105 92 M65 150 Q20 140 10 120 Q55 125 65 150 M125 65 Q105 30 105 10 Q140 35 125 65 M145 50 Q175 10 205 8 Q180 50 145 50'/%3E%3C/svg%3E");
-}
-
-.lumi-newsletter::after {
-    right: -2rem;
-    bottom: -4rem;
-    width: clamp(8rem, 18vw, 16rem);
-    height: 10rem;
-    border: 1px solid #bd926c;
-    border-radius: 100% 0 0;
-    transform: rotate(-14deg);
-}
-
 @media (min-width: 768px) {
     .lumi-benefit + .lumi-benefit {
         border-top: 0;

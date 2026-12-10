@@ -27,26 +27,35 @@
     text-align: center;
 }
 
-.lumi-auth-eyebrow {
-    margin-bottom: .5rem !important;
-    color: var(--wine-mid);
-    font-size: .72rem;
-    font-weight: 600;
-    letter-spacing: .13em;
-    text-transform: uppercase;
-}
-
 .lumi-auth-heading .customer-title {
-    margin-bottom: .5rem;
+    margin-bottom: 0;
 }
 
-.lumi-auth-form {
+.lumi-auth-form,
+.lumi-auth-fields {
     display: grid;
     gap: 1.125rem;
 }
 
-.lumi-auth-form > .customer-note {
-    margin-top: .125rem;
+.lumi-auth-fields > .customer-note {
+    margin: 0;
+}
+
+.lumi-auth-forgot {
+    justify-self: end;
+    min-height: 44px;
+    padding: 0 .125rem;
+    border: 0;
+    background: transparent;
+    color: var(--wine-dark);
+    font-size: .88rem;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+
+.lumi-auth-forgot:focus-visible {
+    outline: 2px solid var(--wine-dark);
+    outline-offset: 2px;
 }
 
 .lumi-auth-error {

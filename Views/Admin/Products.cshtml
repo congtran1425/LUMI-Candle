@@ -6,7 +6,6 @@
         ("Đang bán", "products-active", "fa-tags"),
         ("Nhóm hương", "products-categories", "fa-layer-group")
     };
-    string[] categories = ["Floral", "Sweet/Fruity", "Warm/Relaxing"];
 }
 
 <partial name="_Stats" model="stats" />
@@ -29,10 +28,6 @@
                 <label class="visually-hidden" for="product-filter">Lọc theo nhóm hương</label>
                 <select class="form-select" id="product-filter">
                     <option value="">Tất cả nhóm hương</option>
-                    @foreach (var category in categories)
-                    {
-                        <option value="@category">@category</option>
-                    }
                 </select>
             </div>
         </div>
@@ -59,35 +54,38 @@
 </section>
 
 <div id="product-modal" class="modal fade" tabindex="-1" aria-labelledby="product-modal-title" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <form id="product-form" class="modal-content">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form id="product-form" class="modal-content" data-url="@Url.Action("ProductsData")">
+            @Html.AntiForgeryToken()
             <div class="modal-header">
                 <h2 id="product-modal-title" class="admin-section-title mb-0">Thêm sản phẩm</h2>
                 <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
                 <div class="row g-3">
-                    <div class="col-12">
-                        <label class="form-label small fw-semibold mb-1" for="product-name">Tên sản phẩm</label>
-                        <input class="form-control" id="product-name" name="name" type="text" required />
+                    <div class="col-sm-4">
+                        <label class="form-label small fw-semibold mb-1" for="product-sku">SKU</label>
+                        <input class="form-control" id="product-sku" name="sku" type="text" maxlength="50" required />
                     </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-semibold mb-1" for="product-category">Nhóm hương</label>
-                        <select class="form-select" id="product-category" name="category" required>
-                            <option value="">Chọn nhóm hương</option>
-                            @foreach (var category in categories)
-                            {
-                                <option value="@category">@category</option>
-                            }
+                    <div class="col-sm-8">
+                        <label class="form-label small fw-semibold mb-1" for="product-name">Tên sản phẩm</label>
+                        <input class="form-control" id="product-name" name="name" type="text" maxlength="150" required />
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold mb-1" for="product-category">Danh mục</label>
+                        <select class="form-select" id="product-category" name="categoryId" required>
+                            <option value="">Chọn danh mục</option>
                         </select>
                     </div>
                     <div class="col-sm-6">
-                        <label class="form-label small fw-semibold mb-1" for="product-price">Giá bán (VNĐ)</label>
-                        <input class="form-control" id="product-price" name="price" type="number" min="0" step="1" required />
+                        <label class="form-label small fw-semibold mb-1" for="product-scent">Nhóm hương</label>
+                        <select class="form-select" id="product-scent" name="scentGroupId" required>
+                            <option value="">Chọn nhóm hương</option>
+                        </select>
                     </div>
-                    <div class="col-sm-6">
-                        <label class="form-label small fw-semibold mb-1" for="product-stock">Số lượng tồn kho</label>
-                        <input class="form-control" id="product-stock" name="stock" type="number" min="0" step="1" required />
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1" for="product-description">Mô tả</label>
+                        <textarea class="form-control" id="product-description" name="description" rows="2"></textarea>
                     </div>
                     <div class="col-12">
                         <label class="form-label small fw-semibold mb-1" for="product-status">Trạng thái</label>
@@ -97,11 +95,19 @@
                         </select>
                     </div>
                 </div>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
+                    <h3 class="h6 mb-0">Biến thể</h3>
+                    <button id="product-add-variant" class="btn lumi-btn-outline btn-sm rounded-3" type="button">Thêm biến thể</button>
+                </div>
+                <div id="product-variants" class="d-grid gap-2"></div>
                 <p id="product-form-feedback" class="admin-feedback small text-danger" role="status"></p>
+                <button id="product-reload" class="btn btn-outline-secondary btn-sm" type="button" hidden>
+                    Tải dữ liệu mới
+                </button>
             </div>
             <div class="modal-footer">
                 <button class="btn lumi-btn-outline rounded-3" type="button" data-bs-dismiss="modal">Hủy</button>
-                <button class="btn lumi-btn-primary rounded-3" type="submit">Lưu sản phẩm</button>
+                <button class="btn lumi-btn-primary rounded-3" type="submit" disabled>Lưu sản phẩm</button>
             </div>
         </form>
     </div>
@@ -119,10 +125,33 @@
             <div class="d-flex flex-nowrap gap-1">
                 <button class="btn btn-link btn-sm link-offset-2" type="button"
                         data-bs-toggle="modal" data-bs-target="#product-modal">Sửa</button>
-                <button class="btn btn-link btn-sm text-danger link-offset-2" type="button" data-delete-product>Xóa</button>
+                <button class="btn btn-link btn-sm text-danger text-nowrap link-offset-2" type="button" data-stop-product>Ngừng bán</button>
             </div>
         </td>
     </tr>
+</template>
+
+<template id="product-variant-template">
+    <div class="border rounded-3 p-2" data-variant-row>
+        <div class="row g-2">
+            <label class="col-sm-6 small fw-semibold">
+                Tên biến thể
+                <input class="form-control form-control-sm" data-variant-name maxlength="100" required />
+            </label>
+            <label class="col-sm-3 small fw-semibold">
+                Giá (VNĐ)
+                <input class="form-control form-control-sm" data-variant-price type="number" min="0" step="1" required />
+            </label>
+            <label class="col-sm-3 small fw-semibold">
+                Tồn kho
+                <input class="form-control form-control-sm" data-variant-stock type="number" min="0" max="2147483647" step="1" required />
+            </label>
+        </div>
+        <div class="d-flex align-items-center justify-content-between mt-2">
+            <label class="small"><input class="form-check-input me-1" type="checkbox" data-variant-active checked /> Đang bán</label>
+            <button class="btn btn-link btn-sm text-danger" type="button" data-remove-variant>Bỏ dòng</button>
+        </div>
+    </div>
 </template>
 
 @section Scripts {

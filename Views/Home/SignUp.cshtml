@@ -16,50 +16,51 @@
 
         <section class="customer-panel customer-panel-raised lumi-auth-card" aria-labelledby="signup-title">
             <header class="lumi-auth-heading">
-                <p class="lumi-auth-eyebrow">Một chút dịu dàng mỗi ngày</p>
                 <h1 class="customer-title" id="signup-title">Tạo tài khoản</h1>
-                <p class="customer-note">Biểu mẫu demo giúp bạn xem trước trải nghiệm đăng ký của LUMI.</p>
             </header>
 
-            <form class="lumi-auth-form" data-auth-form data-auth-mode="signup" novalidate>
-                <div class="customer-field">
-                    <label for="signup-name">Họ và tên</label>
-                    <input class="form-control customer-control" id="signup-name" name="name" type="text"
-                           autocomplete="name" required maxlength="100"
-                           aria-describedby="signup-name-error" />
-                    <p class="lumi-auth-error" id="signup-name-error" data-error-for="signup-name" aria-live="polite" hidden></p>
-                </div>
+            <form class="lumi-auth-form" method="post" data-auth-form data-auth-mode="signup" novalidate>
+                <fieldset class="lumi-auth-fields" data-auth-fields disabled>
+                    <div class="customer-field">
+                        <label for="signup-name">Họ và tên</label>
+                        <input class="form-control customer-control" id="signup-name" name="name" type="text"
+                               autocomplete="name" required maxlength="100"
+                               aria-describedby="signup-name-error" />
+                        <p class="lumi-auth-error" id="signup-name-error" data-error-for="signup-name" aria-live="polite" hidden></p>
+                    </div>
 
-                <div class="customer-field">
-                    <label for="signup-email">Email</label>
-                    <input class="form-control customer-control" id="signup-email" name="email" type="email"
-                           autocomplete="email" inputmode="email" required maxlength="254"
-                           aria-describedby="signup-email-error" />
-                    <p class="lumi-auth-error" id="signup-email-error" data-error-for="signup-email" aria-live="polite" hidden></p>
-                </div>
+                    <div class="customer-field">
+                        <label for="signup-email">Email</label>
+                        <input class="form-control customer-control" id="signup-email" name="email" type="email"
+                               autocomplete="email" inputmode="email" required maxlength="254"
+                               aria-describedby="signup-email-error" />
+                        <p class="lumi-auth-error" id="signup-email-error" data-error-for="signup-email" aria-live="polite" hidden></p>
+                    </div>
 
-                <div class="customer-field">
-                    <label for="signup-password">Mật khẩu</label>
-                    <input class="form-control customer-control" id="signup-password" name="password" type="password"
-                           autocomplete="new-password" required maxlength="128"
-                           aria-describedby="signup-password-error" />
-                    <p class="lumi-auth-error" id="signup-password-error" data-error-for="signup-password" aria-live="polite" hidden></p>
-                </div>
+                    <div class="customer-field">
+                        <label for="signup-password">Mật khẩu</label>
+                        <input class="form-control customer-control" id="signup-password" name="password" type="password"
+                               autocomplete="new-password" required maxlength="128"
+                               aria-describedby="signup-password-error" />
+                        <p class="lumi-auth-error" id="signup-password-error" data-error-for="signup-password" aria-live="polite" hidden></p>
+                    </div>
 
-                <div class="customer-field">
-                    <label for="signup-confirm-password">Xác nhận mật khẩu</label>
-                    <input class="form-control customer-control" id="signup-confirm-password" name="confirmPassword" type="password"
-                           autocomplete="new-password" required maxlength="128"
-                           aria-describedby="signup-confirm-password-error" />
-                    <p class="lumi-auth-error" id="signup-confirm-password-error" data-error-for="signup-confirm-password" aria-live="polite" hidden></p>
-                </div>
+                    <div class="customer-field">
+                        <label for="signup-confirm-password">Xác nhận mật khẩu</label>
+                        <input class="form-control customer-control" id="signup-confirm-password" name="confirmPassword" type="password"
+                               autocomplete="new-password" required maxlength="128"
+                               aria-describedby="signup-confirm-password-error" />
+                        <p class="lumi-auth-error" id="signup-confirm-password-error" data-error-for="signup-confirm-password" aria-live="polite" hidden></p>
+                    </div>
 
-                <p class="customer-note">Dữ liệu chỉ dùng để xem thử biểu mẫu; không được gửi hoặc lưu thành tài khoản.</p>
-                <button class="customer-button lumi-auth-submit" type="submit">Đăng ký</button>
+                    <p class="customer-note">Dùng thông tin mẫu để thử bản demo.</p>
+                    <button class="customer-button lumi-auth-submit" type="submit">Đăng ký</button>
+                </fieldset>
+                <p class="customer-note" data-auth-unavailable>Biểu mẫu demo cần JavaScript để hoạt động.</p>
+                <p class="customer-feedback lumi-auth-feedback" data-auth-feedback role="status" hidden></p>
                 <p class="lumi-auth-switch">Bạn đã có tài khoản?
                     <a asp-controller="Home" asp-action="SignIn">Đăng nhập</a>
                 </p>
-                <p class="customer-feedback lumi-auth-feedback" data-auth-feedback role="status" aria-live="polite" hidden></p>
             </form>
         </section>
     </div>

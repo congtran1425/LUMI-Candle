@@ -1,6 +1,7 @@
 document.querySelectorAll('[data-auth-form]').forEach(form => {
     const mode = form.dataset.authMode;
-    const fields = Array.from(form.querySelectorAll('input'));
+    const fieldset = form.querySelector('[data-auth-fields]');
+    const fields = Array.from(fieldset.querySelectorAll('input'));
     const feedback = form.querySelector('[data-auth-feedback]');
     const password = form.elements.password;
 
@@ -57,4 +58,12 @@ document.querySelectorAll('[data-auth-form]').forEach(form => {
             : 'Đăng nhập demo thành công. Đây chỉ là phản hồi mô phỏng, chưa xác thực tài khoản.';
         feedback.hidden = false;
     });
+
+    form.querySelector('[data-auth-forgot]')?.addEventListener('click', () => {
+        feedback.textContent = 'Tính năng đặt lại mật khẩu đang được phát triển.';
+        feedback.hidden = false;
+    });
+
+    fieldset.disabled = false;
+    form.querySelector('[data-auth-unavailable]').hidden = true;
 });

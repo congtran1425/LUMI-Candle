@@ -1,3 +1,18 @@
+.lumi-about-page {
+    --bg-cream: #fae8d5;
+    --bg-cream-soft: #f4ddc8;
+    --bg-card: #fffaf4;
+    --wine-dark: #633522;
+    --wine-mid: #784630;
+    --terracotta: #784630;
+    --accent-gold: #c58d60;
+    --text-main: #39271f;
+    --text-muted: #705748;
+    --text-light: #fff8f0;
+    --border-soft: rgb(99 53 34 / 16%);
+    --border-strong: rgb(99 53 34 / 32%);
+}
+
 .lumi-about-page .hero-section {
     position: relative;
     min-height: 540px;
@@ -28,10 +43,10 @@
     position: absolute;
     inset: 0;
     background: linear-gradient(
-    90deg,
-    rgba(56, 18, 18, 0.9) 0%,
-    rgba(74, 28, 28, 0.62) 55%,
-    rgba(74, 28, 28, 0.22) 100%
+        90deg,
+        rgb(43 27 19 / 82%) 0%,
+        rgb(73 43 29 / 58%) 55%,
+        rgb(99 53 34 / 20%) 100%
     );
 }
 
@@ -242,10 +257,11 @@
     align-items: center;
     justify-content: center;
     padding: 11px 24px;
+    min-height: 46px;
     border-radius: 999px;
     background-color: var(--accent-gold);
     border: 1px solid var(--accent-gold);
-    color: var(--wine-dark);
+    color: #2b190f;
     font-size: 0.78rem;
     font-weight: 600;
     letter-spacing: 0.1em;
@@ -260,11 +276,23 @@
     border-color: var(--text-light);
 }
 
+.lumi-about-page .about-collection-link:active {
+    background-color: var(--wine-dark);
+    border-color: var(--wine-dark);
+    color: var(--text-light);
+}
+
+.lumi-about-page .about-collection-link:focus-visible {
+    outline: 3px solid var(--text-light);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 5px var(--wine-dark);
+}
+
 .lumi-about-page .cta-media {
     border-radius: 20px;
     overflow: hidden;
-    background-color: rgba(255, 248, 243, 0.08);
-    border: 1px solid rgba(255, 248, 243, 0.16);
+    background-color: rgb(255 248 240 / 8%);
+    border: 1px solid rgb(255 248 240 / 24%);
 }
 
 .lumi-about-page .cta-media img {

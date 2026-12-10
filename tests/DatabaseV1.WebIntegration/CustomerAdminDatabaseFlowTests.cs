@@ -1,0 +1,308 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using LUMI_Candle.Data;
+using LUMI_Candle.Services;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace LUMI_Candle.WebIntegrationTests;
+
+public sealed class CustomerAdminDatabaseFlowTests
+{
+    [Fact]
+    public async Task Customer_catalog_checkout_and_admin_order_lifecycle_share_the_database()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+
+        string sku = $"WEB-E2E-{Guid.NewGuid():N}"[..22].ToUpperInvariant();
+        int productId;
+        int variantId;
+        const int initialStock = 7;
+        const decimal unitPrice = 76543;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var catalog = scope.ServiceProvider.GetRequiredService<ICatalogService>();
+            var product = await catalog.CreateProductAsync(new NewProduct(
+                1, 1, sku, "Web integration candle", "Customer/Admin flow test product", "Top", "Heart", "Base", null,
+                [new NewVariant("Web E2E variant", unitPrice, initialStock)]));
+            productId = product.ProductId;
+            variantId = product.Variants.Single().VariantId;
+        }
+
+        var catalogResponse = await client.GetAsync("/Home/Products");
+        Assert.Equal(HttpStatusCode.OK, catalogResponse.StatusCode);
+        Assert.Contains(sku, await catalogResponse.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var detailResponse = await client.GetAsync($"/Home/ProductDetail/{productId}");
+        Assert.Equal(HttpStatusCode.OK, detailResponse.StatusCode);
+        var detailHtml = await detailResponse.Content.ReadAsStringAsync();
+        Assert.Contains($"data-variant-id=\"{variantId}\"", detailHtml, StringComparison.Ordinal);
+        Assert.Contains($"data-stock=\"{initialStock}\"", detailHtml, StringComparison.Ordinal);
+        Assert.Contains("76.543", detailHtml, StringComparison.Ordinal);
+
+        var checkoutPage = await client.GetAsync("/Home/Checkout");
+        Assert.Equal(HttpStatusCode.OK, checkoutPage.StatusCode);
+        var checkoutToken = ReadAntiforgeryToken(await checkoutPage.Content.ReadAsStringAsync());
+        var requestId = Guid.NewGuid();
+        using var checkoutRequest = new HttpRequestMessage(HttpMethod.Post, "/Home/Checkout")
+        {
+            Content = JsonContent.Create(new
+            {
+                checkoutRequestId = requestId,
+                recipientName = "Web Flow Buyer",
+                phone = "0900000011",
+                shippingAddress = "Web integration test address",
+                items = new[] { new { variantId, quantity = 2 } }
+            })
+        };
+        checkoutRequest.Headers.Add("RequestVerificationToken", checkoutToken);
+        var checkoutResponse = await client.SendAsync(checkoutRequest);
+        Assert.Equal(HttpStatusCode.OK, checkoutResponse.StatusCode);
+        using var checkoutJson = JsonDocument.Parse(await checkoutResponse.Content.ReadAsStringAsync());
+        var orderId = checkoutJson.RootElement.GetProperty("orderId").GetInt32();
+        var orderCode = checkoutJson.RootElement.GetProperty("orderCode").GetString();
+        Assert.Equal(unitPrice * 2, checkoutJson.RootElement.GetProperty("subtotal").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, checkoutJson.RootElement.GetProperty("shippingFee").ValueKind);
+        Assert.Equal(JsonValueKind.Null, checkoutJson.RootElement.GetProperty("totalAmount").ValueKind);
+
+        var adminPage = await client.GetAsync("/Admin/Orders");
+        Assert.Equal(HttpStatusCode.OK, adminPage.StatusCode);
+        var adminToken = ReadAntiforgeryToken(await adminPage.Content.ReadAsStringAsync());
+        var listResponse = await client.GetAsync("/Admin/Orders/Data");
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        using (var listJson = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync()))
+        {
+            Assert.Contains(listJson.RootElement.EnumerateArray(), row => row.GetProperty("orderId").GetInt32() == orderId);
+        }
+
+        var detailResponseAdmin = await client.GetAsync($"/Admin/Orders/{orderId}");
+        Assert.Equal(HttpStatusCode.OK, detailResponseAdmin.StatusCode);
+        using (var detailJson = JsonDocument.Parse(await detailResponseAdmin.Content.ReadAsStringAsync()))
+        {
+            var detail = detailJson.RootElement;
+            Assert.Equal(orderCode, detail.GetProperty("orderCode").GetString());
+            Assert.Equal("Web Flow Buyer", detail.GetProperty("recipientName").GetString());
+            Assert.Equal(sku, detail.GetProperty("items")[0].GetProperty("productSKU").GetString());
+            Assert.Equal("Web E2E variant", detail.GetProperty("items")[0].GetProperty("variantName").GetString());
+        }
+
+        var confirmResponse = await PostWithToken(client, $"/Admin/Orders/{orderId}/confirm", adminToken,
+            JsonContent.Create(new { shippingFee = 12000 }));
+        Assert.Equal(HttpStatusCode.NoContent, confirmResponse.StatusCode);
+        var confirmedResponse = await client.GetAsync($"/Admin/Orders/{orderId}");
+        using (var confirmedJson = JsonDocument.Parse(await confirmedResponse.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("processing", confirmedJson.RootElement.GetProperty("status").GetString());
+            Assert.Equal(12000, confirmedJson.RootElement.GetProperty("shippingFee").GetDecimal());
+            Assert.Equal(unitPrice * 2 + 12000, confirmedJson.RootElement.GetProperty("totalAmount").GetDecimal());
+        }
+
+        var cancelResponse = await PostWithToken(client, $"/Admin/Orders/{orderId}/cancel", adminToken);
+        Assert.Equal(HttpStatusCode.NoContent, cancelResponse.StatusCode);
+        var cancelledResponse = await client.GetAsync($"/Admin/Orders/{orderId}");
+        using (var cancelledJson = JsonDocument.Parse(await cancelledResponse.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("cancelled", cancelledJson.RootElement.GetProperty("status").GetString());
+            Assert.Equal(12000, cancelledJson.RootElement.GetProperty("shippingFee").GetDecimal());
+        }
+
+        await using var verifyScope = factory.Services.CreateAsyncScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(initialStock, await db.ProductVariants.Where(x => x.VariantId == variantId).Select(x => x.Stock).SingleAsync());
+        Assert.Equal(3, await db.OrderStatusHistories.CountAsync(x => x.OrderId == orderId));
+
+        using var demoFactory = new WebApplicationFactory<global::Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:UseCustomerCatalog"] = "false",
+                ["Database:UseCustomerCheckout"] = "false",
+                ["Database:UseAdminOrders"] = "false",
+                ["Admin:RequireAuthentication"] = "false"
+            }));
+            builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
+        });
+        using var demoClient = demoFactory.CreateClient();
+        var demoCatalog = await demoClient.GetAsync("/Home/Products");
+        Assert.Equal(HttpStatusCode.OK, demoCatalog.StatusCode);
+        Assert.Contains("CANDLE-LAV-001", await demoCatalog.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var demoCheckout = await demoClient.GetAsync("/Home/Checkout");
+        Assert.Contains("data-database-checkout=\"false\"", await demoCheckout.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var demoOrders = await demoClient.GetAsync("/Admin/Orders");
+        var demoOrdersHtml = await demoOrders.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, demoOrders.StatusCode);
+        Assert.Contains("/js/admin/orders.js", demoOrdersHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("/js/admin/orders-database.js", demoOrdersHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Admin_product_api_updates_the_storefront_and_rejects_stale_inventory()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        const string url = "/Admin/Products/Data";
+        var adminToken = ReadAntiforgeryToken(await client.GetStringAsync("/Admin/Products"));
+        var checkoutToken = ReadAntiforgeryToken(await client.GetStringAsync("/Home/Checkout"));
+        var sku = $"WEB-ADMIN-{Guid.NewGuid():N}";
+        const string originalName = "Web Admin candle";
+        const decimal originalPrice = 72000;
+
+        var emptyProduct = new { sku, name = originalName, categoryId = 1, scentGroupId = 1, variants = Array.Empty<object>() };
+        using var empty = await PostWithToken(client, url, adminToken, JsonContent.Create(emptyProduct));
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+
+        var create = new
+        {
+            sku, name = originalName, categoryId = 1, scentGroupId = 1,
+            variants = new[] { new { name = "Original variant", price = "72000", stock = 5 } }
+        };
+        using var unauthorizedWrite = await client.PostAsJsonAsync(url, create);
+        Assert.Equal(HttpStatusCode.BadRequest, unauthorizedWrite.StatusCode);
+        using var createdResponse = await PostWithToken(client, url, adminToken, JsonContent.Create(create));
+        createdResponse.EnsureSuccessStatusCode();
+        var created = (await createdResponse.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
+        var savedVariant = Assert.Single(created.Variants);
+        Assert.Equal(8, savedVariant.RowVersion.Length);
+        Assert.Contains(sku, await client.GetStringAsync("/Home/Products"), StringComparison.Ordinal);
+        var publicDetail = await client.GetStringAsync($"/Home/ProductDetail/{created.Id}");
+        Assert.Contains($"data-variant-id=\"{savedVariant.Id}\"", publicDetail, StringComparison.Ordinal);
+        Assert.Contains("/images/lumi/logo.jpg", publicDetail, StringComparison.Ordinal);
+
+        using var duplicate = await PostWithToken(client, url, adminToken, JsonContent.Create(create));
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+
+        var checkout = new
+        {
+            checkoutRequestId = Guid.NewGuid(),
+            recipientName = "Web Admin Test Buyer",
+            phone = "0900000022",
+            shippingAddress = "Disposable database integration address",
+            items = new[] { new { variantId = savedVariant.Id, quantity = 2, expectedUnitPrice = "72000" } }
+        };
+        using var ordered = await PostWithToken(client, "/Home/Checkout", checkoutToken, JsonContent.Create(checkout));
+        ordered.EnsureSuccessStatusCode();
+        using var orderJson = JsonDocument.Parse(await ordered.Content.ReadAsStringAsync());
+        var orderId = orderJson.RootElement.GetProperty("orderId").GetInt32();
+
+        var edit = new
+        {
+            sku, name = "Renamed candle", categoryId = 1, scentGroupId = 1, updatedAt = created.UpdatedAt,
+            variants = new[] { new { id = savedVariant.Id, savedVariant.Name, price = savedVariant.Price, stock = 8, savedVariant.RowVersion } }
+        };
+        var productUrl = $"{url}/{created.Id}";
+        using var stale = await PostWithToken(client, productUrl, adminToken, JsonContent.Create(edit), HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+
+        var afterCheckout = (await client.GetFromJsonAsync<AdminCatalog>(url))!.Products.Single(x => x.Id == created.Id);
+        var current = Assert.Single(afterCheckout.Variants);
+        Assert.Equal(originalName, afterCheckout.Name);
+        Assert.Equal(3, current.Stock);
+        Assert.False(savedVariant.RowVersion.SequenceEqual(current.RowVersion));
+
+        var priceEdit = new
+        {
+            edit.sku, edit.name, edit.categoryId, edit.scentGroupId, afterCheckout.UpdatedAt,
+            variants = new[] { new { id = current.Id, current.Name, price = "83000", current.RowVersion } }
+        };
+        using var updatedResponse = await PostWithToken(client, productUrl, adminToken, JsonContent.Create(priceEdit), HttpMethod.Put);
+        updatedResponse.EnsureSuccessStatusCode();
+        var updated = (await updatedResponse.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
+        Assert.Equal(3, Assert.Single(updated.Variants).Stock);
+        using (var catalog = JsonDocument.Parse(await client.GetStringAsync("/Home/CheckoutCatalog")))
+        {
+            var quotedProduct = catalog.RootElement.EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == created.Id);
+            Assert.Equal("83000", quotedProduct.GetProperty("variants")[0].GetProperty("price").GetString());
+        }
+
+        using var oldQuote = await PostWithToken(client, "/Home/Checkout", checkoutToken,
+            JsonContent.Create(checkout with { checkoutRequestId = Guid.NewGuid() }));
+        Assert.Equal(HttpStatusCode.Conflict, oldQuote.StatusCode);
+        using (var conflict = JsonDocument.Parse(await oldQuote.Content.ReadAsStringAsync()))
+            Assert.Equal("price_changed", conflict.RootElement.GetProperty("code").GetString());
+
+        var previousBrowserItems = new[] { new { variantId = savedVariant.Id, quantity = 2 } };
+        using var replay = await PostWithToken(client, "/Home/Checkout", checkoutToken,
+            JsonContent.Create(new { checkout.checkoutRequestId, checkout.recipientName, checkout.phone,
+                checkout.shippingAddress, items = previousBrowserItems, replayOnly = true }));
+        replay.EnsureSuccessStatusCode();
+        using (var replayJson = JsonDocument.Parse(await replay.Content.ReadAsStringAsync()))
+            Assert.Equal(orderId, replayJson.RootElement.GetProperty("orderId").GetInt32());
+
+        using var noPreviousOrder = await PostWithToken(client, "/Home/Checkout", checkoutToken,
+            JsonContent.Create(new { checkoutRequestId = Guid.NewGuid(), checkout.recipientName, checkout.phone,
+                checkout.shippingAddress, items = previousBrowserItems, replayOnly = true }));
+        Assert.Equal(HttpStatusCode.Conflict, noPreviousOrder.StatusCode);
+        using (var conflict = JsonDocument.Parse(await noPreviousOrder.Content.ReadAsStringAsync()))
+            Assert.Equal("checkout_not_found", conflict.RootElement.GetProperty("code").GetString());
+
+        using var stopped = await PostWithToken(client, productUrl + "/Stop", adminToken,
+            JsonContent.Create(new { updated.UpdatedAt }));
+        stopped.EnsureSuccessStatusCode();
+        Assert.False((await stopped.Content.ReadFromJsonAsync<AdminCatalogProduct>())!.IsActive);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Home/ProductDetail/{created.Id}")).StatusCode);
+        using var unavailable = await PostWithToken(client, "/Home/Checkout", checkoutToken,
+            JsonContent.Create(checkout with { checkoutRequestId = Guid.NewGuid() }));
+        Assert.Equal(HttpStatusCode.Conflict, unavailable.StatusCode);
+
+        using var cancelled = await PostWithToken(client, $"/Admin/Orders/{orderId}/cancel", adminToken);
+        Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+        var afterCancel = (await client.GetFromJsonAsync<AdminCatalog>(url))!.Products.Single(x => x.Id == created.Id);
+        Assert.Equal(5, Assert.Single(afterCancel.Variants).Stock);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var snapshot = await db.OrderItems.Where(x => x.OrderId == orderId).SingleAsync();
+        Assert.Equal(originalName, snapshot.ProductNameSnapshot);
+        Assert.Equal(originalPrice, snapshot.UnitPrice);
+    }
+
+    private static WebApplicationFactory<global::Program> CreateDatabaseFactory()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString), "Set ConnectionStrings__DefaultConnection to the isolated LocalDB E2E database.");
+        return new WebApplicationFactory<global::Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:DefaultConnection"] = connectionString,
+                ["Database:UseCustomerCatalog"] = "true",
+                ["Database:UseCustomerCheckout"] = "true",
+                ["Database:UseAdminOrders"] = "true",
+                ["Admin:RequireAuthentication"] = "false",
+                ["Logging:EventLog:LogLevel:Default"] = "None"
+            }));
+            builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
+        });
+    }
+
+    private static string ReadAntiforgeryToken(string html)
+    {
+        var match = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");
+        Assert.True(match.Success, "Page did not render an antiforgery token.");
+        return match.Groups[1].Value;
+    }
+
+    private static async Task<HttpResponseMessage> PostWithToken(
+        HttpClient client,
+        string url,
+        string token,
+        HttpContent? content = null,
+        HttpMethod? method = null)
+    {
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Post, url) { Content = content };
+        request.Headers.Add("RequestVerificationToken", token);
+        return await client.SendAsync(request);
+    }
+}
