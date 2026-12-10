@@ -1,0 +1,54 @@
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page lumi-auth-page">
+    <div class="customer-width customer-content lumi-auth-shell">
+        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <span aria-hidden="true">/</span><span aria-current="page">Đăng nhập</span>
+        </nav>
+
+        <section class="customer-panel customer-panel-raised lumi-auth-card" aria-labelledby="signin-title">
+            <header class="lumi-auth-heading">
+                <p class="lumi-auth-eyebrow">Chào mừng bạn trở lại</p>
+                <h1 class="customer-title" id="signin-title">Đăng nhập</h1>
+                <p class="customer-note">Đây là biểu mẫu giao diện demo của LUMI Candle.</p>
+            </header>
+
+            <form class="lumi-auth-form" data-auth-form data-auth-mode="signin" novalidate>
+                <div class="customer-field">
+                    <label for="signin-email">Email</label>
+                    <input class="form-control customer-control" id="signin-email" name="email" type="email"
+                           autocomplete="email" inputmode="email" required maxlength="254"
+                           aria-describedby="signin-email-error" />
+                    <p class="lumi-auth-error" id="signin-email-error" data-error-for="signin-email" aria-live="polite" hidden></p>
+                </div>
+
+                <div class="customer-field">
+                    <label for="signin-password">Mật khẩu</label>
+                    <input class="form-control customer-control" id="signin-password" name="password" type="password"
+                           autocomplete="current-password" required maxlength="128"
+                           aria-describedby="signin-password-error" />
+                    <p class="lumi-auth-error" id="signin-password-error" data-error-for="signin-password" aria-live="polite" hidden></p>
+                </div>
+
+                <p class="customer-note">Thao tác chỉ mô phỏng trên trình duyệt; chưa có tài khoản nào được xác thực.</p>
+                <button class="customer-button lumi-auth-submit" type="submit">Đăng nhập</button>
+                <p class="lumi-auth-switch">Bạn chưa có tài khoản?
+                    <a asp-controller="Home" asp-action="SignUp">Tạo tài khoản</a>
+                </p>
+                <p class="customer-feedback lumi-auth-feedback" data-auth-feedback role="status" aria-live="polite" hidden></p>
+            </form>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/auth.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,100 @@
+.lumi-auth-page {
+    --bg-cream: #fae8d5;
+    --bg-cream-soft: #f4ddc8;
+    --bg-card: #fffaf4;
+    --wine-dark: #633522;
+    --wine-mid: #784630;
+    --terracotta: #784630;
+    --accent-gold: #c58d60;
+    --text-main: #39271f;
+    --text-muted: #705748;
+    --text-light: #fff8f0;
+    --border-soft: rgb(99 53 34 / 18%);
+    --border-strong: rgb(99 53 34 / 34%);
+}
+
+.lumi-auth-shell {
+    --customer-width: 40rem;
+}
+
+.lumi-auth-card {
+    padding: clamp(1.25rem, 5vw, 2.5rem);
+    border-radius: 24px;
+}
+
+.lumi-auth-heading {
+    margin-bottom: 1.75rem;
+    text-align: center;
+}
+
+.lumi-auth-eyebrow {
+    margin-bottom: .5rem !important;
+    color: var(--wine-mid);
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+}
+
+.lumi-auth-heading .customer-title {
+    margin-bottom: .5rem;
+}
+
+.lumi-auth-form {
+    display: grid;
+    gap: 1.125rem;
+}
+
+.lumi-auth-form > .customer-note {
+    margin-top: .125rem;
+}
+
+.lumi-auth-error {
+    margin: 0 !important;
+    color: #963a2d;
+    font-size: .8rem;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+.lumi-auth-form .customer-control[aria-invalid="true"] {
+    border-color: #963a2d;
+    box-shadow: 0 0 0 3px rgb(150 58 45 / 12%);
+}
+
+.lumi-auth-submit {
+    width: 100%;
+    min-height: 48px;
+}
+
+.lumi-auth-switch {
+    margin: -.25rem 0 0 !important;
+    color: var(--text-muted);
+    font-size: .88rem;
+    text-align: center;
+}
+
+.lumi-auth-switch a {
+    color: var(--wine-mid);
+    font-weight: 600;
+    text-underline-offset: .2em;
+}
+
+.lumi-auth-switch a:hover {
+    color: var(--wine-dark);
+}
+
+.lumi-auth-feedback {
+    margin-bottom: 0 !important;
+    color: var(--wine-dark);
+}
+
+@media (max-width: 575.98px) {
+    .lumi-auth-shell {
+        padding-inline: 1rem;
+    }
+
+    .lumi-auth-card {
+        border-radius: 18px;
+    }
+}
