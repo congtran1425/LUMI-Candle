@@ -1,8 +1,11 @@
+export { formatPrice } from '../store-api.js';
+
 const storageKey = 'lumi-customer-v1';
 const legacyCartKey = 'candle_cart';
 const imageDirectory = new URL('../../images/lumi/', import.meta.url);
 const skuPattern = /^CANDLE-[A-Z]+-\d{3}$/;
-const priceFormat = new Intl.NumberFormat('vi-VN');
+const cartChanged = 'lumi-cart-changed';
+let cartChanges = Promise.resolve();
 
 function readJson(key) {
     const value = localStorage.getItem(key);
@@ -11,6 +14,11 @@ function readJson(key) {
     } catch {
         return null;
     }
+}
+
+function normalizePrice(value) {
+    const whole = String(value ?? '').match(/^(\d+)(?:\.0+)?$/)?.[1];
+    return whole && whole.length <= 18 ? String(BigInt(whole)) : null;
 }
 
 function normalizeCart(cart) {
@@ -23,23 +31,26 @@ function normalizeCart(cart) {
             return [];
         }
 
-        const price = Number(line.price);
+        const price = normalizePrice(line.price);
         const quantity = Number(line.quantity);
-        if (!Number.isSafeInteger(price) || price < 0 || !Number.isSafeInteger(quantity) || quantity < 1) {
+        if (price === null || !Number.isSafeInteger(quantity) || quantity < 1) {
             return [];
         }
 
         const id = Number(line.id);
-        const sku = typeof line.sku === 'string' ? line.sku : '';
+        const variantId = Number(line.variantId);
+        const sku = typeof line.sku === 'string' ? line.sku.trim() : '';
         const imageSku = skuPattern.test(sku) ? sku : String(line.image ?? '')
             .match(/(?:^|\/)(CANDLE-[A-Z]+-\d{3})\.png(?:[?#].*)?$/)?.[1];
 
         return [{
             id: Number.isSafeInteger(id) && id > 0 ? id : null,
-            sku,
+            variantId: Number.isSafeInteger(variantId) && variantId > 0 ? variantId : null,
+            sku: sku || imageSku || '',
             name: line.name,
             variant: typeof line.variant === 'string' ? line.variant : '',
             price,
+            previousPrice: normalizePrice(line.previousPrice),
             quantity,
             image: imageSku ? new URL(`${imageSku}.png`, imageDirectory).href : ''
         }];
@@ -50,11 +61,21 @@ function readState() {
     const stored = readJson(storageKey);
     const cart = stored?.cart ?? readJson(legacyCartKey);
     const orders = stored?.orders ?? readJson('orders');
-    return { cart: normalizeCart(cart), orders: Array.isArray(orders) ? orders : [] };
+    return {
+        cart: normalizeCart(cart),
+        orders: Array.isArray(orders) ? orders : [],
+        checkoutRequestId: typeof stored?.checkoutRequestId === 'string' ? stored.checkoutRequestId : null,
+        checkoutAttempt: stored?.checkoutAttempt ?? null
+    };
 }
 
 function withCartLock(change) {
-    return navigator.locks ? navigator.locks.request(storageKey, change) : Promise.resolve().then(change);
+    if (navigator.locks) {
+        return navigator.locks.request(storageKey, change);
+    }
+    const next = cartChanges.then(change);
+    cartChanges = next.catch(() => {});
+    return next;
 }
 
 export function readCart() {
@@ -68,9 +89,99 @@ export function readCart() {
 export function updateCart(change) {
     return withCartLock(() => {
         const state = readState();
+        const original = JSON.stringify(state.cart);
+        const signature = cartSignature(state.cart);
         const cart = change(state.cart);
-        localStorage.setItem(storageKey, JSON.stringify({ ...state, cart }));
+        if (JSON.stringify(cart) !== original) {
+            const next = { ...state, cart };
+            if (cartSignature(cart) !== signature) {
+                next.checkoutRequestId = null;
+                next.checkoutAttempt = null;
+            }
+            writeCart(next);
+        }
         return cart;
+    });
+}
+
+function writeCart(state) {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+    window.dispatchEvent(new Event(cartChanged));
+}
+
+function cartSignature(cart) {
+    return JSON.stringify(cart.map(line => [cartItemKey(line), line.quantity]).sort());
+}
+
+export function canRetryCheckout(cart) {
+    try {
+        const state = readState();
+        const signature = cartSignature(cart);
+        return cart.length > 0 && (state.checkoutAttempt?.signature === signature ||
+            Boolean(state.checkoutRequestId && cart.every(line => line.variantId) && signature === cartSignature(state.cart)));
+    } catch {
+        return false;
+    }
+}
+
+export function placeCartOrder(cart, contact, items, submit) {
+    return withCartLock(async () => {
+        const state = readState();
+        const signature = cartSignature(cart);
+        if (!cart.length || signature !== cartSignature(state.cart)) {
+            throw new Error('Giỏ hàng vừa thay đổi. Vui lòng kiểm tra lại trước khi đặt.');
+        }
+
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([signature, contact])));
+        const fingerprint = Array.from(new Uint8Array(digest)).join(',');
+        const pending = state.checkoutAttempt?.signature === signature ? state.checkoutAttempt : null;
+        if (pending && pending.fingerprint !== fingerprint) {
+            throw new Error('Hãy nhập lại đúng thông tin nhận hàng để thử lại lượt đặt trước.');
+        }
+
+        // PR #6 previously stored the ID alone and sent only variant IDs and quantities.
+        const priorId = state.checkoutRequestId && cart.every(line => line.variantId) ? state.checkoutRequestId : null;
+        const attempt = pending ?? {
+            id: priorId ?? crypto.randomUUID(),
+            signature,
+            fingerprint,
+            items: priorId ? cart.map(line => ({ variantId: line.variantId, quantity: line.quantity })) : items,
+            replayOnly: Boolean(priorId)
+        };
+        if (!attempt.items?.length) {
+            throw new Error('Vui lòng kiểm tra các dòng đang cần điều chỉnh trong giỏ hàng.');
+        }
+        localStorage.setItem(storageKey, JSON.stringify({ ...state, checkoutRequestId: null, checkoutAttempt: attempt }));
+
+        let receipt;
+        try {
+            receipt = await submit({ ...contact, checkoutRequestId: attempt.id, items: attempt.items, replayOnly: attempt.replayOnly });
+        } catch (error) {
+            const latest = readState();
+            if ((error.status === 409 || error.status === 400) && latest.checkoutAttempt?.id === attempt.id) {
+                localStorage.setItem(storageKey, JSON.stringify({ ...latest, checkoutAttempt: null }));
+            }
+            throw error;
+        }
+
+        try {
+            const latest = readState();
+            const purchased = new Map(cart.map(line => [cartItemKey(line), line.quantity]));
+            latest.cart = latest.cart.flatMap(line => {
+                const key = cartItemKey(line);
+                const removed = Math.min(line.quantity, purchased.get(key) ?? 0);
+                purchased.set(key, (purchased.get(key) ?? 0) - removed);
+                const quantity = line.quantity - removed;
+                return quantity > 0 ? [{ ...line, quantity }] : [];
+            });
+            if (latest.checkoutAttempt?.id === attempt.id) {
+                latest.checkoutAttempt = null;
+            }
+            writeCart(latest);
+            return { receipt, cartUpdated: true };
+        } catch {
+            return { receipt, cartUpdated: false };
+        }
     });
 }
 
@@ -81,21 +192,23 @@ export function saveOrder(details) {
             return null;
         }
 
+        const subtotal = cartTotals(cart).subtotal;
         const order = {
             id: Date.now(),
             ...details,
             payment: 'COD',
             products: cart,
-            total: cartTotals(cart).subtotal,
+            total: subtotal <= Number.MAX_SAFE_INTEGER ? Number(subtotal) : subtotal.toString(),
             status: 'Chờ xác nhận'
         };
-        localStorage.setItem(storageKey, JSON.stringify({ cart: [], orders: [...orders, order] }));
+        writeCart({ cart: [], orders: [...orders, order] });
         return order;
     });
 }
 
 export function watchCart(render) {
     render(readCart());
+    window.addEventListener(cartChanged, () => render(readCart()));
     window.addEventListener('storage', event => {
         if (event.key === null || event.key === storageKey || event.key === legacyCartKey) {
             render(readCart());
@@ -109,17 +222,17 @@ export function watchCart(render) {
 }
 
 export function cartItemKey(line) {
-    return JSON.stringify([line.id ?? (line.sku || line.name), line.variant]);
+    return line.variantId ? String(line.variantId) : JSON.stringify([line.sku || line.id || line.name, line.variant]);
 }
 
 export function cartTotals(cart) {
     return cart.reduce((totals, line) => {
         totals.quantity += line.quantity;
-        totals.subtotal += line.quantity * line.price;
+        totals.subtotal += lineTotal(line);
         return totals;
-    }, { quantity: 0, subtotal: 0 });
+    }, { quantity: 0, subtotal: 0n });
 }
 
-export function formatPrice(price) {
-    return `${priceFormat.format(price)}đ`;
+export function lineTotal(line) {
+    return BigInt(line.price) * BigInt(line.quantity);
 }

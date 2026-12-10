@@ -21,7 +21,10 @@
         <div class="customer-order-layout">
             <section class="customer-panel customer-panel-raised" aria-labelledby="checkout-title">
                 <h2 id="checkout-title" class="customer-section-title mb-3">Thông tin nhận hàng</h2>
-                <form id="checkout-form" method="post" aria-labelledby="checkout-title">
+                <form id="checkout-form" method="post" aria-labelledby="checkout-title"
+                      data-database-checkout="@((ViewData["UseDatabaseCheckout"] is true).ToString().ToLowerInvariant())"
+                      data-catalog-url="@(ViewData["UseDatabaseCheckout"] is true ? Url.Action("CheckoutCatalog") : null)">
+                    @Html.AntiForgeryToken()
                     <fieldset id="checkout-fields" class="customer-fields" disabled>
                         <div class="customer-field">
                             <label for="checkout-name">Họ và tên</label>
@@ -53,6 +56,8 @@
                     </fieldset>
                 </form>
                 <p id="checkout-notice" class="customer-feedback" role="status"></p>
+                <p id="checkout-availability" class="customer-note" role="status"></p>
+                <a id="checkout-review-cart" class="customer-text-link" asp-action="Cart" hidden>Kiểm tra giỏ hàng</a>
                 <noscript><p class="customer-note mt-3">Bật JavaScript để thử đặt hàng.</p></noscript>
             </section>
 
@@ -74,6 +79,7 @@
         <div>
             <p class="fw-semibold" data-line-name></p>
             <p class="customer-note" data-line-details></p>
+            <p class="customer-note" data-line-status hidden></p>
         </div>
         <strong data-line-total></strong>
     </div>

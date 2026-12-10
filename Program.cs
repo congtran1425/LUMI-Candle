@@ -1,5 +1,8 @@
 using LUMI_Candle.Controllers;
 using LUMI_Candle.Models;
+using LUMI_Candle.Data;
+using LUMI_Candle.Services;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 var adminAccess = new AdminAccessOptions(
@@ -8,6 +11,13 @@ var adminAccess = new AdminAccessOptions(
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<ICatalogService, CatalogService>();
+builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
+builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
 builder.Services.AddSingleton(adminAccess);
 builder.Services.AddAuthentication()
     .AddCookie(AdminController.AuthenticationScheme, options =>
@@ -53,3 +63,5 @@ app.MapControllerRoute(
 
 
 app.Run();
+
+public partial class Program { }
