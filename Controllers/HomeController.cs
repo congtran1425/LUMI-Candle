@@ -29,6 +29,9 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
+        public IActionResult Profile() => View();
+
+        [HttpGet]
         public IActionResult Products() => View(CustomerCatalog.Products);
 
         [HttpGet]
