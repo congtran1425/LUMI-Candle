@@ -132,19 +132,6 @@
     font-size: .8125rem;
 }
 
-.lumi-footer::after {
-    content: "";
-    position: absolute;
-    right: 1rem;
-    bottom: .5rem;
-    width: clamp(5rem, 10vw, 9.5rem);
-    height: clamp(9rem, 16vw, 13.75rem);
-    opacity: .48;
-    background: no-repeat right bottom / contain;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 240' fill='none' stroke='%23d5a67c' stroke-width='1'%3E%3Cpath d='M80 235 Q100 140 80 40 M80 100 Q30 90 20 55 Q60 55 80 100 M90 140 Q140 120 145 85 Q110 90 90 140 M75 185 Q35 170 25 145 Q60 145 75 185 M80 65 Q105 20 130 10 Q120 50 80 65'/%3E%3Cpath d='M30 210 Q5 175 15 150 Q40 170 30 210 M115 225 Q145 195 145 170 Q120 180 115 225'/%3E%3C/svg%3E");
-    pointer-events: none;
-}
-
 .lumi-footer .h6 {
     font-family: var(--lumi-heading-font);
     font-weight: 700;
