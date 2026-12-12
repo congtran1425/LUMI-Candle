@@ -1,3 +1,4 @@
+@model bool
 @{
     ViewData["Title"] = "Liên hệ";
     ViewData["IsContactPage"] = true;
@@ -44,7 +45,9 @@
 
             <section class="customer-panel customer-panel-raised" aria-labelledby="contact-form-title">
                 <h2 id="contact-form-title" class="customer-section-title mb-4">Gửi lời nhắn</h2>
-                <form id="contact-form" aria-labelledby="contact-form-title">
+                <form id="contact-form" method="post" action="@Url.Action("Contact")" aria-labelledby="contact-form-title"
+                      data-enabled="@Model.ToString().ToLowerInvariant()">
+                    @Html.AntiForgeryToken()
                     <fieldset class="customer-fields" disabled>
                         <div class="customer-field">
                             <label for="contact-fullname">Họ và tên</label>
@@ -60,11 +63,10 @@
                             <label for="contact-topic">Chủ đề</label>
                             <select class="form-select customer-control" id="contact-topic" name="topic" required>
                                 <option value="">Chọn chủ đề</option>
-                                <option value="scent">Tư vấn mùi hương</option>
-                                <option value="order">Đặt hàng và thanh toán</option>
-                                <option value="shipping">Giao hàng</option>
-                                <option value="returns">Đổi trả</option>
-                                <option value="other">Vấn đề khác</option>
+                                @foreach (var (value, label) in ContactTopics.Labels)
+                                {
+                                    <option value="@value">@label</option>
+                                }
                             </select>
                         </div>
                         <div class="customer-field">
@@ -72,7 +74,9 @@
                             <textarea class="form-control customer-control" id="contact-message" name="message" rows="4"
                                       required maxlength="2000" placeholder="Bạn muốn cửa hàng hỗ trợ điều gì?"></textarea>
                         </div>
-                        <p id="contact-form-note" class="customer-note">Biểu mẫu mô phỏng. Bạn có thể dùng thông tin mẫu để thử.</p>
+                        <p id="contact-form-note" class="customer-note">@(Model
+                            ? "Dùng thông tin mẫu để thử gửi lời nhắn."
+                            : "Bạn có thể dùng thông tin cửa hàng bên cạnh để liên hệ.")</p>
                         <button class="customer-button customer-contact-submit" type="submit"
                                 aria-describedby="contact-form-note">Gửi lời nhắn</button>
                     </fieldset>
@@ -85,5 +89,5 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/contact.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/contact.js" asp-append-version="true"></script>
 }

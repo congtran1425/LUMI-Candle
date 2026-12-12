@@ -51,6 +51,7 @@
 <div id="order-modal" class="modal fade" tabindex="-1" aria-labelledby="order-modal-title" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <form id="order-form" class="modal-content">
+            @Html.AntiForgeryToken()
             <div class="modal-header">
                 <div>
                     <h2 id="order-modal-title" class="admin-section-title mb-1">Chi tiết đơn hàng</h2>
@@ -101,6 +102,10 @@
                     <span>Tổng thanh toán</span><strong id="order-detail-total"></strong>
                 </p>
                 <label class="form-label small fw-semibold mb-1" for="order-status">Trạng thái đơn hàng</label>
+                <div id="order-shipping-fee-field" class="mb-3" hidden>
+                    <label class="form-label small fw-semibold mb-1" for="order-shipping-fee">Phí giao hàng (VND)</label>
+                    <input id="order-shipping-fee" class="form-control" type="number" min="0" step="1" value="0" />
+                </div>
                 <select class="form-select" id="order-status" name="status" required></select>
                 <p id="order-form-feedback" class="admin-feedback small text-danger" role="status"></p>
             </div>
@@ -138,5 +143,12 @@
 </template>
 
 @section Scripts {
+    @if (ViewData["UseDatabaseOrders"] is true)
+    {
+        <script type="module" src="~/js/admin/orders-database.js" asp-append-version="true"></script>
+    }
+    else
+    {
     <script type="module" src="~/js/admin/orders.js" asp-append-version="true"></script>
+    }
 }

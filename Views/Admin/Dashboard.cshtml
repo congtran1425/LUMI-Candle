@@ -10,6 +10,7 @@
 }
 
 <partial name="_Stats" model="stats" />
+<p id="dashboard-feedback" class="small text-danger" role="status" hidden></p>
 
 <div class="row g-3 mb-4">
     <section class="col-12 col-xl-7" aria-labelledby="admin-revenue-title">
@@ -19,8 +20,9 @@
                     <h2 id="admin-revenue-title" class="admin-section-title mb-0">Doanh thu theo tháng</h2>
                     <p id="dashboard-revenue-year" class="small text-body-secondary mb-0"></p>
                 </div>
-                <p class="small text-body-secondary mb-3">Theo đơn hàng đã hoàn thành.</p>
-                <div id="dashboard-revenue-chart" class="admin-chart" role="list" aria-label="Doanh thu 12 tháng"></div>
+                <p class="small text-body-secondary mb-3">Theo tháng đặt của các đơn đã hoàn thành.</p>
+                <div id="dashboard-revenue-chart" class="admin-chart" role="list" aria-label="Doanh thu 12 tháng"
+                     data-url="@Url.Action("DashboardData")"></div>
             </div>
         </div>
     </section>

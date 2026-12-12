@@ -1,0 +1,52 @@
+@model CustomerSignUpInput
+@{
+    ViewData["Title"] = "Đăng ký";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page lumi-auth-page">
+    <div class="customer-width customer-content lumi-auth-shell">
+        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <span aria-hidden="true">/</span><span aria-current="page">Đăng ký</span>
+        </nav>
+
+        <section class="customer-panel customer-panel-raised lumi-auth-card" aria-labelledby="signup-title">
+            <header class="lumi-auth-heading"><h1 class="customer-title" id="signup-title">Tạo tài khoản</h1></header>
+            <form class="lumi-auth-form" asp-controller="Home" asp-action="SignUp" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+                <div class="customer-field">
+                    <label asp-for="Name">Họ và tên</label>
+                    <input asp-for="Name" class="form-control customer-control" autocomplete="name" />
+                    <span asp-validation-for="Name" class="lumi-auth-error"></span>
+                </div>
+                <div class="customer-field">
+                    <label asp-for="Email">Email</label>
+                    <input asp-for="Email" class="form-control customer-control" type="email" autocomplete="email" inputmode="email" />
+                    <span asp-validation-for="Email" class="lumi-auth-error"></span>
+                </div>
+                <div class="customer-field">
+                    <label asp-for="Password">Mật khẩu</label>
+                    <input asp-for="Password" class="form-control customer-control" autocomplete="new-password" />
+                    <span asp-validation-for="Password" class="lumi-auth-error"></span>
+                    <small class="customer-note">Mật khẩu cần ít nhất 6 ký tự, gồm chữ hoa, chữ thường và số.</small>
+                </div>
+                <div class="customer-field">
+                    <label asp-for="ConfirmPassword">Xác nhận mật khẩu</label>
+                    <input asp-for="ConfirmPassword" class="form-control customer-control" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmPassword" class="lumi-auth-error"></span>
+                </div>
+                <button class="customer-button lumi-auth-submit" type="submit">Đăng ký</button>
+                <p class="lumi-auth-switch">Bạn đã có tài khoản? <a asp-controller="Home" asp-action="SignIn">Đăng nhập</a></p>
+            </form>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,16 +1,43 @@
 using LUMI_Candle.Models;
+using LUMI_Candle.Services;
+using LUMI_Candle.Models.Identity;
+using LUMI_Candle.Models.Database;
+using LUMI_Candle.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 
 namespace LUMI_Candle.Controllers
 {
-    public class HomeController : Controller
+    public class HomeController(
+        ICustomerCatalogService customerCatalog,
+        IOrderService orderService,
+        CustomerCommunicationStore communications,
+        IWebHostEnvironment environment,
+        IConfiguration configuration,
+        UserManager<CustomerUser> userManager,
+        SignInManager<CustomerUser> signInManager,
+        ApplicationDbContext dbContext,
+        IPasswordResetEmailSender passwordResetEmailSender,
+        ILogger<HomeController> logger) : Controller
     {
-        public IActionResult Index()
+        private static readonly string[] FeaturedSkus =
+            ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
+
+        public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            return View();
+            var products = await GetCatalogAsync(cancellationToken);
+            var featured = products.OrderBy(product =>
+            {
+                var rank = Array.IndexOf(FeaturedSkus, product.Sku);
+                return rank < 0 ? int.MaxValue : rank;
+            }).Take(FeaturedSkus.Length).ToArray();
+            return View(new HomePageModel(featured, environment.IsDevelopment()));
         }
 
         public IActionResult Privacy()
@@ -19,10 +46,56 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult Contact()
+        public IActionResult Contact() => View(environment.IsDevelopment());
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(32768)]
+        public async Task<IActionResult> Contact([FromBody] ContactRequest request, CancellationToken cancellationToken)
         {
-            return View();
+            if (!environment.IsDevelopment())
+                return CommunicationsUnavailable();
+            if (request is null || !ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            try
+            {
+                await communications.AddMessageAsync(request, cancellationToken);
+                return Ok(new { request.RequestId });
+            }
+            catch (ContactRequestConflictException exception)
+            {
+                return Conflict(new { message = exception.Message });
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new { message = exception.Message });
+            }
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(8192)]
+        public async Task<IActionResult> SubscribeNewsletter([FromBody] NewsletterRequest request, CancellationToken cancellationToken)
+        {
+            if (!environment.IsDevelopment())
+                return CommunicationsUnavailable();
+            if (request is null || !ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            try
+            {
+                await communications.SubscribeAsync(request.Email, cancellationToken);
+                return Ok(new { subscribed = true });
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new { message = exception.Message });
+            }
+        }
+
+        private IActionResult CommunicationsUnavailable() =>
+            Problem(detail: "Biểu mẫu hiện chỉ mở trong bản chạy thử.", statusCode: StatusCodes.Status503ServiceUnavailable);
 
         [HttpGet]
         public IActionResult About()
@@ -31,25 +104,28 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult Profile() => View();
+        public async Task<IActionResult> Products(CancellationToken cancellationToken) =>
+            View(await GetCatalogAsync(cancellationToken));
+
+        private bool UseDatabaseCatalog => configuration.GetValue("Database:UseCustomerCatalog", true);
+
+        private Task<IReadOnlyList<CustomerProduct>> GetCatalogAsync(CancellationToken cancellationToken) =>
+            UseDatabaseCatalog ? customerCatalog.GetActiveProductsAsync(cancellationToken) : Task.FromResult(CustomerCatalog.Products);
 
         [HttpGet]
-        public IActionResult Products() => View(CustomerCatalog.Products);
-
-        [HttpGet]
-        public IActionResult Search(string? q)
+        public async Task<IActionResult> Search(string? q, CancellationToken cancellationToken)
         {
             var query = q?.Trim() ?? string.Empty;
-            var products = string.IsNullOrWhiteSpace(query)
-                ? Array.Empty<CustomerProduct>()
-                : CustomerCatalog.Products
-                    .Where(product => MatchesSearch(product, query))
-                    .ToArray();
+            var terms = NormalizeSearchText(query).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (terms.Length == 0)
+                return View(new CustomerSearchViewModel(query, [], false));
 
-            return View(new CustomerSearchViewModel(query, products, query.Length > 0));
+            var catalog = await GetCatalogAsync(cancellationToken);
+            var products = catalog.Where(product => MatchesSearch(product, terms)).ToArray();
+            return View(new CustomerSearchViewModel(query, products, true));
         }
 
-        private static bool MatchesSearch(CustomerProduct product, string query)
+        private static bool MatchesSearch(CustomerProduct product, string[] terms)
         {
             var searchableText = NormalizeSearchText(string.Join(" ",
                 product.Name,
@@ -61,9 +137,7 @@ namespace LUMI_Candle.Controllers
                 product.Notes.Heart,
                 product.Notes.Base));
 
-            return NormalizeSearchText(query)
-                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                .All(term => searchableText.Contains(term, StringComparison.Ordinal));
+            return terms.All(term => searchableText.Contains(term, StringComparison.Ordinal));
         }
 
         private static string NormalizeSearchText(string value)
@@ -83,22 +157,359 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult ProductDetail(int? id)
+        public async Task<IActionResult> ProductDetail(int? id, CancellationToken cancellationToken)
         {
-            var product = CustomerCatalog.Products.FirstOrDefault(item => item.Id == (id ?? 1));
+            var productId = id ?? 1;
+            var product = UseDatabaseCatalog
+                ? await customerCatalog.GetActiveProductAsync(productId, cancellationToken)
+                : CustomerCatalog.Products.FirstOrDefault(item => item.Id == productId);
             return ModelState.IsValid && product is not null ? View(product) : NotFound();
         }
 
         [HttpGet]
-        public IActionResult Cart() => View();
+        public IActionResult Cart()
+        {
+            ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;
+            return View();
+        }
 
         [HttpGet]
-        public IActionResult Checkout() => View();
+        [Authorize(Policy = CustomerAccountDefaults.Policy)]
+        public async Task<IActionResult> Profile()
+        {
+            var user = await userManager.GetUserAsync(User);
+            if (user is null) return Challenge();
+            var profile = await dbContext.CustomerProfiles.FindAsync([user.Id]);
+            return View(new CustomerProfileInput
+            {
+                Name = profile?.FullName ?? user.DisplayName,
+                Email = user.Email ?? string.Empty,
+                Phone = profile?.Phone,
+                Address = profile?.ShippingAddress
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = CustomerAccountDefaults.Policy)]
+        public async Task<IActionResult> Profile(CustomerProfileInput input)
+        {
+            var user = await userManager.GetUserAsync(User);
+            if (user is null) return Challenge();
+            input.Name = input.Name?.Trim() ?? string.Empty;
+            input.Phone = string.IsNullOrWhiteSpace(input.Phone) ? null : input.Phone.Trim();
+            input.Address = string.IsNullOrWhiteSpace(input.Address) ? null : input.Address.Trim();
+            input.Email = user.Email ?? string.Empty;
+            if (!ModelState.IsValid) { ViewData["ProfileEditing"] = true; return View(input); }
+
+            var profile = await dbContext.CustomerProfiles.FindAsync([user.Id]);
+            if (profile is null)
+            {
+                profile = new CustomerProfile { UserId = user.Id };
+                dbContext.CustomerProfiles.Add(profile);
+            }
+            profile.FullName = input.Name;
+            user.DisplayName = input.Name;
+            profile.Phone = input.Phone;
+            profile.ShippingAddress = input.Address;
+            profile.UpdatedAt = DateTime.UtcNow;
+            await dbContext.SaveChangesAsync();
+            TempData["ProfileSaved"] = true;
+            return RedirectToAction(nameof(Profile));
+        }
+
+        [HttpGet]
+        public IActionResult Checkout()
+        {
+            ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;
+            return View();
+        }
+
+        [HttpGet]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public async Task<IActionResult> CheckoutCatalog(CancellationToken cancellationToken)
+        {
+            if (!UseDatabaseCheckout)
+                return NotFound();
+
+            var products = await customerCatalog.GetActiveProductsAsync(cancellationToken);
+            return Ok(products.Select(product => new
+            {
+                product.Id,
+                product.Sku,
+                product.Name,
+                Variants = product.Variants.Select(variant => new
+                {
+                    variant.Id,
+                    variant.Name,
+                    Price = variant.Price.ToString("0", CultureInfo.InvariantCulture),
+                    variant.Stock
+                })
+            }));
+        }
+
+        private bool UseDatabaseCheckout => configuration.GetValue("Database:UseCustomerCheckout", false);
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Checkout(
+            [FromBody] CustomerCheckoutSubmission submission,
+            CancellationToken cancellationToken)
+        {
+            if (submission is null || !ModelState.IsValid || submission.Items.Any(item => item is null))
+                return ValidationProblem(ModelState);
+
+            try
+            {
+                var order = await orderService.CreateCodOrderAsync(new CheckoutOrderRequest(
+                    submission.CheckoutRequestId,
+                    submission.RecipientName,
+                    submission.Phone,
+                    submission.ShippingAddress,
+                    submission.Items.Select(item => new CheckoutOrderLine(item.VariantId, item.Quantity, item.ExpectedUnitPrice)).ToArray(),
+                    submission.Note,
+                    submission.ReplayOnly), cancellationToken);
+
+                return Ok(new
+                {
+                    order.OrderId,
+                    order.OrderCode,
+                    order.Subtotal,
+                    subtotalText = order.Subtotal.ToString("0", CultureInfo.InvariantCulture),
+                    order.ShippingFee,
+                    order.TotalAmount,
+                    order.Status
+                });
+            }
+            catch (InsufficientStockException)
+            {
+                return Conflict(new { code = "insufficient_stock", message = "Giá hoặc tồn kho của một sản phẩm đã thay đổi. Vui lòng kiểm tra lại giỏ hàng." });
+            }
+            catch (CheckoutPriceChangedException)
+            {
+                return Conflict(new { code = "price_changed", message = "Giá bán vừa thay đổi. Vui lòng xem lại giá mới trước khi đặt hàng." });
+            }
+            catch (CheckoutReplayNotFoundException)
+            {
+                return Conflict(new { code = "checkout_not_found", message = "Lượt đặt cũ chưa tạo đơn. Vui lòng kiểm tra lại giá và tồn kho trước khi đặt." });
+            }
+            catch (CheckoutBusyException)
+            {
+                Response.Headers.RetryAfter = "1";
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                {
+                    code = "checkout_busy",
+                    message = "Yêu cầu đặt hàng đang được xử lý. Vui lòng thử lại sau giây lát."
+                });
+            }
+            catch (OrderRequestConflictException)
+            {
+                return Conflict(new { code = "checkout_request_conflict", message = "Mã yêu cầu đã được dùng cho nội dung khác. Vui lòng tải lại trang và thử lại." });
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new { code = "invalid_checkout", message = exception.Message });
+            }
+        }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+        }
+
+        [HttpGet]
+        public IActionResult SignIn(string? returnUrl = null) => View(new CustomerSignInInput
+        {
+            ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null
+        });
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SignIn(CustomerSignInInput input)
+        {
+            if (!ModelState.IsValid)
+            {
+                ClearPostedPassword(nameof(CustomerSignInInput.Password));
+                return View(input);
+            }
+
+            var result = await signInManager.PasswordSignInAsync(
+                input.Email.Trim(), input.Password, input.RememberMe, lockoutOnFailure: true);
+            if (!result.Succeeded)
+            {
+                ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không đúng.");
+                ClearPostedPassword(nameof(CustomerSignInInput.Password));
+                return View(input);
+            }
+
+            return LocalRedirect(Url.IsLocalUrl(input.ReturnUrl) ? input.ReturnUrl! : Url.Action(nameof(Index))!);
+        }
+
+        [HttpGet]
+        public IActionResult RequestPasswordReset() => View(new PasswordResetRequestInput());
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("password-reset-request")]
+        public async Task<IActionResult> RequestPasswordReset(PasswordResetRequestInput input, CancellationToken cancellationToken)
+        {
+            input.Email = input.Email?.Trim() ?? string.Empty;
+            if (!ModelState.IsValid)
+                return View(input);
+
+            var user = await userManager.FindByEmailAsync(input.Email);
+            if (user is not null && !string.IsNullOrWhiteSpace(user.Email))
+            {
+                try
+                {
+                    var token = await userManager.GeneratePasswordResetTokenAsync(user);
+                    var pathAndQuery = Url.Action(nameof(ResetPassword), "Home", new { email = user.Email, token });
+                    var trustedOrigin = GetPasswordResetOrigin();
+                    if (!string.IsNullOrEmpty(pathAndQuery) && trustedOrigin is not null)
+                    {
+                        var resetUri = new Uri(trustedOrigin, pathAndQuery);
+                        await passwordResetEmailSender.SendAsync(user.Email, resetUri.AbsoluteUri, cancellationToken);
+                    }
+                    else
+                    {
+                        logger.LogWarning("Password reset email was not sent because the trusted public origin is not configured.");
+                    }
+                }
+                catch (Exception)
+                {
+                    // Never include the email address, generated link, token, or provider details in logs.
+                    logger.LogWarning("Password reset email delivery failed.");
+                }
+            }
+
+            return View("PasswordResetRequested");
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ResetPassword(string? email, string? token)
+        {
+            var input = new PasswordResetInput { Email = email ?? string.Empty, Token = token ?? string.Empty };
+            var user = string.IsNullOrWhiteSpace(email) ? null : await userManager.FindByEmailAsync(email);
+            if (user is null || string.IsNullOrWhiteSpace(token) ||
+                !await userManager.VerifyUserTokenAsync(user, TokenOptions.DefaultProvider, "ResetPassword", token))
+                ViewData["ResetLinkInvalid"] = true;
+
+            return View(input);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(PasswordResetInput input)
+        {
+            if (!ModelState.IsValid)
+            {
+                ClearResetPasswords();
+                return View(input);
+            }
+
+            var user = await userManager.FindByEmailAsync(input.Email.Trim());
+            if (user is null)
+            {
+                ViewData["ResetLinkInvalid"] = true;
+                ClearResetPasswords();
+                return View(input);
+            }
+
+            var result = await userManager.ResetPasswordAsync(user, input.Token, input.Password);
+            if (!result.Succeeded)
+            {
+                ViewData["ResetLinkInvalid"] = result.Errors.Any(error =>
+                    error.Code is "InvalidToken" or "UserNotFound");
+                foreach (var error in result.Errors.Where(error => error.Code is not "InvalidToken" and not "UserNotFound"))
+                    ModelState.AddModelError(nameof(input.Password), error.Description);
+                ClearResetPasswords();
+                return View(input);
+            }
+
+            TempData["PasswordResetSucceeded"] = true;
+            return RedirectToAction(nameof(SignIn));
+        }
+
+        private Uri? GetPasswordResetOrigin()
+        {
+            var value = configuration["PasswordReset:PublicOrigin"];
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var origin) ||
+                (origin.Scheme != Uri.UriSchemeHttps && origin.Scheme != Uri.UriSchemeHttp) ||
+                !string.IsNullOrEmpty(origin.UserInfo) || origin.Query.Length > 0 || origin.Fragment.Length > 0 || origin.AbsolutePath != "/" ||
+                (!environment.IsDevelopment() && origin.Scheme != Uri.UriSchemeHttps))
+                return null;
+
+            return origin;
+        }
+
+        private void ClearResetPasswords()
+        {
+            ClearPostedPassword(nameof(PasswordResetInput.Password));
+            ClearPostedPassword(nameof(PasswordResetInput.ConfirmPassword));
+        }
+
+        [HttpGet]
+        public IActionResult SignUp() => View(new CustomerSignUpInput());
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SignUp(CustomerSignUpInput input)
+        {
+            if (!ModelState.IsValid)
+            {
+                ClearSignUpPasswords();
+                return View(input);
+            }
+
+            var email = input.Email.Trim();
+            var user = new CustomerUser
+            {
+                UserName = email,
+                Email = email,
+                DisplayName = input.Name.Trim()
+            };
+            var createResult = await userManager.CreateAsync(user, input.Password);
+            if (!createResult.Succeeded)
+            {
+                foreach (var error in createResult.Errors)
+                    ModelState.AddModelError(error.Code is "DuplicateEmail" or "DuplicateUserName" ? nameof(input.Email) : nameof(input.Password),
+                        error.Code is "DuplicateEmail" or "DuplicateUserName"
+                            ? "Email này đã được đăng ký."
+                            : error.Description);
+                ClearSignUpPasswords();
+                return View(input);
+            }
+
+            var addRoleResult = await userManager.AddToRoleAsync(user, CustomerAccountDefaults.Role);
+            if (!addRoleResult.Succeeded)
+            {
+                await userManager.DeleteAsync(user);
+                ModelState.AddModelError(string.Empty, "Không thể tạo tài khoản lúc này. Vui lòng thử lại.");
+                ClearSignUpPasswords();
+                return View(input);
+            }
+
+            await signInManager.SignInAsync(user, isPersistent: false);
+            return RedirectToAction(nameof(Index));
+        }
+
+        private void ClearSignUpPasswords()
+        {
+            ClearPostedPassword(nameof(CustomerSignUpInput.Password));
+            ClearPostedPassword(nameof(CustomerSignUpInput.ConfirmPassword));
+        }
+
+        private void ClearPostedPassword(string key) =>
+            ModelState.SetModelValue(key, new ValueProviderResult(string.Empty));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [ActionName("SignOut")]
+        public async Task<IActionResult> SignOutCustomer()
+        {
+            await signInManager.SignOutAsync();
+            return RedirectToAction(nameof(Index));
         }
     }
 }
