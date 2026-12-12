@@ -372,18 +372,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(initialStock, await db.ProductVariants.Where(x => x.VariantId == variantId).Select(x => x.Stock).SingleAsync());
         Assert.Equal(3, await db.OrderStatusHistories.CountAsync(x => x.OrderId == orderId));
 
-        using var demoFactory = new WebApplicationFactory<global::Program>().WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Development");
-            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Database:UseCustomerCatalog"] = "false",
-                ["Database:UseCustomerCheckout"] = "false",
-                ["Database:UseAdminOrders"] = "false",
-                ["Admin:RequireAuthentication"] = "false"
-            }));
-            builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
-        });
+        using var demoFactory = CreateDemoFactory();
         using var demoClient = demoFactory.CreateClient();
         var demoCatalog = await demoClient.GetAsync("/Home/Products");
         Assert.Equal(HttpStatusCode.OK, demoCatalog.StatusCode);
@@ -395,6 +384,44 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(HttpStatusCode.OK, demoOrders.StatusCode);
         Assert.Contains("/js/admin/orders.js", demoOrdersHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("/js/admin/orders-database.js", demoOrdersHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Search_uses_the_same_catalog_as_product_detail()
+    {
+        using var database = CreateDatabaseFactory();
+        using var client = database.CreateClient();
+        using var demo = CreateDemoFactory();
+        using var demoClient = demo.CreateClient();
+
+        // The same gift set has different IDs in the sample catalog and the migrated database.
+        foreach (var storefront in new[] { client, demoClient })
+        {
+            var results = await storefront.GetStringAsync("/Home/Search?q=CANDLE-GFT-010");
+            var link = Regex.Match(results, "href=\"(/Home/ProductDetail/[0-9]+)\"");
+            Assert.True(link.Success);
+            var detail = await storefront.GetStringAsync(link.Groups[1].Value);
+            Assert.Contains("data-product-sku=\"CANDLE-GFT-010\"", detail, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Search_handles_blank_queries_and_unaccented_Vietnamese_in_the_demo_catalog()
+    {
+        using var demo = CreateDemoFactory();
+        using var client = demo.CreateClient();
+        var start = await client.GetStringAsync("/Home/Search?q=%20%20");
+        Assert.Contains("id=\"search-start-title\"", start, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Home/Search\"", start, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Home/Profile\"", start, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Home/Cart\"", start, StringComparison.Ordinal);
+
+        var results = await client.GetStringAsync("/Home/Search?q=%20HOA%20hong%20");
+        Assert.Contains("value=\"HOA hong\"", results, StringComparison.Ordinal);
+        Assert.Contains("Velvet Damask Rose", results, StringComparison.Ordinal);
+        Assert.DoesNotContain("Saigon Morning Espresso", results, StringComparison.Ordinal);
+        var wood = await client.GetStringAsync("/Home/Search?q=go%20dan%20huong");
+        Assert.Contains("Zen Sandalwood", wood, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -470,6 +497,11 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         updatedResponse.EnsureSuccessStatusCode();
         var updated = (await updatedResponse.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
         Assert.Equal(3, Assert.Single(updated.Variants).Stock);
+        var searchUrl = $"/Home/Search?q={sku}";
+        var searchResults = await client.GetStringAsync(searchUrl);
+        Assert.Contains($"href=\"/Home/ProductDetail/{created.Id}\"", searchResults, StringComparison.Ordinal);
+        Assert.Contains("Renamed candle", searchResults, StringComparison.Ordinal);
+        Assert.Contains("83.000", searchResults, StringComparison.Ordinal);
         using (var catalog = JsonDocument.Parse(await client.GetStringAsync("/Home/CheckoutCatalog")))
         {
             var quotedProduct = catalog.RootElement.EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == created.Id);
@@ -501,6 +533,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             JsonContent.Create(new { updated.UpdatedAt }));
         stopped.EnsureSuccessStatusCode();
         Assert.False((await stopped.Content.ReadFromJsonAsync<AdminCatalogProduct>())!.IsActive);
+        Assert.Contains("id=\"search-empty-title\"", await client.GetStringAsync(searchUrl), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Home/ProductDetail/{created.Id}")).StatusCode);
         using var unavailable = await PostWithToken(client, "/Home/Checkout", checkoutToken,
             JsonContent.Create(checkout with { checkoutRequestId = Guid.NewGuid() }));
@@ -516,6 +549,20 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(originalName, snapshot.ProductNameSnapshot);
         Assert.Equal(originalPrice, snapshot.UnitPrice);
     }
+
+    private static WebApplicationFactory<global::Program> CreateDemoFactory() =>
+        new WebApplicationFactory<global::Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:UseCustomerCatalog"] = "false",
+                ["Database:UseCustomerCheckout"] = "false",
+                ["Database:UseAdminOrders"] = "false",
+                ["Admin:RequireAuthentication"] = "false"
+            }));
+            builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
+        });
 
     private static WebApplicationFactory<global::Program> CreateDatabaseFactory()
     {

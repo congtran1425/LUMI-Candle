@@ -137,7 +137,12 @@ namespace LUMI_Candle.Controllers
                 product.Notes.Heart,
                 product.Notes.Base));
 
-            return terms.All(term => searchableText.Contains(term, StringComparison.Ordinal));
+            if (terms.Length == 1)
+                return searchableText.Contains(terms[0], StringComparison.Ordinal);
+
+            // In a phrase such as "hoa hong", "hong" must not match the middle of "khong".
+            var words = searchableText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            return terms.All(term => words.Any(word => word.StartsWith(term, StringComparison.Ordinal)));
         }
 
         private static string NormalizeSearchText(string value)

@@ -66,7 +66,13 @@
                                 <div class="catalog-image">
                                     <img src="@Url.Content(product.ImagePath)" alt="@product.Name" width="576" height="576" loading="lazy" />
                                 </div>
-                                <p class="catalog-scent">@product.ScentGroup · @product.ScentLabel</p>
+                                <p class="catalog-scent">
+                                    @product.ScentGroup
+                                    @if (product.ScentLabel != product.ScentGroup)
+                                    {
+                                        <text> · @product.ScentLabel</text>
+                                    }
+                                </p>
                                 <h3 class="catalog-name">@product.Name</h3>
                                 <p class="catalog-price">Từ @CustomerCatalog.FormatPrice(product.BasePrice)</p>
                             </a>

@@ -1,5 +1,6 @@
 .customer-search-page {
     --customer-width: 1180px;
+    overflow-wrap: anywhere;
 }
 
 .search-eyebrow {
@@ -50,6 +51,7 @@
 
 .search-state {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: .8rem;
     max-width: 48rem;
@@ -70,7 +72,7 @@
 }
 
 .search-state .customer-note {
-    max-width: 36rem;
+    max-width: min(100%, 36rem);
 }
 
 .search-catalog-link {
@@ -84,6 +86,11 @@
     justify-content: space-between;
     gap: .75rem 1.5rem;
     margin-bottom: 1.25rem;
+}
+
+.search-results-heading > div {
+    min-width: 0;
+    max-width: 100%;
 }
 
 .search-results-heading .customer-section-title {
