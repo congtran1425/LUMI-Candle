@@ -1,0 +1,26 @@
+name: lumi-candle
+
+services:
+  web:
+    image: ${LUMI_IMAGE:?Set LUMI_IMAGE to the loaded lumi-candle tag}
+    pull_policy: never
+    env_file:
+      - path: ${LUMI_WEB_ENV:-./lumi.env}
+        format: raw
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+    ports:
+      - "127.0.0.1:${LUMI_PORT:-17230}:8080"
+    volumes:
+      - keys:/home/app/.aspnet/DataProtection-Keys
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  keys:
