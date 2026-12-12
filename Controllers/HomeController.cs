@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -20,7 +21,9 @@ namespace LUMI_Candle.Controllers
         IConfiguration configuration,
         UserManager<CustomerUser> userManager,
         SignInManager<CustomerUser> signInManager,
-        ApplicationDbContext dbContext) : Controller
+        ApplicationDbContext dbContext,
+        IPasswordResetEmailSender passwordResetEmailSender,
+        ILogger<HomeController> logger) : Controller
     {
         private static readonly string[] FeaturedSkus =
             ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
@@ -296,6 +299,109 @@ namespace LUMI_Candle.Controllers
             }
 
             return LocalRedirect(Url.IsLocalUrl(input.ReturnUrl) ? input.ReturnUrl! : Url.Action(nameof(Index))!);
+        }
+
+        [HttpGet]
+        public IActionResult RequestPasswordReset() => View(new PasswordResetRequestInput());
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("password-reset-request")]
+        public async Task<IActionResult> RequestPasswordReset(PasswordResetRequestInput input, CancellationToken cancellationToken)
+        {
+            input.Email = input.Email?.Trim() ?? string.Empty;
+            if (!ModelState.IsValid)
+                return View(input);
+
+            var user = await userManager.FindByEmailAsync(input.Email);
+            if (user is not null && !string.IsNullOrWhiteSpace(user.Email))
+            {
+                try
+                {
+                    var token = await userManager.GeneratePasswordResetTokenAsync(user);
+                    var pathAndQuery = Url.Action(nameof(ResetPassword), "Home", new { email = user.Email, token });
+                    var trustedOrigin = GetPasswordResetOrigin();
+                    if (!string.IsNullOrEmpty(pathAndQuery) && trustedOrigin is not null)
+                    {
+                        var resetUri = new Uri(trustedOrigin, pathAndQuery);
+                        await passwordResetEmailSender.SendAsync(user.Email, resetUri.AbsoluteUri, cancellationToken);
+                    }
+                    else
+                    {
+                        logger.LogWarning("Password reset email was not sent because the trusted public origin is not configured.");
+                    }
+                }
+                catch (Exception)
+                {
+                    // Never include the email address, generated link, token, or provider details in logs.
+                    logger.LogWarning("Password reset email delivery failed.");
+                }
+            }
+
+            return View("PasswordResetRequested");
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ResetPassword(string? email, string? token)
+        {
+            var input = new PasswordResetInput { Email = email ?? string.Empty, Token = token ?? string.Empty };
+            var user = string.IsNullOrWhiteSpace(email) ? null : await userManager.FindByEmailAsync(email);
+            if (user is null || string.IsNullOrWhiteSpace(token) ||
+                !await userManager.VerifyUserTokenAsync(user, TokenOptions.DefaultProvider, "ResetPassword", token))
+                ViewData["ResetLinkInvalid"] = true;
+
+            return View(input);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(PasswordResetInput input)
+        {
+            if (!ModelState.IsValid)
+            {
+                ClearResetPasswords();
+                return View(input);
+            }
+
+            var user = await userManager.FindByEmailAsync(input.Email.Trim());
+            if (user is null)
+            {
+                ViewData["ResetLinkInvalid"] = true;
+                ClearResetPasswords();
+                return View(input);
+            }
+
+            var result = await userManager.ResetPasswordAsync(user, input.Token, input.Password);
+            if (!result.Succeeded)
+            {
+                ViewData["ResetLinkInvalid"] = result.Errors.Any(error =>
+                    error.Code is "InvalidToken" or "UserNotFound");
+                foreach (var error in result.Errors.Where(error => error.Code is not "InvalidToken" and not "UserNotFound"))
+                    ModelState.AddModelError(nameof(input.Password), error.Description);
+                ClearResetPasswords();
+                return View(input);
+            }
+
+            TempData["PasswordResetSucceeded"] = true;
+            return RedirectToAction(nameof(SignIn));
+        }
+
+        private Uri? GetPasswordResetOrigin()
+        {
+            var value = configuration["PasswordReset:PublicOrigin"];
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var origin) ||
+                (origin.Scheme != Uri.UriSchemeHttps && origin.Scheme != Uri.UriSchemeHttp) ||
+                !string.IsNullOrEmpty(origin.UserInfo) || origin.Query.Length > 0 || origin.Fragment.Length > 0 || origin.AbsolutePath != "/" ||
+                (!environment.IsDevelopment() && origin.Scheme != Uri.UriSchemeHttps))
+                return null;
+
+            return origin;
+        }
+
+        private void ClearResetPasswords()
+        {
+            ClearPostedPassword(nameof(PasswordResetInput.Password));
+            ClearPostedPassword(nameof(PasswordResetInput.ConfirmPassword));
         }
 
         [HttpGet]
