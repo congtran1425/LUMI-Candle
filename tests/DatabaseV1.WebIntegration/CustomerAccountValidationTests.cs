@@ -1,0 +1,55 @@
+using System.Net;
+using Xunit;
+
+namespace LUMI_Candle.WebIntegrationTests;
+
+public sealed partial class CustomerAdminDatabaseFlowTests
+{
+    [Theory]
+    [InlineData("/Home/SignIn")]
+    [InlineData("/Home/SignUp")]
+    public async Task Account_forms_use_Vietnamese_for_browser_and_server_validation(string path)
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync(path));
+        var token = ReadAntiforgeryToken(page);
+        Assert.Contains("data-val-required=\"Vui lòng nhập email.\"", page, StringComparison.Ordinal);
+        Assert.Contains("data-val-email=\"Vui lòng nhập địa chỉ email hợp lệ.\"", page, StringComparison.Ordinal);
+        Assert.Contains("data-val-minlength=\"Mật khẩu phải có ít nhất 6 ký tự.\"", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("field is required", page, StringComparison.Ordinal);
+
+        using var empty = await PostWithToken(client, path, token,
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["Email"] = "", ["Password"] = "" }));
+        Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
+        var errors = WebUtility.HtmlDecode(await empty.Content.ReadAsStringAsync());
+        Assert.Contains(">Vui lòng nhập email.</span>", errors, StringComparison.Ordinal);
+        Assert.Contains(">Vui lòng nhập mật khẩu.</span>", errors, StringComparison.Ordinal);
+        if (path == "/Home/SignUp")
+        {
+            Assert.Contains(">Vui lòng nhập họ và tên.</span>", errors, StringComparison.Ordinal);
+            Assert.Contains(">Vui lòng nhập lại mật khẩu.</span>", errors, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Registration_shows_all_missing_password_requirements_in_Vietnamese()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        const string path = "/Home/SignUp";
+        var token = ReadAntiforgeryToken(await client.GetStringAsync(path));
+        using var response = await PostWithToken(client, path, token,
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Name"] = "Khách hàng",
+                ["Email"] = $"validation-{Guid.NewGuid():N}@example.com",
+                ["Password"] = "onlyletters",
+                ["ConfirmPassword"] = "onlyletters"
+            }));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains(">Mật khẩu cần có chữ hoa và chữ số.</span>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Passwords must", html, StringComparison.Ordinal);
+    }
+}

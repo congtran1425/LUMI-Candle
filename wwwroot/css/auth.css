@@ -41,14 +41,63 @@
     margin: 0;
 }
 
-.lumi-auth-forgot {
-    justify-self: end;
-    min-height: 44px;
-    padding: 0 .125rem;
-    border: 0;
-    background: transparent;
-    color: var(--wine-dark);
+#main-content:has(> .lumi-auth-compact) {
+    background: var(--lumi-cream);
+}
+
+.lumi-auth-compact .lumi-auth-shell {
+    padding-block: 1rem 3rem;
+}
+
+.lumi-auth-compact .customer-breadcrumb,
+.lumi-auth-compact .lumi-auth-heading {
+    margin-bottom: .875rem;
+}
+
+.lumi-auth-compact .lumi-auth-card {
+    padding-block: 1.25rem;
+}
+
+.lumi-auth-compact .lumi-auth-form {
+    gap: .75rem;
+}
+
+.lumi-auth-compact .customer-field {
+    gap: .375rem;
+}
+
+.lumi-auth-compact .lumi-auth-error:empty,
+.lumi-auth-compact .validation-summary-valid {
+    display: none;
+}
+
+.lumi-auth-compact .validation-summary-errors ul {
+    margin-bottom: 0;
+}
+
+.lumi-signin-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: .5rem;
     font-size: .88rem;
+}
+
+.lumi-signin-options label,
+.lumi-auth-forgot {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+.lumi-signin-options label {
+    gap: .5rem;
+    cursor: pointer;
+}
+
+.lumi-auth-forgot {
+    padding: 0 .125rem;
+    color: var(--wine-dark);
     text-decoration: underline;
     text-underline-offset: .2em;
 }
