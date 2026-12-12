@@ -26,6 +26,8 @@ namespace LUMI_Candle.Controllers
         IPasswordResetEmailSender passwordResetEmailSender,
         ILogger<HomeController> logger) : Controller
     {
+        private const string SignUpFailedMessage = "Không thể tạo tài khoản lúc này. Vui lòng thử lại.";
+
         private static readonly string[] FeaturedSkus =
             ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
 
@@ -477,11 +479,7 @@ namespace LUMI_Candle.Controllers
             var createResult = await userManager.CreateAsync(user, input.Password);
             if (!createResult.Succeeded)
             {
-                foreach (var error in createResult.Errors)
-                    ModelState.AddModelError(error.Code is "DuplicateEmail" or "DuplicateUserName" ? nameof(input.Email) : nameof(input.Password),
-                        error.Code is "DuplicateEmail" or "DuplicateUserName"
-                            ? "Email này đã được đăng ký."
-                            : error.Description);
+                AddSignUpErrors(createResult.Errors);
                 ClearSignUpPasswords();
                 return View(input);
             }
@@ -490,13 +488,52 @@ namespace LUMI_Candle.Controllers
             if (!addRoleResult.Succeeded)
             {
                 await userManager.DeleteAsync(user);
-                ModelState.AddModelError(string.Empty, "Không thể tạo tài khoản lúc này. Vui lòng thử lại.");
+                ModelState.AddModelError(string.Empty, SignUpFailedMessage);
                 ClearSignUpPasswords();
                 return View(input);
             }
 
             await signInManager.SignInAsync(user, isPersistent: false);
             return RedirectToAction(nameof(Index));
+        }
+
+        private void AddSignUpErrors(IEnumerable<IdentityError> errors)
+        {
+            // A field displays one error. Show all missing requirements in that message.
+            var codes = errors.Select(error => error.Code).ToHashSet();
+            var requirements = new List<string>();
+            if (codes.Remove(nameof(IdentityErrorDescriber.PasswordTooShort)))
+                requirements.Add($"ít nhất {userManager.Options.Password.RequiredLength} ký tự");
+            if (codes.Remove(nameof(IdentityErrorDescriber.PasswordRequiresUniqueChars)))
+                requirements.Add($"ít nhất {userManager.Options.Password.RequiredUniqueChars} ký tự khác nhau");
+            if (codes.Remove(nameof(IdentityErrorDescriber.PasswordRequiresUpper)))
+                requirements.Add("chữ hoa");
+            if (codes.Remove(nameof(IdentityErrorDescriber.PasswordRequiresLower)))
+                requirements.Add("chữ thường");
+            if (codes.Remove(nameof(IdentityErrorDescriber.PasswordRequiresDigit)))
+                requirements.Add("chữ số");
+            if (codes.Remove(nameof(IdentityErrorDescriber.PasswordRequiresNonAlphanumeric)))
+                requirements.Add("ký tự đặc biệt");
+
+            if (requirements.Count > 0)
+            {
+                var missing = requirements.Count == 1
+                    ? requirements[0]
+                    : $"{string.Join(", ", requirements.SkipLast(1))} và {requirements[^1]}";
+                ModelState.AddModelError(nameof(CustomerSignUpInput.Password), $"Mật khẩu cần có {missing}.");
+            }
+
+            const string email = nameof(CustomerSignUpInput.Email);
+            var accountErrors = codes.Select(code => code switch
+            {
+                nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName)
+                    => (email, "Email này đã được đăng ký."),
+                nameof(IdentityErrorDescriber.InvalidEmail) => (email, "Vui lòng nhập địa chỉ email hợp lệ."),
+                nameof(IdentityErrorDescriber.InvalidUserName) => (email, "Email chứa ký tự không được hỗ trợ."),
+                _ => (string.Empty, SignUpFailedMessage)
+            });
+            foreach (var (field, message) in accountErrors.Distinct())
+                ModelState.AddModelError(field, message);
         }
 
         private void ClearSignUpPasswords()

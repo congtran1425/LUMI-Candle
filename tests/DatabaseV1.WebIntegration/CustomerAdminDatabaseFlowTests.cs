@@ -223,9 +223,11 @@ public sealed partial class CustomerAdminDatabaseFlowTests
                     ["ConfirmPassword"] = "different"
                 }));
             Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
-            var invalidHtml = await invalid.Content.ReadAsStringAsync();
-            Assert.Contains("The Name field is required.", invalidHtml, StringComparison.Ordinal);
-            Assert.Contains("The Email field is not a valid e-mail address.", invalidHtml, StringComparison.Ordinal);
+            var invalidHtml = WebUtility.HtmlDecode(await invalid.Content.ReadAsStringAsync());
+            Assert.Contains(">Vui lòng nhập họ và tên.</span>", invalidHtml, StringComparison.Ordinal);
+            Assert.Contains(">Vui lòng nhập địa chỉ email hợp lệ.</span>", invalidHtml, StringComparison.Ordinal);
+            Assert.Contains(">Mật khẩu phải có ít nhất 6 ký tự.</span>", invalidHtml, StringComparison.Ordinal);
+            Assert.Contains(">Mật khẩu xác nhận không khớp.</span>", invalidHtml, StringComparison.Ordinal);
             Assert.DoesNotContain("value=\"short\"", invalidHtml, StringComparison.Ordinal);
 
             using var signOut = await PostWithToken(firstClient, "/Home/SignOut", signOutToken);
