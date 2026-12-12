@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 
 namespace LUMI_Candle.Controllers
 {
@@ -110,6 +111,55 @@ namespace LUMI_Candle.Controllers
 
         private Task<IReadOnlyList<CustomerProduct>> GetCatalogAsync(CancellationToken cancellationToken) =>
             UseDatabaseCatalog ? customerCatalog.GetActiveProductsAsync(cancellationToken) : Task.FromResult(CustomerCatalog.Products);
+
+        [HttpGet]
+        public async Task<IActionResult> Search(string? q, CancellationToken cancellationToken)
+        {
+            var query = q?.Trim() ?? string.Empty;
+            var terms = NormalizeSearchText(query).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (terms.Length == 0)
+                return View(new CustomerSearchViewModel(query, [], false));
+
+            var catalog = await GetCatalogAsync(cancellationToken);
+            var products = catalog.Where(product => MatchesSearch(product, terms)).ToArray();
+            return View(new CustomerSearchViewModel(query, products, true));
+        }
+
+        private static bool MatchesSearch(CustomerProduct product, string[] terms)
+        {
+            var searchableText = NormalizeSearchText(string.Join(" ",
+                product.Name,
+                product.Sku,
+                product.ScentGroup,
+                product.ScentLabel,
+                product.Description,
+                product.Notes.Top,
+                product.Notes.Heart,
+                product.Notes.Base));
+
+            if (terms.Length == 1)
+                return searchableText.Contains(terms[0], StringComparison.Ordinal);
+
+            // In a phrase such as "hoa hong", "hong" must not match the middle of "khong".
+            var words = searchableText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            return terms.All(term => words.Any(word => word.StartsWith(term, StringComparison.Ordinal)));
+        }
+
+        private static string NormalizeSearchText(string value)
+        {
+            var decomposed = value.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var normalized = new StringBuilder(decomposed.Length);
+
+            foreach (var character in decomposed)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+                {
+                    normalized.Append(character == 'đ' ? 'd' : character);
+                }
+            }
+
+            return normalized.ToString().Normalize(NormalizationForm.FormC);
+        }
 
         [HttpGet]
         public async Task<IActionResult> ProductDetail(int? id, CancellationToken cancellationToken)
