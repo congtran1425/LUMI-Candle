@@ -1,11 +1,12 @@
-using System.Security.Claims;
 using LUMI_Candle.Models;
 using LUMI_Candle.Models.Database;
+using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Services;
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,21 +23,17 @@ public sealed class AdminController(
     IOrderService orderService,
     ICatalogService catalog,
     AdminDashboardQueryService dashboard,
-    CustomerCommunicationStore communications) : Controller
+    CustomerCommunicationStore communications,
+    UserManager<CustomerUser> userManager,
+    SignInManager<CustomerUser> signInManager) : Controller
 {
-    public const string AuthenticationScheme = "LumiAdminDemo";
-    public const string AccessPolicy = "LumiAdminAccess";
+    public const string AccessPolicy = AdminAccessOptions.Policy;
 
     public override void OnActionExecuting(ActionExecutingContext context)
     {
-        if (!environment.IsDevelopment())
-        {
-            context.Result = NotFound();
-            return;
-        }
-
         var action = context.ActionDescriptor.RouteValues["action"];
-        if (!adminAccess.RequireAuthentication && action is nameof(Login) or nameof(Logout))
+        if (environment.IsDevelopment() && !adminAccess.RequireAuthentication &&
+            action is (nameof(Login) or nameof(Logout)))
         {
             context.Result = RedirectToAction(nameof(Dashboard));
         }
@@ -46,33 +43,50 @@ public sealed class AdminController(
     [HttpGet("Login")]
     public IActionResult Login(string? returnUrl)
     {
-        return View(new AdminLoginModel(null, returnUrl));
+        return View(new AdminLoginModel
+        {
+            ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null
+        });
     }
 
     [AllowAnonymous]
     [HttpPost("Login")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(string? username, string? password, string? returnUrl)
+    public async Task<IActionResult> Login(AdminLoginModel input)
     {
-        if (username?.Trim() != "admin" || password != "lumi123")
+        if (!ModelState.IsValid)
         {
-            ModelState.AddModelError(string.Empty, "Tên đăng nhập hoặc mật khẩu không chính xác.");
-            return View(new AdminLoginModel(username, returnUrl));
+            ClearPostedPassword();
+            return View(input);
         }
 
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, "admin")], AuthenticationScheme);
-        await HttpContext.SignInAsync(AuthenticationScheme, new ClaimsPrincipal(identity));
+        var email = input.Email!.Trim();
+        input.Email = email;
+        var user = await userManager.FindByEmailAsync(email);
+        var isAdmin = user is not null && await userManager.IsInRoleAsync(user, AdminAccessOptions.Role);
+        var result = isAdmin
+            ? await signInManager.PasswordSignInAsync(user!, input.Password!, isPersistent: false, lockoutOnFailure: true)
+            : Microsoft.AspNetCore.Identity.SignInResult.Failed;
+        if (!result.Succeeded)
+        {
+            ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không đúng.");
+            ClearPostedPassword();
+            return View(input);
+        }
 
-        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Dashboard));
+        return Url.IsLocalUrl(input.ReturnUrl) ? LocalRedirect(input.ReturnUrl!) : RedirectToAction(nameof(Dashboard));
     }
 
     [HttpPost("Logout")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
-        await HttpContext.SignOutAsync(AuthenticationScheme);
+        await signInManager.SignOutAsync();
         return RedirectToAction(nameof(Login));
     }
+
+    private void ClearPostedPassword() =>
+        ModelState.SetModelValue(nameof(AdminLoginModel.Password), new ValueProviderResult(string.Empty));
 
     [HttpGet("")]
     [HttpGet("Dashboard")]
