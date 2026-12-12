@@ -1,3 +1,4 @@
+@model CustomerSignInInput
 @{
     ViewData["Title"] = "Đăng nhập";
 }
@@ -15,42 +16,34 @@
         </nav>
 
         <section class="customer-panel customer-panel-raised lumi-auth-card" aria-labelledby="signin-title">
-            <header class="lumi-auth-heading">
-                <h1 class="customer-title" id="signin-title">Đăng nhập</h1>
-            </header>
-
-            <form class="lumi-auth-form" method="post" data-auth-form data-auth-mode="signin" novalidate>
-                <fieldset class="lumi-auth-fields" data-auth-fields disabled>
-                    <div class="customer-field">
-                        <label for="signin-email">Email</label>
-                        <input class="form-control customer-control" id="signin-email" name="email" type="email"
-                               autocomplete="email" inputmode="email" required maxlength="254"
-                               aria-describedby="signin-email-error" />
-                        <p class="lumi-auth-error" id="signin-email-error" data-error-for="signin-email" aria-live="polite" hidden></p>
-                    </div>
-
-                    <div class="customer-field">
-                        <label for="signin-password">Mật khẩu</label>
-                        <input class="form-control customer-control" id="signin-password" name="password" type="password"
-                               autocomplete="current-password" required maxlength="128"
-                               aria-describedby="signin-password-error" />
-                        <p class="lumi-auth-error" id="signin-password-error" data-error-for="signin-password" aria-live="polite" hidden></p>
-                        <button class="lumi-auth-forgot" type="button" data-auth-forgot>Quên mật khẩu?</button>
-                    </div>
-
-                    <p class="customer-note">Dùng thông tin mẫu để thử bản demo.</p>
-                    <button class="customer-button lumi-auth-submit" type="submit">Đăng nhập</button>
-                </fieldset>
-                <p class="customer-note" data-auth-unavailable>Biểu mẫu demo cần JavaScript để hoạt động.</p>
-                <p class="customer-feedback lumi-auth-feedback" data-auth-feedback role="status" hidden></p>
-                <p class="lumi-auth-switch">Bạn chưa có tài khoản?
-                    <a asp-controller="Home" asp-action="SignUp">Tạo tài khoản</a>
-                </p>
+            <header class="lumi-auth-heading"><h1 class="customer-title" id="signin-title">Đăng nhập</h1></header>
+            <form class="lumi-auth-form" asp-controller="Home" asp-action="SignIn" method="post">
+                <input asp-for="ReturnUrl" type="hidden" />
+                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+                <div class="customer-field">
+                    <label asp-for="Email">Email</label>
+                    <input asp-for="Email" class="form-control customer-control" type="email" autocomplete="email" inputmode="email" />
+                    <span asp-validation-for="Email" class="lumi-auth-error"></span>
+                </div>
+                <div class="customer-field">
+                    <label asp-for="Password">Mật khẩu</label>
+                    <input asp-for="Password" class="form-control customer-control" autocomplete="current-password" />
+                    <span asp-validation-for="Password" class="lumi-auth-error"></span>
+                    <button class="lumi-auth-forgot" type="button" data-auth-forgot>Quên mật khẩu?</button>
+                    <p class="customer-feedback lumi-auth-feedback" data-auth-feedback role="status" hidden>Tính năng đặt lại mật khẩu đang được phát triển.</p>
+                </div>
+                <div class="form-check my-3">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label">Giữ đăng nhập</label>
+                </div>
+                <button class="customer-button lumi-auth-submit" type="submit">Đăng nhập</button>
+                <p class="lumi-auth-switch">Bạn chưa có tài khoản? <a asp-controller="Home" asp-action="SignUp">Tạo tài khoản</a></p>
             </form>
         </section>
     </div>
 </div>
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script src="~/js/auth.js" asp-append-version="true"></script>
 }

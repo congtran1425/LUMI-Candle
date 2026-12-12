@@ -74,6 +74,12 @@
     line-height: 1;
 }
 
+@media (max-width: 359.98px) {
+    .lumi-navbar .lumi-wordmark {
+        font-size: 1.375rem;
+    }
+}
+
 .lumi-wordmark-caption {
     font-size: .625rem;
     letter-spacing: .32em;

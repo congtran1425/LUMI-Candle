@@ -1,6 +1,10 @@
 using LUMI_Candle.Models;
 using LUMI_Candle.Services;
+using LUMI_Candle.Models.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -9,7 +13,9 @@ namespace LUMI_Candle.Controllers
     public class HomeController(
         ICustomerCatalogService customerCatalog,
         IOrderService orderService,
-        IConfiguration configuration) : Controller
+        IConfiguration configuration,
+        UserManager<CustomerUser> userManager,
+        SignInManager<CustomerUser> signInManager) : Controller
     {
         public IActionResult Index()
         {
@@ -60,6 +66,7 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = CustomerAccountDefaults.Policy)]
         public IActionResult Profile() => View();
 
         [HttpGet]
@@ -163,9 +170,94 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult SignIn() => View();
+        public IActionResult SignIn(string? returnUrl = null) => View(new CustomerSignInInput
+        {
+            ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null
+        });
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SignIn(CustomerSignInInput input)
+        {
+            if (!ModelState.IsValid)
+            {
+                ClearPostedPassword(nameof(CustomerSignInInput.Password));
+                return View(input);
+            }
+
+            var result = await signInManager.PasswordSignInAsync(
+                input.Email.Trim(), input.Password, input.RememberMe, lockoutOnFailure: true);
+            if (!result.Succeeded)
+            {
+                ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không đúng.");
+                ClearPostedPassword(nameof(CustomerSignInInput.Password));
+                return View(input);
+            }
+
+            return LocalRedirect(Url.IsLocalUrl(input.ReturnUrl) ? input.ReturnUrl! : Url.Action(nameof(Index))!);
+        }
 
         [HttpGet]
-        public IActionResult SignUp() => View();
+        public IActionResult SignUp() => View(new CustomerSignUpInput());
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SignUp(CustomerSignUpInput input)
+        {
+            if (!ModelState.IsValid)
+            {
+                ClearSignUpPasswords();
+                return View(input);
+            }
+
+            var email = input.Email.Trim();
+            var user = new CustomerUser
+            {
+                UserName = email,
+                Email = email,
+                DisplayName = input.Name.Trim()
+            };
+            var createResult = await userManager.CreateAsync(user, input.Password);
+            if (!createResult.Succeeded)
+            {
+                foreach (var error in createResult.Errors)
+                    ModelState.AddModelError(error.Code is "DuplicateEmail" or "DuplicateUserName" ? nameof(input.Email) : nameof(input.Password),
+                        error.Code is "DuplicateEmail" or "DuplicateUserName"
+                            ? "Email này đã được đăng ký."
+                            : error.Description);
+                ClearSignUpPasswords();
+                return View(input);
+            }
+
+            var addRoleResult = await userManager.AddToRoleAsync(user, CustomerAccountDefaults.Role);
+            if (!addRoleResult.Succeeded)
+            {
+                await userManager.DeleteAsync(user);
+                ModelState.AddModelError(string.Empty, "Không thể tạo tài khoản lúc này. Vui lòng thử lại.");
+                ClearSignUpPasswords();
+                return View(input);
+            }
+
+            await signInManager.SignInAsync(user, isPersistent: false);
+            return RedirectToAction(nameof(Index));
+        }
+
+        private void ClearSignUpPasswords()
+        {
+            ClearPostedPassword(nameof(CustomerSignUpInput.Password));
+            ClearPostedPassword(nameof(CustomerSignUpInput.ConfirmPassword));
+        }
+
+        private void ClearPostedPassword(string key) =>
+            ModelState.SetModelValue(key, new ValueProviderResult(string.Empty));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [ActionName("SignOut")]
+        public async Task<IActionResult> SignOutCustomer()
+        {
+            await signInManager.SignOutAsync();
+            return RedirectToAction(nameof(Index));
+        }
     }
 }
