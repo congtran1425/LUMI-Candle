@@ -1,3 +1,4 @@
+@model LUMI_Candle.Models.CustomerProfileInput
 @{
     ViewData["Title"] = "Thông tin cá nhân";
 }
@@ -18,68 +19,50 @@
             <h1 class="customer-title">Thông tin cá nhân</h1>
         </header>
 
-        <section class="customer-panel customer-panel-raised lumi-profile-card" aria-label="Hồ sơ khách hàng">
-            <div data-profile-view>
-                <dl class="lumi-profile-details">
-                    <div>
-                        <dt>Họ và tên</dt>
-                        <dd data-profile-value="name">Nguyễn Minh Anh</dd>
-                    </div>
-                    <div>
-                        <dt>Email</dt>
-                        <dd data-profile-value="email">minhanh@example.com</dd>
-                    </div>
-                    <div>
-                        <dt>Số điện thoại</dt>
-                        <dd data-profile-value="phone">Chưa cập nhật</dd>
-                    </div>
-                    <div class="lumi-profile-address">
-                        <dt>Địa chỉ nhận hàng</dt>
-                        <dd data-profile-value="address">12 Nguyễn Huệ, phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh</dd>
-                    </div>
-                </dl>
-                <div class="lumi-profile-actions">
-                    <button class="customer-button" type="button" data-profile-edit>Chỉnh sửa</button>
-                </div>
-            </div>
+        @if (TempData["ProfileSaved"] is not null)
+        {
+            <p class="customer-feedback lumi-profile-feedback" role="status">Thông tin cá nhân đã được cập nhật.</p>
+        }
 
-            <form class="lumi-profile-form" data-profile-form novalidate hidden>
+        <section class="customer-panel customer-panel-raised lumi-profile-card" aria-label="Hồ sơ khách hàng">
+            <div data-profile-view hidden="@(ViewData["ProfileEditing"] is true ? "hidden" : null)">
+                <dl class="lumi-profile-details">
+                    <div><dt>Họ và tên</dt><dd data-profile-value="name">@Model.Name</dd></div>
+                    <div><dt>Email</dt><dd>@Model.Email</dd></div>
+                    <div><dt>Số điện thoại</dt><dd data-profile-value="phone">@(Model.Phone ?? "Chưa cập nhật")</dd></div>
+                    <div class="lumi-profile-address"><dt>Địa chỉ nhận hàng</dt><dd data-profile-value="address">@(Model.Address ?? "Chưa cập nhật")</dd></div>
+                </dl>
+                <div class="lumi-profile-actions"><button class="customer-button" type="button" data-profile-edit>Chỉnh sửa</button></div>
+            </div>
+            <form asp-action="Profile" method="post" class="lumi-profile-form" data-profile-form hidden="@(ViewData["ProfileEditing"] is not true ? "hidden" : null)">
+                <div asp-validation-summary="ModelOnly" class="lumi-profile-error" role="alert"></div>
                 <div class="customer-fields">
                     <div class="customer-field">
-                        <label for="profile-name">Họ và tên</label>
-                        <input class="form-control customer-control" id="profile-name" name="name" type="text"
-                               autocomplete="name" required maxlength="100" aria-describedby="profile-name-error" />
-                        <p class="lumi-profile-error" id="profile-name-error" aria-live="polite" hidden></p>
+                        <label asp-for="Name">Họ và tên</label>
+                        <input asp-for="Name" class="form-control customer-control" autocomplete="name" maxlength="100" />
+                        <span asp-validation-for="Name" class="lumi-profile-error"></span>
                     </div>
                     <div class="customer-field">
-                        <label for="profile-email">Email</label>
-                        <input class="form-control customer-control" id="profile-email" name="email" type="email"
-                               autocomplete="email" inputmode="email" maxlength="254" aria-describedby="profile-email-error" />
-                        <p class="lumi-profile-error" id="profile-email-error" aria-live="polite" hidden></p>
+                        <label asp-for="Email">Email</label>
+                        <input asp-for="Email" class="form-control customer-control" type="email" autocomplete="email" readonly />
                     </div>
                     <div class="customer-field">
-                        <label for="profile-phone">Số điện thoại</label>
-                        <input class="form-control customer-control" id="profile-phone" name="phone" type="tel"
-                               autocomplete="tel" inputmode="tel" maxlength="24" aria-describedby="profile-phone-error" />
-                        <p class="lumi-profile-error" id="profile-phone-error" aria-live="polite" hidden></p>
+                        <label asp-for="Phone">Số điện thoại</label>
+                        <input asp-for="Phone" class="form-control customer-control" type="tel" autocomplete="tel" maxlength="24" />
+                        <span asp-validation-for="Phone" class="lumi-profile-error"></span>
                     </div>
                     <div class="customer-field">
-                        <label for="profile-address">Địa chỉ nhận hàng</label>
-                        <textarea class="form-control customer-control lumi-profile-address-input" id="profile-address" name="address"
-                                  autocomplete="street-address" rows="3" maxlength="300" aria-describedby="profile-address-error"></textarea>
-                        <p class="lumi-profile-error" id="profile-address-error" aria-live="polite" hidden></p>
+                        <label asp-for="Address">Địa chỉ nhận hàng</label>
+                        <textarea asp-for="Address" class="form-control customer-control lumi-profile-address-input" autocomplete="street-address" rows="3" maxlength="300"></textarea>
+                        <span asp-validation-for="Address" class="lumi-profile-error"></span>
                     </div>
                 </div>
-
-                <p class="customer-note lumi-profile-demo-note">Bản demo: thay đổi chỉ hiển thị trong trang hiện tại, chưa được gửi lên máy chủ.</p>
                 <div class="lumi-profile-actions">
                     <button class="customer-button customer-button-outline" type="button" data-profile-cancel>Hủy</button>
                     <button class="customer-button" type="submit">Lưu thay đổi</button>
                 </div>
             </form>
         </section>
-
-        <p class="customer-feedback lumi-profile-feedback" data-profile-feedback role="status" aria-live="polite" hidden></p>
     </div>
 </div>
 

@@ -75,6 +75,33 @@ namespace LUMI_Candle.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.CustomerProfile", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("ShippingAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("CustomerProfiles", (string)null);
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.Order", b =>
                 {
                     b.Property<int>("OrderId")
@@ -805,6 +832,15 @@ namespace LUMI_Candle.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.CustomerProfile", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithOne()
+                        .HasForeignKey("LUMI_Candle.Models.Database.CustomerProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LUMI_Candle.Models.Database.OrderItem", b =>

@@ -1,6 +1,8 @@
 using LUMI_Candle.Models;
 using LUMI_Candle.Services;
 using LUMI_Candle.Models.Identity;
+using LUMI_Candle.Models.Database;
+using LUMI_Candle.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +17,8 @@ namespace LUMI_Candle.Controllers
         IOrderService orderService,
         IConfiguration configuration,
         UserManager<CustomerUser> userManager,
-        SignInManager<CustomerUser> signInManager) : Controller
+        SignInManager<CustomerUser> signInManager,
+        ApplicationDbContext dbContext) : Controller
     {
         public IActionResult Index()
         {
@@ -67,7 +70,48 @@ namespace LUMI_Candle.Controllers
 
         [HttpGet]
         [Authorize(Policy = CustomerAccountDefaults.Policy)]
-        public IActionResult Profile() => View();
+        public async Task<IActionResult> Profile()
+        {
+            var user = await userManager.GetUserAsync(User);
+            if (user is null) return Challenge();
+            var profile = await dbContext.CustomerProfiles.FindAsync([user.Id]);
+            return View(new CustomerProfileInput
+            {
+                Name = profile?.FullName ?? user.DisplayName,
+                Email = user.Email ?? string.Empty,
+                Phone = profile?.Phone,
+                Address = profile?.ShippingAddress
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = CustomerAccountDefaults.Policy)]
+        public async Task<IActionResult> Profile(CustomerProfileInput input)
+        {
+            var user = await userManager.GetUserAsync(User);
+            if (user is null) return Challenge();
+            input.Name = input.Name?.Trim() ?? string.Empty;
+            input.Phone = string.IsNullOrWhiteSpace(input.Phone) ? null : input.Phone.Trim();
+            input.Address = string.IsNullOrWhiteSpace(input.Address) ? null : input.Address.Trim();
+            input.Email = user.Email ?? string.Empty;
+            if (!ModelState.IsValid) { ViewData["ProfileEditing"] = true; return View(input); }
+
+            var profile = await dbContext.CustomerProfiles.FindAsync([user.Id]);
+            if (profile is null)
+            {
+                profile = new CustomerProfile { UserId = user.Id };
+                dbContext.CustomerProfiles.Add(profile);
+            }
+            profile.FullName = input.Name;
+            user.DisplayName = input.Name;
+            profile.Phone = input.Phone;
+            profile.ShippingAddress = input.Address;
+            profile.UpdatedAt = DateTime.UtcNow;
+            await dbContext.SaveChangesAsync();
+            TempData["ProfileSaved"] = true;
+            return RedirectToAction(nameof(Profile));
+        }
 
         [HttpGet]
         public IActionResult Checkout()

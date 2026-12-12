@@ -14,6 +14,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
+    public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +27,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         ConfigureOrders(modelBuilder);
         ConfigureOrderItems(modelBuilder);
         ConfigureStatusHistories(modelBuilder);
+        ConfigureCustomerProfiles(modelBuilder);
         SeedCatalog(modelBuilder);
     }
 
@@ -164,6 +166,21 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         entity.Property(x => x.ChangedAt).HasColumnType("datetime2");
         entity.Property(x => x.Note).HasMaxLength(500);
         entity.HasOne(x => x.Order).WithMany(x => x.StatusHistories).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+
+    private static void ConfigureCustomerProfiles(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<CustomerProfile>();
+        entity.ToTable("CustomerProfiles");
+        entity.HasKey(profile => profile.UserId);
+        entity.Property(profile => profile.UserId).HasMaxLength(450);
+        entity.Property(profile => profile.FullName).HasMaxLength(100).IsRequired();
+        entity.Property(profile => profile.Phone).HasMaxLength(24);
+        entity.Property(profile => profile.ShippingAddress).HasMaxLength(300);
+        entity.Property(profile => profile.UpdatedAt).HasColumnType("datetime2");
+        entity.HasOne<CustomerUser>().WithOne().HasForeignKey<CustomerProfile>(profile => profile.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 
     private static void SeedCatalog(ModelBuilder modelBuilder)
