@@ -33,7 +33,7 @@ dotnet ef migrations list
 dotnet ef database update
 ```
 
-`database update` creates the database when permitted by the SQL Server login, applies the application and Identity tables, records each migration in `__EFMigrationsHistory`, and inserts the catalog seed defined in `ApplicationDbContext`. The catalog seed contains 2 categories, 5 scent groups, 5 products, and 7 variants; it does not create sample customer orders.
+When the SQL Server login has permission, `database update` creates the database and applies the store, Identity, and customer communication migrations. EF Core records each migration in `__EFMigrationsHistory`. The catalog seed contains 2 categories, 5 scent groups, 5 products, and 7 variants. The order tables start empty.
 
 Generate a reviewable, idempotent SQL deployment script with:
 
@@ -54,7 +54,11 @@ dotnet ef migrations has-pending-model-changes
 dotnet run
 ```
 
-Customer catalog, Customer COD checkout, and Admin product/order screens use SQL Server by default. Set `Database:UseCustomerCatalog`, `Database:UseCustomerCheckout`, or `Database:UseAdminOrders` to `false` to restore the corresponding demo path. The Customer cart is stored in localStorage and checked against SQL Server when opening the cart or checkout. The Admin dashboard uses sessionStorage demo data. Apply migrations before starting the app.
+The storefront catalog, Customer COD checkout, and Admin product/order screens use SQL Server by default. Set `Database:UseCustomerCatalog`, `Database:UseCustomerCheckout`, or `Database:UseAdminOrders` to `false` to restore the corresponding demo path. The Customer cart is stored in localStorage and checked against SQL Server when opening the cart or checkout. Apply migrations before starting the app.
+
+The storefront follow-up uses the same catalog for the homepage carousel and the product pages. The Admin dashboard aggregates SQL orders and completed COD amounts. Its monthly chart groups by the order date in Vietnam time.
+
+`dotnet ef database update` also applies `AddCustomerCommunications` to add `ContactMessages` and `NewsletterSubscriptions`. Contact requests are keyed by request ID and subscribers by normalized email. The Liên hệ and newsletter forms accept submissions in Development. The existing Admin access settings govern the inbox at `/Admin/Support`.
 
 For an existing DB v1 database, `dotnet ef database update` applies `AddProductVariantRowVersion` and preserves existing product, variant, and order rows. A concurrent checkout or cancellation changes the variant version. An Admin edit submitted with an old version receives HTTP 409 and can reload the latest values.
 
@@ -129,7 +133,7 @@ dotnet test .\tests\DatabaseV1.WebIntegration\DatabaseV1.WebIntegration.csproj
 
 ## PR #6 follow-up regression checks
 
-With `ConnectionStrings__DefaultConnection` set to a disposable SQL Server database, apply both migrations before running the service and HTTP suites:
+Set `ConnectionStrings__DefaultConnection` to a disposable SQL Server database and apply all migrations before running the service and HTTP suites:
 
 ```powershell
 dotnet ef database update
@@ -141,3 +145,9 @@ node --test tests/DatabaseV1.Browser/cart-catalog.test.mjs
 The service suite includes concurrent identical checkout submissions for the last unit. The HTTP suite covers Admin product writes, a stale variant edit, changed prices, stop selling, and restocking while preserving the order snapshot. The JavaScript suite covers legacy mapping, duplicate lines, availability, and preserving the original request after a lost response.
 
 The follow-up passed 7 SQL-backed service scenarios, 2 MVC HTTP integration tests, and 4 JavaScript tests. A separate Chrome run against the same disposable LocalDB verified legacy cart recovery, variant replacement and COD, stale Admin inventory edits, and replay after a lost response with zero stock.
+
+## Storefront SQL follow-up checks
+
+The existing MVC HTTP suite also checks repeated contact submissions and newsletter deduplication across app hosts, production access rules, dashboard totals at Vietnam month boundaries, and featured product price and sale status changes.
+
+After integrating Customer Identity, an isolated DB v1 database upgraded successfully and retained 7 products, 9 variants, and 4 test orders. The SQL service suite passed 7 scenarios on the migrated database. The HTTP integration suite passed 8 tests on each of a fresh database and the upgraded DB v1 database. All 4 cart JavaScript tests passed. A Chrome run on a separate LocalDB checked both communication forms and Admin Support, guest COD from the homepage and stock restoration, homepage prices after an Admin edit, and the carousel with one or zero products on sale.

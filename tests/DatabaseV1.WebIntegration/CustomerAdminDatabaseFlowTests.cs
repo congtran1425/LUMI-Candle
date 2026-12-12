@@ -18,7 +18,7 @@ using Xunit;
 
 namespace LUMI_Candle.WebIntegrationTests;
 
-public sealed class CustomerAdminDatabaseFlowTests
+public sealed partial class CustomerAdminDatabaseFlowTests
 {
     [Fact]
     public async Task Simultaneous_customer_registrations_use_the_migrated_role()

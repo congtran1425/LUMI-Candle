@@ -28,6 +28,9 @@ builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
+builder.Services.AddScoped<CustomerCommunicationStore>();
+builder.Services.AddScoped<AdminDashboardQueryService>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(adminAccess);
 builder.Services.AddAuthentication()
     .AddCookie(AdminController.AuthenticationScheme, options =>

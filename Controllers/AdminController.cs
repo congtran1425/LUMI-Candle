@@ -20,7 +20,9 @@ public sealed class AdminController(
     IConfiguration configuration,
     IAdminOrderQueryService orderQueries,
     IOrderService orderService,
-    ICatalogService catalog) : Controller
+    ICatalogService catalog,
+    AdminDashboardQueryService dashboard,
+    CustomerCommunicationStore communications) : Controller
 {
     public const string AuthenticationScheme = "LumiAdminDemo";
     public const string AccessPolicy = "LumiAdminAccess";
@@ -75,6 +77,14 @@ public sealed class AdminController(
     [HttpGet("")]
     [HttpGet("Dashboard")]
     public IActionResult Dashboard() => View();
+
+    [HttpGet("Dashboard/Data")]
+    public async Task<IActionResult> DashboardData(CancellationToken cancellationToken) =>
+        Ok(await dashboard.GetAsync(cancellationToken));
+
+    [HttpGet("Support")]
+    public async Task<IActionResult> Support(CancellationToken cancellationToken) =>
+        View(await communications.GetInboxAsync(cancellationToken));
 
     [HttpGet("Products")]
     public IActionResult Products() => View();
