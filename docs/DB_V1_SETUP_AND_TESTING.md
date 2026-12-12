@@ -64,6 +64,8 @@ For an existing DB v1 database, `dotnet ef database update` applies `AddProductV
 
 Customer Identity routes, role/policy and user-id contract, and the `20261212111806_CustomerIdentity` migration are documented in [ISSUE_8_CUSTOMER_AUTH.md](ISSUE_8_CUSTOMER_AUTH.md). `dotnet ef database update` adds the Identity tables to either a new database or an existing DB v1 database; it preserves catalog and order rows and creates a unique index on normalized email.
 
+Admin provisioning, the `Admin` role and `LumiAdminAccess` policy, environment behavior, routes, and issue #10 verification are documented in [ISSUE_10_ADMIN_AUTH.md](ISSUE_10_ADMIN_AUTH.md). Admin uses the Identity application cookie and has no standalone demo credentials.
+
 ## Acceptance scenarios
 
 Run these against a disposable SQL Server database after applying the migration. They are scenarios to execute, not claims of completed tests.

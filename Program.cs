@@ -5,6 +5,7 @@ using LUMI_Candle.Services;
 using LUMI_Candle.Models.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 var adminAccess = new AdminAccessOptions(
@@ -30,13 +31,9 @@ builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
 builder.Services.AddScoped<CustomerCommunicationStore>();
 builder.Services.AddScoped<AdminDashboardQueryService>();
+builder.Services.AddScoped<AdminAccountProvisioner>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(adminAccess);
-builder.Services.AddAuthentication()
-    .AddCookie(AdminController.AuthenticationScheme, options =>
-    {
-        options.LoginPath = "/Admin/Login";
-    });
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(CustomerAccountDefaults.Policy, policy =>
     {
@@ -44,12 +41,12 @@ builder.Services.AddAuthorizationBuilder()
               .RequireAuthenticatedUser()
               .RequireRole(CustomerAccountDefaults.Role);
     })
-    .AddPolicy(AdminController.AccessPolicy, policy =>
+    .AddPolicy(AdminAccessOptions.Policy, policy =>
     {
+        policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme);
         if (adminAccess.RequireAuthentication)
         {
-            policy.AddAuthenticationSchemes(AdminController.AuthenticationScheme)
-                  .RequireAuthenticatedUser();
+            policy.RequireAuthenticatedUser().RequireRole(AdminAccessOptions.Role);
         }
         else
         {
@@ -61,9 +58,42 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Home/SignIn";
     options.AccessDeniedPath = "/Home/SignIn";
+    options.Events.OnRedirectToLogin = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/Admin"))
+        {
+            var returnUrl = context.Request.PathBase + context.Request.Path + context.Request.QueryString;
+            var loginUrl = $"{context.Request.PathBase}/Admin/Login?returnUrl={Uri.EscapeDataString(returnUrl)}";
+            context.Response.Redirect(loginUrl);
+        }
+        else
+        {
+            context.Response.Redirect(context.RedirectUri);
+        }
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/Admin"))
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        else
+            context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
 
 var app = builder.Build();
+
+if (args.Contains(AdminAccountProvisioner.ProvisionAdminArgument, StringComparer.Ordinal))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var provisioner = scope.ServiceProvider.GetRequiredService<AdminAccountProvisioner>();
+    var message = await provisioner.ProvisionAsync(
+        builder.Configuration["Admin:Bootstrap:Email"],
+        builder.Configuration["Admin:Bootstrap:Password"]);
+    Console.WriteLine(message);
+    return;
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

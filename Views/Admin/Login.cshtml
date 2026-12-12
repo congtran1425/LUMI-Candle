@@ -11,24 +11,21 @@
             <span class="lumi-wordmark">LUMI CANDLE</span>
         </div>
         <h1 class="admin-title text-center mb-2">Đăng nhập quản trị</h1>
-        <p class="small text-center text-body-secondary mb-4">Tài khoản dành cho bản demo của đồ án.</p>
+        <p class="small text-center text-body-secondary mb-4">Đăng nhập bằng email được cấp vai trò quản trị.</p>
 
         <form class="d-grid gap-3" asp-controller="Admin" asp-action="Login" method="post">
-            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <input asp-for="ReturnUrl" type="hidden" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger small mb-0" role="alert"></div>
             <div>
-                <label class="form-label fw-semibold small mb-1" for="admin-username">Tên đăng nhập</label>
-                <input class="form-control" id="admin-username" name="username" type="text"
-                       value="@Model.Username" autocomplete="username" required />
+                <label asp-for="Email" class="form-label fw-semibold small mb-1">Email</label>
+                <input asp-for="Email" class="form-control" type="email" autocomplete="username" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
             </div>
             <div>
-                <label class="form-label fw-semibold small mb-1" for="admin-password">Mật khẩu</label>
-                <input class="form-control" id="admin-password" name="password" type="password"
-                       autocomplete="current-password" required />
+                <label asp-for="Password" class="form-label fw-semibold small mb-1">Mật khẩu</label>
+                <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                <span asp-validation-for="Password" class="text-danger small"></span>
             </div>
-            @if (!ViewData.ModelState.IsValid)
-            {
-                <div class="alert alert-danger small mb-0" role="alert" asp-validation-summary="ModelOnly"></div>
-            }
             <button class="btn lumi-btn-primary rounded-pill py-2" type="submit">Đăng nhập</button>
         </form>
         <a class="d-block text-center small mt-4 link-offset-3" asp-controller="Home" asp-action="Index">
