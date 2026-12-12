@@ -2,13 +2,39 @@
 
 const carousel = document.getElementById('lumi-products-carousel');
 const carouselStatus = document.getElementById('lumi-carousel-status');
+const cards = Array.from(carousel.querySelectorAll('.carousel-item'));
 const favorites = Array.from(carousel.querySelectorAll('[data-favorite-sku]'));
 const favoritePrefix = 'lumi-favorite-';
 
-if (carousel.querySelectorAll('.carousel-item').length > 1) {
+function positionCards(activeIndex) {
+    cards.forEach((card, index) => {
+        let position = index - activeIndex;
+        if (Math.abs(position) > cards.length / 2) {
+            position -= Math.sign(position) * cards.length;
+        }
+        card.dataset.position = position;
+        card.inert = index !== activeIndex;
+    });
+}
+
+// An already running server can still serve the previous compiled Razor layout.
+if (carousel.classList.contains('carousel-fade')) {
+    carousel.classList.remove('slide', 'carousel-fade');
+    carousel.querySelectorAll('.lumi-product-preview').forEach(image => image.remove());
+    positionCards(0);
+}
+
+if (cards.length > 1) {
+    // Bootstrap handles navigation. CSS moves the same cards, even if the direction changes mid-transition.
     bootstrap.Carousel.getOrCreateInstance(carousel, { pause: false });
-    carousel.addEventListener('slid.bs.carousel', event => {
-        carouselStatus.textContent = event.relatedTarget.querySelector('h3').textContent;
+    carousel.addEventListener('slid.bs.carousel', ({ from, to, relatedTarget }) => {
+        const focused = cards[from].contains(document.activeElement) ? document.activeElement : null;
+        positionCards(to);
+        if (focused) {
+            const selector = focused.matches('[data-favorite-sku]') ? '[data-favorite-sku]' : '.card-body a';
+            relatedTarget.querySelector(selector).focus({ preventScroll: true });
+        }
+        carouselStatus.textContent = relatedTarget.querySelector('h3').textContent;
     });
 }
 

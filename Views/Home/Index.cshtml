@@ -4,13 +4,6 @@
     ViewData["IsHomePage"] = true;
 
     var products = Model.FeaturedProducts;
-    var previews = new (int Offset, string ClassName)[]
-    {
-        (-1, "lumi-preview-start"),
-        (1, "lumi-preview-end"),
-        (-2, "lumi-preview-far-start d-none d-lg-block"),
-        (2, "lumi-preview-far-end d-none d-lg-block")
-    };
 }
 
 @section Styles {
@@ -68,52 +61,37 @@
             <p class="lumi-eyebrow lumi-featured-eyebrow d-flex justify-content-center align-items-center gap-3 mb-2">Sản phẩm nổi bật</p>
             <h2 class="lumi-section-title mb-0" id="lumi-products-title">Chạm vào những dịu dàng</h2>
         </div>
-        <div class="carousel slide carousel-fade lumi-carousel mx-auto" id="lumi-products-carousel" hidden="@(products.Count == 0)"
+        <div class="carousel lumi-carousel mx-auto" id="lumi-products-carousel" hidden="@(products.Count == 0)"
              role="group" aria-roledescription="băng chuyền" aria-label="Bộ sưu tập nến nổi bật">
             <div class="carousel-inner pt-2 pb-3">
                 @for (var index = 0; index < products.Count; index++)
                 {
                     var product = products[index];
-                    var shownPreviews = new HashSet<int> { index };
-                    <div class="carousel-item @(index == 0 ? "active" : "")">
-                        <div class="position-relative">
-                            @foreach (var preview in previews)
+                    var position = index > products.Count / 2 ? index - products.Count : index;
+                    <article class="carousel-item card lumi-product-card bg-transparent border-0 text-center @(index == 0 ? "active" : "")"
+                             data-position="@position" inert="@(index != 0)">
+                        <div class="ratio lumi-product-cover rounded-3 overflow-hidden">
+                            @if (product.ImagePath.Length > 0)
                             {
-                                var previewIndex = (index + preview.Offset + products.Count * 2) % products.Count;
-                                var image = products[previewIndex].ImagePath;
-                                if (!shownPreviews.Add(previewIndex) || image.Length == 0)
-                                {
-                                    continue;
-                                }
-                                <img class="lumi-product-preview @preview.ClassName rounded-3 object-fit-cover"
-                                     src="@Url.Content(image)" width="576" height="576"
-                                     alt="" loading="lazy" decoding="async" />
+                                <img class="object-fit-cover" src="@Url.Content(product.ImagePath)"
+                                     width="576" height="576" alt="@product.Name" loading="lazy" decoding="async" />
                             }
-                            <article class="card lumi-product-card bg-transparent border-0 position-relative z-1 mx-auto text-center">
-                                <div class="ratio lumi-product-cover rounded-3 overflow-hidden">
-                                    @if (product.ImagePath.Length > 0)
-                                    {
-                                        <img class="object-fit-cover" src="@Url.Content(product.ImagePath)"
-                                             width="576" height="576" alt="@product.Name" loading="lazy" decoding="async" />
-                                    }
-                                </div>
-                                <button class="btn lumi-wishlist position-absolute rounded-circle" type="button"
-                                        data-favorite-sku="@product.Sku" aria-pressed="false"
-                                        aria-label="Yêu thích @product.Name" disabled>
-                                    <i class="fa-regular fa-heart" aria-hidden="true"></i>
-                                </button>
-                                <div class="card-body px-0 pt-3 pb-0">
-                                    <h3 class="h6 mb-1">@product.Name</h3>
-                                    <p class="lumi-product-price small mb-2">Từ @CustomerCatalog.FormatPrice(product.BasePrice)</p>
-                                    <a class="btn btn-sm lumi-btn-outline rounded-pill px-3"
-                                       asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
-                                        <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>
-                                        @(product.Variants.Any(variant => variant.Stock > 0) ? "Chọn biến thể" : "Xem sản phẩm")
-                                    </a>
-                                </div>
-                            </article>
                         </div>
-                    </div>
+                        <button class="btn lumi-wishlist position-absolute rounded-circle" type="button"
+                                data-favorite-sku="@product.Sku" aria-pressed="false"
+                                aria-label="Yêu thích @product.Name" disabled>
+                            <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                        </button>
+                        <div class="card-body px-0 pt-3 pb-0">
+                            <h3 class="h6 mb-1">@product.Name</h3>
+                            <p class="lumi-product-price small mb-2">Từ @CustomerCatalog.FormatPrice(product.BasePrice)</p>
+                            <a class="btn btn-sm lumi-btn-outline rounded-pill px-3"
+                               asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
+                                <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>
+                                @(product.Variants.Any(variant => variant.Stock > 0) ? "Chọn biến thể" : "Xem sản phẩm")
+                            </a>
+                        </div>
+                    </article>
                 }
             </div>
             @if (products.Count > 1)
