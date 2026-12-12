@@ -2,6 +2,8 @@ using LUMI_Candle.Controllers;
 using LUMI_Candle.Models;
 using LUMI_Candle.Data;
 using LUMI_Candle.Services;
+using LUMI_Candle.Models.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +16,14 @@ builder.Services.AddControllersWithViews();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddIdentity<CustomerUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.SignIn.RequireConfirmedAccount = false;
+        options.Password.RequireNonAlphanumeric = false;
+    })
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
@@ -28,6 +38,12 @@ builder.Services.AddAuthentication()
         options.LoginPath = "/Admin/Login";
     });
 builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(CustomerAccountDefaults.Policy, policy =>
+    {
+        policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
+              .RequireAuthenticatedUser()
+              .RequireRole(CustomerAccountDefaults.Role);
+    })
     .AddPolicy(AdminController.AccessPolicy, policy =>
     {
         if (adminAccess.RequireAuthentication)
@@ -40,6 +56,12 @@ builder.Services.AddAuthorizationBuilder()
             policy.RequireAssertion(_ => true);
         }
     });
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Home/SignIn";
+    options.AccessDeniedPath = "/Home/SignIn";
+});
 
 var app = builder.Build();
 

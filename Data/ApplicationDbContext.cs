@@ -1,10 +1,12 @@
 using LUMI_Candle.Models;
 using LUMI_Candle.Models.Database;
+using LUMI_Candle.Models.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Data;
 
-public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
+public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<CustomerUser>(options)
 {
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<ScentGroup> ScentGroups => Set<ScentGroup>();
@@ -19,6 +21,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        ConfigureCustomerIdentity(modelBuilder);
         ConfigureCategories(modelBuilder);
         ConfigureScentGroups(modelBuilder);
         ConfigureProducts(modelBuilder);
@@ -46,6 +49,16 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         subscriptions.Property(x => x.EmailKey).HasMaxLength(254).UseCollation("Latin1_General_100_BIN2");
         subscriptions.Property(x => x.Email).HasMaxLength(254);
         subscriptions.HasIndex(x => x.RegisteredAt);
+    }
+
+    private static void ConfigureCustomerIdentity(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CustomerUser>(entity =>
+        {
+            entity.Property(user => user.DisplayName).HasMaxLength(100).IsRequired();
+            entity.HasIndex(user => user.NormalizedEmail).IsUnique()
+                .HasDatabaseName("EmailIndex");
+        });
     }
 
     private static void ConfigureCategories(ModelBuilder modelBuilder)

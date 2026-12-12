@@ -33,7 +33,7 @@ dotnet ef migrations list
 dotnet ef database update
 ```
 
-`database update` can provision a new database when the SQL Server login has permission. It applies the seven DB v1 tables and the two follow-up communication tables, records the migrations in `__EFMigrationsHistory`, and inserts 2 categories, 5 scent groups, 5 products, and 7 variants. The seed leaves the order tables empty.
+When the SQL Server login has permission, `database update` creates the database and applies the store, Identity, and customer communication migrations. EF Core records each migration in `__EFMigrationsHistory`. The catalog seed contains 2 categories, 5 scent groups, 5 products, and 7 variants. The order tables start empty.
 
 Generate a reviewable, idempotent SQL deployment script with:
 
@@ -61,6 +61,8 @@ The storefront follow-up uses the same catalog for the homepage carousel and the
 `dotnet ef database update` also applies `AddCustomerCommunications` to add `ContactMessages` and `NewsletterSubscriptions`. Contact requests are keyed by request ID and subscribers by normalized email. The Liên hệ and newsletter forms accept submissions in Development. The existing Admin access settings govern the inbox at `/Admin/Support`.
 
 For an existing DB v1 database, `dotnet ef database update` applies `AddProductVariantRowVersion` and preserves existing product, variant, and order rows. A concurrent checkout or cancellation changes the variant version. An Admin edit submitted with an old version receives HTTP 409 and can reload the latest values.
+
+Customer Identity routes, role/policy and user-id contract, and the `20261212111806_CustomerIdentity` migration are documented in [ISSUE_8_CUSTOMER_AUTH.md](ISSUE_8_CUSTOMER_AUTH.md). `dotnet ef database update` adds the Identity tables to either a new database or an existing DB v1 database; it preserves catalog and order rows and creates a unique index on normalized email.
 
 ## Acceptance scenarios
 
@@ -131,7 +133,7 @@ dotnet test .\tests\DatabaseV1.WebIntegration\DatabaseV1.WebIntegration.csproj
 
 ## PR #6 follow-up regression checks
 
-With `ConnectionStrings__DefaultConnection` set to a disposable SQL Server database, apply both migrations before running the service and HTTP suites:
+Set `ConnectionStrings__DefaultConnection` to a disposable SQL Server database and apply all migrations before running the service and HTTP suites:
 
 ```powershell
 dotnet ef database update
@@ -148,4 +150,4 @@ The follow-up passed 7 SQL-backed service scenarios, 2 MVC HTTP integration test
 
 The existing MVC HTTP suite also checks repeated contact submissions and newsletter deduplication across app hosts, production access rules, dashboard totals at Vietnam month boundaries, and featured product price and sale status changes.
 
-A disposable DB v1 database upgraded successfully and retained its seven seeded variants. The final suite passed 7 SQL service scenarios, 6 MVC HTTP tests, and 4 JavaScript tests. A Chrome run on a fresh LocalDB verified the public forms and Admin inbox, checkout from the homepage and Dashboard counts, and the carousel with one available product or none.
+After integrating Customer Identity, an isolated DB v1 database upgraded successfully and retained 7 products, 9 variants, and 4 test orders. The SQL service suite passed 7 scenarios on the migrated database. The HTTP integration suite passed 8 tests on each of a fresh database and the upgraded DB v1 database. All 4 cart JavaScript tests passed. A Chrome run on a separate LocalDB checked both communication forms and Admin Support, guest COD from the homepage and stock restoration, homepage prices after an Admin edit, and the carousel with one or zero products on sale.
