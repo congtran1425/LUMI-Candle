@@ -7,19 +7,105 @@ using System.Text.RegularExpressions;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace LUMI_Candle.WebIntegrationTests;
 
 public sealed partial class CustomerAdminDatabaseFlowTests
 {
+    [Fact]
+    public async Task Customer_can_reset_password_with_single_use_identity_email_token()
+    {
+        var email = $"reset-{Guid.NewGuid():N}@example.com";
+        const string oldPassword = "OldStrong123";
+        const string newPassword = "NewStrong123";
+        var sender = new RecordingPasswordResetEmailSender();
+        using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PasswordReset:PublicOrigin"] = "https://lumi.example"
+            }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPasswordResetEmailSender>();
+                services.AddSingleton<IPasswordResetEmailSender>(sender);
+            });
+        });
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<CustomerUser>>();
+            var user = new CustomerUser { UserName = email, Email = email, DisplayName = "Reset Test" };
+            Assert.True((await manager.CreateAsync(user, oldPassword)).Succeeded);
+            Assert.True((await manager.AddToRoleAsync(user, CustomerAccountDefaults.Role)).Succeeded);
+        }
+
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        var requestPage = await client.GetStringAsync("/Home/RequestPasswordReset");
+        var requestToken = ReadAntiforgeryToken(requestPage);
+        using var noToken = await client.PostAsync("/Home/RequestPasswordReset",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["Email"] = email }));
+        Assert.Equal(HttpStatusCode.BadRequest, noToken.StatusCode);
+
+        using var request = await PostWithToken(client, "/Home/RequestPasswordReset", requestToken,
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["Email"] = email }));
+        Assert.Equal(HttpStatusCode.OK, request.StatusCode);
+        Assert.Contains("Nếu email bạn nhập thuộc một tài khoản", await request.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(email, sender.Recipient);
+        var resetUri = new Uri(sender.ResetUrl!);
+        Assert.Equal("lumi.example", resetUri.Host);
+        var query = QueryHelpers.ParseQuery(resetUri.Query);
+        var resetPage = await client.GetStringAsync(resetUri.PathAndQuery);
+        Assert.Contains("Lưu mật khẩu mới", resetPage, StringComparison.Ordinal);
+        var resetToken = ReadAntiforgeryToken(resetPage);
+
+        using var reset = await PostWithToken(client, "/Home/ResetPassword", resetToken,
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Email"] = query["email"].ToString(),
+                ["Token"] = query["token"].ToString(),
+                ["Password"] = newPassword,
+                ["ConfirmPassword"] = newPassword
+            }));
+        Assert.Equal(HttpStatusCode.Redirect, reset.StatusCode);
+        Assert.Equal("/Home/SignIn", reset.Headers.Location!.ToString());
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<CustomerUser>>();
+            var user = await manager.FindByEmailAsync(email);
+            Assert.NotNull(user);
+            Assert.False(await manager.CheckPasswordAsync(user!, oldPassword));
+            Assert.True(await manager.CheckPasswordAsync(user!, newPassword));
+            Assert.False(await manager.VerifyUserTokenAsync(user!, TokenOptions.DefaultProvider, "ResetPassword", query["token"].ToString()));
+        }
+
+        var unknownToken = ReadAntiforgeryToken(await client.GetStringAsync("/Home/RequestPasswordReset"));
+        using var unknown = await PostWithToken(client, "/Home/RequestPasswordReset", unknownToken,
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["Email"] = $"unknown-{Guid.NewGuid():N}@example.com" }));
+        Assert.Equal(HttpStatusCode.OK, unknown.StatusCode);
+        Assert.Contains("Nếu email bạn nhập thuộc một tài khoản", await unknown.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var invalidLink = await client.GetAsync(QueryHelpers.AddQueryString("/Home/ResetPassword", new Dictionary<string, string?>
+        {
+            ["email"] = email,
+            ["token"] = "invalid-token"
+        }));
+        Assert.Equal(HttpStatusCode.OK, invalidLink.StatusCode);
+        Assert.Contains("Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn", await invalidLink.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Simultaneous_customer_registrations_use_the_migrated_role()
     {
@@ -449,6 +535,19 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             }));
             builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
         });
+    }
+
+    private sealed class RecordingPasswordResetEmailSender : IPasswordResetEmailSender
+    {
+        public string? Recipient { get; private set; }
+        public string? ResetUrl { get; private set; }
+
+        public Task SendAsync(string recipient, string resetUrl, CancellationToken cancellationToken = default)
+        {
+            Recipient = recipient;
+            ResetUrl = resetUrl;
+            return Task.CompletedTask;
+        }
     }
 
     private static string ReadAntiforgeryToken(string html)
