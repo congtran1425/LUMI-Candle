@@ -1,0 +1,7 @@
+secrets/
+sql-data/
+keys/
+.env
+*.pem
+*.json
+*.bak

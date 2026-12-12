@@ -4,11 +4,29 @@ using LUMI_Candle.Data;
 using LUMI_Candle.Services;
 using LUMI_Candle.Models.Identity;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
+var tunnelHost = builder.Configuration["Tunnel:Hostname"];
+if (!string.IsNullOrWhiteSpace(tunnelHost))
+{
+    if (!IPAddress.TryParse(builder.Configuration["Tunnel:Gateway"], out var gateway))
+        throw new InvalidOperationException("Tunnel:Gateway must be the Docker bridge gateway address.");
+
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.KnownProxies.Add(gateway);
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardedForHeaderName = "CF-Connecting-IP";
+        options.ForwardLimit = 1;
+    });
+    builder.Services.AddHttpsRedirection(options => options.HttpsPort = 443);
+}
+
 var adminAccess = new AdminAccessOptions(
     RequireAuthentication: !builder.Environment.IsDevelopment() ||
                            builder.Configuration.GetValue("Admin:RequireAuthentication", true));
@@ -115,6 +133,21 @@ if (args.Contains(AdminAccountProvisioner.ProvisionAdminArgument, StringComparer
 }
 
 // Configure the HTTP request pipeline.
+if (!string.IsNullOrWhiteSpace(tunnelHost))
+{
+    // Only the public hostname goes through cloudflared. Keep the private LAN endpoint local.
+    app.UseWhen(context => string.Equals(context.Request.Host.Host, tunnelHost, StringComparison.OrdinalIgnoreCase),
+        tunnel =>
+        {
+            tunnel.UseForwardedHeaders();
+            tunnel.UseHttpsRedirection();
+        });
+}
+else
+{
+    app.UseHttpsRedirection();
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -122,7 +155,6 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
 app.UseRouting();
 app.UseRateLimiter();
 

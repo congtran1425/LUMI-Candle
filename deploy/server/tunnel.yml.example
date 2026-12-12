@@ -1,0 +1,5 @@
+tunnel: <TUNNEL_UUID>
+ingress:
+  - hostname: <PUBLIC_HOST>
+    service: http://127.0.0.1:17230
+  - service: http_status:404

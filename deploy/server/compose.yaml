@@ -1,0 +1,85 @@
+name: lumi-candle
+services:
+  sql:
+    image: ${SQL_IMAGE:?Set SQL_IMAGE to the SQL Server 2022 image digest}
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 60s
+    mem_limit: 2800m
+    cpus: 2
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?Accept the SQL Server license before starting}
+      MSSQL_PID: Express
+      MSSQL_MEMORY_LIMIT_MB: 2048
+    command:
+      - /bin/bash
+      - -ec
+      - |
+        export MSSQL_SA_PASSWORD="$$(cat /run/secrets/sql_admin)"
+        exec /opt/mssql/bin/sqlservr
+    secrets: [sql_admin]
+    volumes:
+      - ./sql-data:/var/opt/mssql
+    networks: [storage]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          SQLCMDPASSWORD="$$(cat /run/secrets/sql_admin)"
+          /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -l 5 -Q "SELECT 1" -o /dev/null
+      interval: 20s
+      timeout: 8s
+      retries: 5
+      start_period: 60s
+    logging: &logs
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  web:
+    image: ${LUMI_IMAGE:?Load a LUMI web image first}
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.5
+    depends_on:
+      sql:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      AllowedHosts: "localhost;127.0.0.1;${LAN_IP:?Set the server LAN address};${PUBLIC_HOST:?Set the hostname}"
+      PasswordReset__PublicOrigin: https://${PUBLIC_HOST}
+      Tunnel__Hostname: ${PUBLIC_HOST}
+      Tunnel__Gateway: ${GATEWAY:?Set the edge bridge gateway}
+    ports:
+      - "127.0.0.1:17230:8080"
+      - "${LAN_IP}:17230:8080"
+    volumes:
+      - ./keys:/home/app/.aspnet/DataProtection-Keys
+      - ./secrets/web.json:/app/appsettings.Production.json:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      edge:
+        gw_priority: 1
+      storage: {}
+    logging: *logs
+
+networks:
+  storage:
+    internal: true
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:?Set an unused bridge subnet}
+          gateway: ${GATEWAY}
+
+secrets:
+  sql_admin:
+    file: ./secrets/sql_admin
