@@ -1,3 +1,4 @@
+using LUMI_Candle.Models;
 using LUMI_Candle.Models.Database;
 using LUMI_Candle.Models.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -14,6 +15,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
+    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<NewsletterSubscription> NewsletterSubscriptions => Set<NewsletterSubscription>();
     public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -27,8 +30,27 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         ConfigureOrders(modelBuilder);
         ConfigureOrderItems(modelBuilder);
         ConfigureStatusHistories(modelBuilder);
+        ConfigureCustomerCommunications(modelBuilder);
         ConfigureCustomerProfiles(modelBuilder);
         SeedCatalog(modelBuilder);
+    }
+
+    private static void ConfigureCustomerCommunications(ModelBuilder modelBuilder)
+    {
+        var messages = modelBuilder.Entity<ContactMessage>();
+        messages.HasKey(x => x.RequestId);
+        messages.Property(x => x.RequestId).ValueGeneratedNever();
+        messages.Property(x => x.FullName).HasMaxLength(100);
+        messages.Property(x => x.Email).HasMaxLength(254);
+        messages.Property(x => x.Topic).HasMaxLength(16);
+        messages.Property(x => x.Message).HasMaxLength(2000);
+        messages.HasIndex(x => x.ReceivedAt);
+
+        var subscriptions = modelBuilder.Entity<NewsletterSubscription>();
+        subscriptions.HasKey(x => x.EmailKey);
+        subscriptions.Property(x => x.EmailKey).HasMaxLength(254).UseCollation("Latin1_General_100_BIN2");
+        subscriptions.Property(x => x.Email).HasMaxLength(254);
+        subscriptions.HasIndex(x => x.RegisteredAt);
     }
 
     private static void ConfigureCustomerIdentity(ModelBuilder modelBuilder)

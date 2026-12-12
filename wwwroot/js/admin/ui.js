@@ -1,6 +1,14 @@
 export { formatPrice } from '../store-api.js';
 
-const statusLabels = { active: 'Đang bán', inactive: 'Ngừng bán' };
+export const orderStatuses = {
+    pending: 'Chờ xác nhận',
+    processing: 'Đang xử lý',
+    shipping: 'Đang giao',
+    completed: 'Đã hoàn thành',
+    cancelled: 'Đã hủy'
+};
+
+const statusLabels = { ...orderStatuses, active: 'Đang bán', inactive: 'Ngừng bán' };
 
 export function setText(id, value) {
     document.getElementById(id).textContent = value;

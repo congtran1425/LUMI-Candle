@@ -1,0 +1,61 @@
+@model CustomerInbox
+@{
+    ViewData["Title"] = "Liên hệ và bản tin";
+    var vietnamTime = TimeSpan.FromHours(7);
+}
+
+<section class="card admin-card rounded-3 mb-4" aria-labelledby="messages-title">
+    <div class="card-body p-3 p-md-4">
+        <h2 id="messages-title" class="admin-section-title mb-3">Lời nhắn liên hệ</h2>
+        @if (Model.Messages.Count == 0)
+        {
+            <p class="text-body-secondary mb-0">Chưa có lời nhắn.</p>
+        }
+        @foreach (var entry in Model.Messages)
+        {
+            <article class="border-top py-3">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                    <h3 class="h6 mb-0 text-break">@entry.FullName</h3>
+                    <time class="small text-body-secondary" datetime="@entry.ReceivedAt.ToString("O")">
+                        @entry.ReceivedAt.ToOffset(vietnamTime).ToString("dd/MM/yyyy HH:mm")
+                    </time>
+                </div>
+                <p class="small text-break text-body-secondary mb-2">@entry.Email · @ContactTopics.Labels[entry.Topic]</p>
+                <div class="text-break" style="white-space: pre-wrap;">@entry.Message</div>
+            </article>
+        }
+    </div>
+</section>
+
+<section class="card admin-card rounded-3" aria-labelledby="subscriptions-title">
+    <div class="card-body p-3 p-md-4">
+        <h2 id="subscriptions-title" class="admin-section-title mb-3">Email đăng ký bản tin</h2>
+        @if (Model.Subscriptions.Count == 0)
+        {
+            <p class="text-body-secondary mb-0">Chưa có email đăng ký.</p>
+        }
+        else
+        {
+            <div class="table-responsive" role="region" aria-label="Email đăng ký bản tin" tabindex="0">
+                <table class="table align-middle admin-table mb-0">
+                    <thead>
+                        <tr><th scope="col">Email</th><th scope="col">Thời gian đăng ký</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var subscription in Model.Subscriptions)
+                        {
+                            <tr>
+                                <td class="text-break">@subscription.Email</td>
+                                <td class="text-nowrap">
+                                    <time datetime="@subscription.RegisteredAt.ToString("O")">
+                                        @subscription.RegisteredAt.ToOffset(vietnamTime).ToString("dd/MM/yyyy HH:mm")
+                                    </time>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>

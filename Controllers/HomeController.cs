@@ -15,14 +15,25 @@ namespace LUMI_Candle.Controllers
     public class HomeController(
         ICustomerCatalogService customerCatalog,
         IOrderService orderService,
+        CustomerCommunicationStore communications,
+        IWebHostEnvironment environment,
         IConfiguration configuration,
         UserManager<CustomerUser> userManager,
         SignInManager<CustomerUser> signInManager,
         ApplicationDbContext dbContext) : Controller
     {
-        public IActionResult Index()
+        private static readonly string[] FeaturedSkus =
+            ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
+
+        public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            return View();
+            var products = await GetCatalogAsync(cancellationToken);
+            var featured = products.OrderBy(product =>
+            {
+                var rank = Array.IndexOf(FeaturedSkus, product.Sku);
+                return rank < 0 ? int.MaxValue : rank;
+            }).Take(FeaturedSkus.Length).ToArray();
+            return View(new HomePageModel(featured, environment.IsDevelopment()));
         }
 
         public IActionResult Privacy()
@@ -31,10 +42,56 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult Contact()
+        public IActionResult Contact() => View(environment.IsDevelopment());
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(32768)]
+        public async Task<IActionResult> Contact([FromBody] ContactRequest request, CancellationToken cancellationToken)
         {
-            return View();
+            if (!environment.IsDevelopment())
+                return CommunicationsUnavailable();
+            if (request is null || !ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            try
+            {
+                await communications.AddMessageAsync(request, cancellationToken);
+                return Ok(new { request.RequestId });
+            }
+            catch (ContactRequestConflictException exception)
+            {
+                return Conflict(new { message = exception.Message });
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new { message = exception.Message });
+            }
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(8192)]
+        public async Task<IActionResult> SubscribeNewsletter([FromBody] NewsletterRequest request, CancellationToken cancellationToken)
+        {
+            if (!environment.IsDevelopment())
+                return CommunicationsUnavailable();
+            if (request is null || !ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            try
+            {
+                await communications.SubscribeAsync(request.Email, cancellationToken);
+                return Ok(new { subscribed = true });
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new { message = exception.Message });
+            }
+        }
+
+        private IActionResult CommunicationsUnavailable() =>
+            Problem(detail: "Biểu mẫu hiện chỉ mở trong bản chạy thử.", statusCode: StatusCodes.Status503ServiceUnavailable);
 
         [HttpGet]
         public IActionResult About()
@@ -43,19 +100,19 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Products(CancellationToken cancellationToken)
-        {
-            var products = configuration.GetValue("Database:UseCustomerCatalog", true)
-                ? await customerCatalog.GetActiveProductsAsync(cancellationToken)
-                : CustomerCatalog.Products;
-            return View(products);
-        }
+        public async Task<IActionResult> Products(CancellationToken cancellationToken) =>
+            View(await GetCatalogAsync(cancellationToken));
+
+        private bool UseDatabaseCatalog => configuration.GetValue("Database:UseCustomerCatalog", true);
+
+        private Task<IReadOnlyList<CustomerProduct>> GetCatalogAsync(CancellationToken cancellationToken) =>
+            UseDatabaseCatalog ? customerCatalog.GetActiveProductsAsync(cancellationToken) : Task.FromResult(CustomerCatalog.Products);
 
         [HttpGet]
         public async Task<IActionResult> ProductDetail(int? id, CancellationToken cancellationToken)
         {
             var productId = id ?? 1;
-            var product = configuration.GetValue("Database:UseCustomerCatalog", true)
+            var product = UseDatabaseCatalog
                 ? await customerCatalog.GetActiveProductAsync(productId, cancellationToken)
                 : CustomerCatalog.Products.FirstOrDefault(item => item.Id == productId);
             return ModelState.IsValid && product is not null ? View(product) : NotFound();
