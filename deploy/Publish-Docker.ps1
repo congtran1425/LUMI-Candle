@@ -47,7 +47,7 @@ try {
     try {
         dotnet tool restore
         Assert-LastCommand
-        dotnet ef migrations script --idempotent --no-build -c Release -o (Join-Path $release 'lumi-migrations.sql')
+        dotnet ef migrations script --idempotent --no-build --configuration Release --output (Join-Path $release 'lumi-migrations.sql')
         Assert-LastCommand
     }
     finally { Pop-Location }
