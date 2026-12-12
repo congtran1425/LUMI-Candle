@@ -55,7 +55,7 @@
 
 <div id="product-modal" class="modal fade" tabindex="-1" aria-labelledby="product-modal-title" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <form id="product-form" class="modal-content" data-url="@Url.Action("ProductsData")">
+        <form id="product-form" class="modal-content" data-url="@Url.Action("ProductsData")" data-root="@Url.Content("~/")">
             @Html.AntiForgeryToken()
             <div class="modal-header">
                 <h2 id="product-modal-title" class="admin-section-title mb-0">Thêm sản phẩm</h2>
@@ -63,6 +63,26 @@
             </div>
             <div class="modal-body">
                 <div class="row g-3">
+                    <div class="col-12">
+                        <div class="product-photo-editor d-flex align-items-center gap-3">
+                            <div class="product-photo-preview flex-shrink-0">
+                                <span id="product-photo-empty" class="small">Chưa có ảnh</span>
+                                <img id="product-photo-preview" alt="Ảnh sản phẩm" hidden />
+                            </div>
+                            <div>
+                                <div class="small fw-semibold">Ảnh sản phẩm</div>
+                                <div id="product-photo-hint" class="small text-body-secondary mb-2">JPG, PNG hoặc WebP, tối đa 5&nbsp;MB.</div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <input id="product-photo" class="visually-hidden" type="file" name="image"
+                                           accept=".jpg,.jpeg,.png,.webp" aria-describedby="product-photo-hint product-photo-status" />
+                                    <label for="product-photo" class="btn lumi-btn-outline btn-sm rounded-3">Chọn ảnh</label>
+                                    <button id="product-photo-remove" type="button" class="btn btn-sm text-danger" hidden>Gỡ ảnh</button>
+                                    <button id="product-photo-undo" type="button" class="btn btn-sm lumi-btn-outline rounded-3" hidden>Hoàn tác</button>
+                                </div>
+                                <div id="product-photo-status" role="status" class="small"></div>
+                            </div>
+                        </div>
+                    </div>
                     <div class="col-sm-4">
                         <label class="form-label small fw-semibold mb-1" for="product-sku">SKU</label>
                         <input class="form-control" id="product-sku" name="sku" type="text" maxlength="50" required />
@@ -116,7 +136,12 @@
 <template id="product-row-template">
     <tr>
         <th scope="row" class="admin-code"></th>
-        <td class="admin-table-name fw-semibold"></td>
+        <td class="admin-table-name fw-semibold">
+            <div class="d-flex align-items-center gap-2">
+                <img class="product-thumbnail rounded-3" width="44" height="44" loading="lazy" alt="" hidden />
+                <span></span>
+            </div>
+        </td>
         <td></td>
         <td class="text-nowrap text-end"></td>
         <td class="text-end"></td>

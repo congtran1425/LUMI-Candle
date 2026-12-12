@@ -8,7 +8,8 @@ public sealed record AdminCatalogOption(int Id, string Name);
 public sealed record AdminCatalogVariant(int Id, string Name, string Price, int Stock, bool IsActive, byte[] RowVersion);
 
 public sealed record AdminCatalogProduct(int Id, string Sku, string Name, int CategoryId, int ScentGroupId,
-    string? Description, bool IsActive, DateTime? UpdatedAt, IReadOnlyList<AdminCatalogVariant> Variants);
+    string? Description, bool IsActive, DateTime? UpdatedAt, IReadOnlyList<AdminCatalogVariant> Variants,
+    string? ImagePath);
 
 public sealed record AdminCatalog(IReadOnlyList<AdminCatalogOption> Categories,
     IReadOnlyList<AdminCatalogOption> ScentGroups, IReadOnlyList<AdminCatalogProduct> Products);
@@ -31,8 +32,12 @@ public sealed class SaveAdminProductRequest
     public bool IsActive { get; init; } = true;
     public DateTime? UpdatedAt { get; init; }
 
+    [JsonIgnore]
+    public IFormFile? Image { get; init; }
+    public bool RemoveImage { get; init; }
+
     [Required]
-    public IReadOnlyList<SaveAdminVariantRequest> Variants { get; init; } = [];
+    public List<SaveAdminVariantRequest> Variants { get; init; } = [];
 }
 
 public sealed class SaveAdminVariantRequest

@@ -29,7 +29,7 @@ public interface ICatalogService
     Task<AdminCatalogProduct> StopSellingAsync(int id, DateTime? updatedAt, CancellationToken cancellationToken = default);
 }
 
-public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
+public sealed class CatalogService(ApplicationDbContext db, ProductImageStore images) : ICatalogService
 {
     public async Task<Product> CreateProductAsync(NewProduct request, CancellationToken cancellationToken = default)
     {
@@ -93,10 +93,11 @@ public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
         if (request.Variants.Any(x => x.Id.HasValue))
             throw new ArgumentException("Sản phẩm mới chỉ nhận biến thể mới.");
 
-        var product = await CreateProductAsync(new NewProduct(request.CategoryId, request.ScentGroupId,
-            request.Sku, request.Name, request.Description, null, null, null, null,
-            request.Variants.Select(x => new NewVariant(x.Name, x.Price!.Value, x.Stock!.Value, x.IsActive)).ToArray(),
-            request.IsActive), cancellationToken);
+        var product = await SaveWithImageAsync(request, null, path =>
+            CreateProductAsync(new NewProduct(request.CategoryId, request.ScentGroupId,
+                request.Sku, request.Name, request.Description, null, null, null, path,
+                request.Variants.Select(x => new NewVariant(x.Name, x.Price!.Value, x.Stock!.Value, x.IsActive)).ToArray(),
+                request.IsActive), cancellationToken), cancellationToken);
         return ToAdminProduct(product);
     }
 
@@ -159,9 +160,38 @@ public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
                 product.Variants.Add(variant);
         }
 
-        // One SaveChanges transaction covers the product and every submitted variant edit.
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveWithImageAsync(request, product.ImagePath, async path =>
+        {
+            product.ImagePath = path;
+            await db.SaveChangesAsync(cancellationToken);
+            return product;
+        }, cancellationToken);
         return ToAdminProduct(product);
+    }
+
+    private async Task<Product> SaveWithImageAsync(SaveAdminProductRequest request, string? previous,
+        Func<string?, Task<Product>> save, CancellationToken cancellationToken)
+    {
+        if (request.Image is null && !request.RemoveImage)
+            return await save(previous);
+
+        // Keep the existing image available until the product and its variants are committed.
+        var removePrevious = ProductImageStore.IsUpload(previous) &&
+            await db.Products.CountAsync(p => p.ImagePath == previous, cancellationToken) == 1;
+        var uploaded = request.Image is null ? null : await images.SaveAsync(request.Image, cancellationToken);
+        Product product;
+        try
+        {
+            product = await save(uploaded);
+        }
+        catch
+        {
+            images.DeleteUpload(uploaded);
+            throw;
+        }
+
+        if (removePrevious) images.DeleteUpload(previous);
+        return product;
     }
 
     public async Task<AdminCatalogProduct> StopSellingAsync(
@@ -224,9 +254,10 @@ public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
         return previous >= now ? previous.Value.AddTicks(1) : now;
     }
 
-    private static AdminCatalogProduct ToAdminProduct(Product product) =>
+    private AdminCatalogProduct ToAdminProduct(Product product) =>
         new(product.ProductId, product.SKU, product.Name, product.CategoryId, product.ScentGroupId,
             product.Description, product.IsActive, product.UpdatedAt,
             product.Variants.OrderBy(x => x.VariantId).Select(x => new AdminCatalogVariant(x.VariantId,
-                x.Name, x.Price.ToString("0", CultureInfo.InvariantCulture), x.Stock, x.IsActive, x.RowVersion)).ToArray());
+                x.Name, x.Price.ToString("0", CultureInfo.InvariantCulture), x.Stock, x.IsActive, x.RowVersion)).ToArray(),
+            images.Resolve(product.ImagePath));
 }

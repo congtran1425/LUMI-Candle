@@ -67,6 +67,7 @@ function renderCart(cart) {
         row.dataset.lineKey = key;
         const image = row.querySelector('img');
         if (line.image) {
+            image.addEventListener('error', () => { image.hidden = true; }, { once: true });
             image.src = line.image;
             image.hidden = false;
         }

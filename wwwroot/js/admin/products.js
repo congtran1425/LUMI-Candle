@@ -15,11 +15,81 @@ const variantRows = document.getElementById('product-variants');
 const variantTemplate = document.getElementById('product-variant-template').content.firstElementChild;
 const feedback = document.getElementById('product-feedback');
 const url = form.dataset.url;
+const photo = document.getElementById('product-photo');
+const preview = document.getElementById('product-photo-preview');
+const removePhoto = document.getElementById('product-photo-remove');
+const undoPhoto = document.getElementById('product-photo-undo');
+const photoStatus = document.getElementById('product-photo-status');
 
 let data = { products: [], categories: [], scentGroups: [] };
 let editingProduct;
 let saving = false;
 let modalReady = false;
+let photoUrl;
+let selectedFile;
+let removingPhoto = false;
+
+function imageUrl(path) {
+    return path ? form.dataset.root + path.slice(1) : '';
+}
+
+function stagePhoto(file = null, remove = false) {
+    if (!photo) return;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    selectedFile = file;
+    removingPhoto = remove;
+    photoUrl = file ? URL.createObjectURL(file) : null;
+    const src = photoUrl || (!remove && imageUrl(editingProduct?.imagePath));
+    if (src) preview.src = src;
+    else preview.removeAttribute('src');
+    preview.hidden = !src;
+    document.getElementById('product-photo-empty').hidden = Boolean(src);
+    photo.labels[0].textContent = src ? 'Thay ảnh' : 'Chọn ảnh';
+    removePhoto.hidden = !src;
+    undoPhoto.hidden = !file && !remove;
+    photoStatus.classList.remove('text-danger');
+    photoStatus.textContent = remove ? 'Ảnh sẽ được gỡ khi lưu sản phẩm.' : file?.name ?? '';
+}
+
+photo?.addEventListener('change', () => {
+    const file = photo.files[0];
+    if (!file) return;
+    photo.value = '';
+    if (!/\.(png|jpe?g|webp)$/i.test(file.name) || !file.size || file.size > 5 * 1024 * 1024) {
+        stagePhoto();
+        photoStatus.classList.add('text-danger');
+        photoStatus.textContent = 'Chưa chọn được ảnh. Hãy chọn tệp JPG, PNG hoặc WebP tối đa 5 MB.';
+        return;
+    }
+    stagePhoto(file);
+});
+preview?.addEventListener('error', () => {
+    if (!selectedFile) return;
+    stagePhoto();
+    photoStatus.classList.add('text-danger');
+    photoStatus.textContent = 'Không đọc được ảnh. Vui lòng chọn tệp khác.';
+});
+removePhoto?.addEventListener('click', () => stagePhoto(null, Boolean(editingProduct?.imagePath)));
+undoPhoto?.addEventListener('click', () => stagePhoto());
+modal.addEventListener('hidden.bs.modal', () => {
+    editingProduct = null;
+    stagePhoto();
+});
+
+function productBody(payload) {
+    if (!selectedFile) return payload;
+    const body = new FormData();
+    const { variants, ...product } = payload;
+    function appendFields(fields, prefix = '') {
+        for (const [key, value] of Object.entries(fields)) {
+            if (value != null) body.append(prefix + key, value);
+        }
+    }
+    appendFields(product);
+    variants.forEach((variant, i) => appendFields(variant, `variants[${i}].`));
+    body.append('image', selectedFile);
+    return body;
+}
 
 function renderProducts() {
     const keyword = searchInput.value.trim().toLocaleLowerCase('vi-VN');
@@ -37,7 +107,12 @@ function renderProducts() {
             .reduce((first, second) => first === null || second < first ? second : first, null);
         row.dataset.productId = product.id;
         code.textContent = product.sku;
-        name.textContent = product.name;
+        (name.querySelector('span') ?? name).textContent = product.name;
+        const thumbnail = name.querySelector('img');
+        if (thumbnail && product.imagePath) {
+            thumbnail.src = imageUrl(product.imagePath);
+            thumbnail.hidden = false;
+        }
         scent.textContent = data.scentGroups.find(group => group.id === product.scentGroupId)?.name ?? '';
         price.textContent = lowest === null ? '—' : formatPrice(lowest);
         stock.textContent = product.variants.reduce((quantity, variant) => quantity + variant.stock, 0);
@@ -111,6 +186,7 @@ function updateLocalProduct(product) {
 function fillForm(product) {
     editingProduct = product;
     form.reset();
+    stagePhoto();
     variantRows.replaceChildren();
     reloadButton.hidden = true;
     setText('product-form-feedback', '');
@@ -218,6 +294,7 @@ form.addEventListener('submit', async event => {
         description: fields.description.value,
         isActive: fields.status.value === 'active',
         updatedAt: editing?.updatedAt ?? null,
+        removeImage: removingPhoto,
         variants: readVariantEdits(editing)
     };
 
@@ -225,7 +302,7 @@ form.addEventListener('submit', async event => {
     saveButton.disabled = true;
     setText('product-form-feedback', '');
     try {
-        const product = await sendJson(editing ? url + '/' + editing.id : url, form, payload, editing ? 'PUT' : 'POST');
+        const product = await sendJson(editing ? url + '/' + editing.id : url, form, productBody(payload), editing ? 'PUT' : 'POST');
         updateLocalProduct(product);
         showFeedback(editing ? 'Đã cập nhật sản phẩm.' : 'Đã thêm sản phẩm.');
         modal.addEventListener('hidden.bs.modal', () => addButton.focus(), { once: true });

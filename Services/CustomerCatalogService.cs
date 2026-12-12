@@ -11,7 +11,7 @@ public interface ICustomerCatalogService
     Task<CustomerProduct?> GetActiveProductAsync(int productId, CancellationToken cancellationToken = default);
 }
 
-public sealed class CustomerCatalogService(ApplicationDbContext db) : ICustomerCatalogService
+public sealed class CustomerCatalogService(ApplicationDbContext db, ProductImageStore images) : ICustomerCatalogService
 {
     public async Task<IReadOnlyList<CustomerProduct>> GetActiveProductsAsync(CancellationToken cancellationToken = default)
     {
@@ -30,7 +30,7 @@ public sealed class CustomerCatalogService(ApplicationDbContext db) : ICustomerC
         .Include(x => x.ScentGroup)
         .Include(x => x.Variants.Where(variant => variant.IsActive));
 
-    private static CustomerProduct Map(Product product) => new(
+    private CustomerProduct Map(Product product) => new(
         product.ProductId,
         product.SKU,
         product.Name,
@@ -47,8 +47,6 @@ public sealed class CustomerCatalogService(ApplicationDbContext db) : ICustomerC
                 variant.IsActive))
             .ToArray())
         {
-            CatalogImagePath = product.ImagePath is { } path && path.StartsWith("/images/lumi/", StringComparison.Ordinal)
-                ? "~" + path
-                : "~/images/lumi/logo.jpg"
+            CatalogImagePath = "~" + (images.Resolve(product.ImagePath) ?? "/images/lumi/logo.jpg")
         };
 }

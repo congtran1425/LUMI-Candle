@@ -41,8 +41,7 @@ appsettings.*.local.json
 # (Không đưa ảnh sản phẩm upload lúc chạy web vào Git tránh phình to repo)
 wwwroot/uploads/*
 !wwwroot/uploads/.gitkeep
-wwwroot/images/products/*
-!wwwroot/images/products/.gitkeep
+/App_Data/product-images/
 
 # 5. Cơ sở dữ liệu cục bộ (Local Database / SQLite)
 *.mdf

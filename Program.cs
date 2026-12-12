@@ -25,6 +25,12 @@ builder.Services.AddIdentity<CustomerUser, IdentityRole>(options =>
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddSingleton(sp =>
+{
+    var location = sp.GetRequiredService<IConfiguration>()["ProductImages:Directory"] ?? "App_Data/product-images";
+    var directory = Path.GetFullPath(location, sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath);
+    return new ProductImageStore(directory, sp.GetRequiredService<ILogger<ProductImageStore>>());
+});
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
@@ -80,6 +86,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+app.MapGet("/media/products/{key:guid}.webp", (Guid key, ProductImageStore images) => images.Open(key));
 
 app.MapControllerRoute(
     name: "default",

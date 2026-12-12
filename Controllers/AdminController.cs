@@ -22,6 +22,7 @@ public sealed class AdminController(
     IOrderService orderService,
     ICatalogService catalog,
     AdminDashboardQueryService dashboard,
+    ILogger<AdminController> logger,
     CustomerCommunicationStore communications) : Controller
 {
     public const string AuthenticationScheme = "LumiAdminDemo";
@@ -94,14 +95,32 @@ public sealed class AdminController(
         Ok(await catalog.GetAdminCatalogAsync(cancellationToken));
 
     [HttpPost("Products/Data")]
+    [Consumes("application/json")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> CreateProduct([FromBody] SaveAdminProductRequest request, CancellationToken cancellationToken) =>
         WriteProductAsync(() => catalog.CreateAdminProductAsync(request, cancellationToken));
 
     [HttpPut("Products/Data/{id:int}")]
+    [Consumes("application/json")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> UpdateProduct(int id, [FromBody] SaveAdminProductRequest request, CancellationToken cancellationToken) =>
         WriteProductAsync(() => catalog.UpdateAdminProductAsync(id, request, cancellationToken));
+
+    [HttpPost("Products/Data")]
+    [HttpPut("Products/Data/{id:int}")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ProductImageStore.MaxBytes + 256 * 1024)]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> SaveProductWithImage([FromRoute] int? id, [FromForm] SaveAdminProductRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (Request.Form.Files.Count != 1 || request.Image is null || request.RemoveImage)
+            ModelState.AddModelError(nameof(request.Image), "Vui lòng chọn đúng một ảnh sản phẩm.");
+
+        return WriteProductAsync(() => id.HasValue
+            ? catalog.UpdateAdminProductAsync(id.Value, request, cancellationToken)
+            : catalog.CreateAdminProductAsync(request, cancellationToken));
+    }
 
     [HttpPost("Products/Data/{id:int}/Stop")]
     [ValidateAntiForgeryToken]
@@ -124,6 +143,11 @@ public sealed class AdminController(
         catch (ArgumentException exception)
         {
             return BadRequest(new { message = exception.Message });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(exception, "Product image storage failed");
+            return StatusCode(500, new { message = "Không thể lưu tệp ảnh. Hãy kiểm tra thư mục lưu ảnh rồi thử lại." });
         }
         catch (DbUpdateConcurrencyException)
         {

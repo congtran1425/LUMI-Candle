@@ -70,6 +70,7 @@ add.addEventListener('click', async () => {
         id: Number(detail.dataset.productId),
         variantId: Number(selected.dataset.variantId) || null,
         sku: detail.dataset.productSku,
+        image: detail.querySelector('.catalog-detail-image img').getAttribute('src'),
         name: detail.dataset.productName,
         variant: selected.dataset.variant,
         price: selected.dataset.price,

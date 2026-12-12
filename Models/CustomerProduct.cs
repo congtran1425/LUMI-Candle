@@ -13,7 +13,7 @@ public sealed record CustomerProduct(
     IReadOnlyList<CustomerVariant> Variants)
 {
     public string? CatalogImagePath { get; init; }
-    public string ImagePath => CatalogImagePath ?? $"~/images/lumi/{Sku}.png";
+    public string ImagePath => CatalogImagePath ?? $"~/images/products/defaults/{Sku}.png";
     public decimal BasePrice => Variants.Min(variant => variant.Price);
 }
 

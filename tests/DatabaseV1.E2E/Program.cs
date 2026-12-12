@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
     ?? throw new InvalidOperationException("Set ConnectionStrings__DefaultConnection to the isolated E2E database.");
 var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connectionString).Options;
+var images = new ProductImageStore(Path.Combine(Path.GetTempPath(), $"lumi-e2e-{Guid.NewGuid():N}"),
+    Microsoft.Extensions.Logging.Abstractions.NullLogger<ProductImageStore>.Instance);
 var outcomes = new List<(string Name, bool Passed, string Detail)>();
 Order? multiItemOrder = null;
 CheckoutOrderRequest? multiItemRequest = null;
@@ -107,7 +109,7 @@ await Run("duplicate CheckoutRequestId is idempotent; different content is rejec
 await Run("simultaneous identical checkout requests share the last unit and return the same order", async () =>
 {
     await using var db = new ApplicationDbContext(options);
-    var product = await new CatalogService(db).CreateProductAsync(new NewProduct(
+    var product = await new CatalogService(db, images).CreateProductAsync(new NewProduct(
         1, 1, $"E2E-REPLAY-{Guid.NewGuid():N}", "E2E checkout replay", null, null, null, null, null,
         [new NewVariant("Last available unit", 15000, 1)]));
     var variantId = product.Variants.Single().VariantId;
@@ -175,7 +177,7 @@ await Run("concurrent checkouts cannot oversell final stock; positive COD fee is
     await using (var db = new ApplicationDbContext(options))
     {
         var sku = $"E2E-CONC-{Guid.NewGuid():N}"[..22].ToUpperInvariant();
-        var product = await new CatalogService(db).CreateProductAsync(new NewProduct(
+        var product = await new CatalogService(db, images).CreateProductAsync(new NewProduct(
             1, 1, sku, "E2E concurrency candle", "Isolated concurrency test product", null, null, null, null,
             [new NewVariant("E2E variant", 50000, 5)]));
         var variantId = await db.ProductVariants.Where(x => x.ProductId == product.ProductId).Select(x => x.VariantId).SingleAsync();
