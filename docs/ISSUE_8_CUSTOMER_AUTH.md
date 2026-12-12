@@ -11,7 +11,7 @@ dotnet tool restore
 dotnet ef database update
 ```
 
-The application does not apply migrations automatically at startup. The `Customer` role is created when the first Customer registers and assigned before the session is created.
+The application does not apply migrations automatically at startup. The `SeedCustomerRole` migration creates the `Customer` role before the first registration, including in databases that already applied `CustomerIdentity`. Registration assigns the existing role before creating the session.
 
 ## Routes
 
@@ -36,11 +36,11 @@ MVC POST forms emit antiforgery tokens. Invalid registration values return the s
 
 ## Verification
 
-The SQL-backed web integration suite now covers registration, missing-token rejection, case-insensitive duplicate email rejection, invalid fields, password hashing, role assignment, password clearing on error, a fresh app instance signing in from persisted SQL data, generic bad-credential feedback, safe redirects, Customer-only profile access, and POST logout. Both applying migrations to the existing isolated Database V1 database and creating/applying all migrations to a new issue-specific LocalDB succeeded. The full suite passed **3 tests, 0 failed**, including the guest COD order flow:
+The SQL-backed web integration suite covers registration, missing-token rejection, case-insensitive duplicate email rejection, invalid fields, password hashing, role assignment, password clearing on error, a fresh app instance signing in from persisted SQL data, generic bad-credential feedback, safe redirects, Customer-only profile access, and POST logout. Apply the migrations to an isolated SQL Server database before running the suite:
 
 ```powershell
 $env:ConnectionStrings__DefaultConnection = "Server=(localdb)\MSSQLLocalDB;Database=<disposable-db>;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
 dotnet test .\tests\DatabaseV1.WebIntegration\DatabaseV1.WebIntegration.csproj
 ```
 
-The pre-existing guest COD integration scenario remains in the same suite and should be rerun with the auth scenario.
+The suite checks that the migrated database already has the `Customer` role and that simultaneous registrations each receive it. It also covers the existing guest COD integration flow.

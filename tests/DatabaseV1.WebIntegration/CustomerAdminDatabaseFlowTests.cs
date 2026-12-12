@@ -21,6 +21,47 @@ namespace LUMI_Candle.WebIntegrationTests;
 public sealed class CustomerAdminDatabaseFlowTests
 {
     [Fact]
+    public async Task Simultaneous_customer_registrations_use_the_migrated_role()
+    {
+        using var factory = CreateDatabaseFactory();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var normalizedRole = CustomerAccountDefaults.Role.ToUpperInvariant();
+        var roleId = await db.Roles
+            .Where(role => role.NormalizedName == normalizedRole)
+            .Select(role => role.Id)
+            .SingleAsync();
+
+        const int customerCount = 4;
+        const string password = "StrongPass123";
+        var emailPrefix = $"concurrent-{Guid.NewGuid():N}-";
+        var createClients = Enumerable.Range(0, customerCount).Select(async index =>
+        {
+            using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                HandleCookies = true
+            });
+            var token = ReadAntiforgeryToken(await client.GetStringAsync("/Home/SignUp"));
+            using var registration = await PostWithToken(client, "/Home/SignUp", token,
+                new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["Name"] = $"Customer {index}",
+                    ["Email"] = $"{emailPrefix}{index}@example.com",
+                    ["Password"] = password,
+                    ["ConfirmPassword"] = password
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, registration.StatusCode);
+        });
+        await Task.WhenAll(createClients);
+
+        var assignedCustomers = await db.Users
+            .Join(db.UserRoles, user => user.Id, userRole => userRole.UserId, (user, userRole) => new { user.Email, userRole.RoleId })
+            .CountAsync(customer => customer.RoleId == roleId && customer.Email!.StartsWith(emailPrefix));
+        Assert.Equal(customerCount, assignedCustomers);
+    }
+
+    [Fact]
     public async Task Customer_identity_registration_login_restart_and_logout_work()
     {
         var email = $"identity-{Guid.NewGuid():N}@example.com";

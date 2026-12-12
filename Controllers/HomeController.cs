@@ -15,8 +15,7 @@ namespace LUMI_Candle.Controllers
         IOrderService orderService,
         IConfiguration configuration,
         UserManager<CustomerUser> userManager,
-        SignInManager<CustomerUser> signInManager,
-        RoleManager<IdentityRole> roleManager) : Controller
+        SignInManager<CustomerUser> signInManager) : Controller
     {
         public IActionResult Index()
         {
@@ -209,17 +208,6 @@ namespace LUMI_Candle.Controllers
             {
                 ClearSignUpPasswords();
                 return View(input);
-            }
-
-            if (!await roleManager.RoleExistsAsync(CustomerAccountDefaults.Role))
-            {
-                var roleResult = await roleManager.CreateAsync(new IdentityRole(CustomerAccountDefaults.Role));
-                if (!roleResult.Succeeded && !await roleManager.RoleExistsAsync(CustomerAccountDefaults.Role))
-                {
-                    ModelState.AddModelError(string.Empty, "Không thể khởi tạo vai trò khách hàng. Vui lòng thử lại.");
-                    ClearSignUpPasswords();
-                    return View(input);
-                }
             }
 
             var email = input.Email.Trim();
