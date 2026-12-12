@@ -58,7 +58,7 @@
                     </div>
                 </div>
                 <div class="lumi-profile-actions">
-                    <button class="customer-button customer-button-outline" type="button" data-profile-cancel>Hủy</button>
+                    <a asp-action="Profile" class="customer-button customer-button-outline" data-profile-cancel>Hủy</a>
                     <button class="customer-button" type="submit">Lưu thay đổi</button>
                 </div>
             </form>
@@ -67,5 +67,6 @@
 </div>
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script src="~/js/profile.js" asp-append-version="true"></script>
 }
