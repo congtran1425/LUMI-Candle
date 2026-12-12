@@ -1,0 +1,124 @@
+.customer-search-page {
+    --customer-width: 1180px;
+    overflow-wrap: anywhere;
+}
+
+.search-eyebrow {
+    margin-bottom: .4rem !important;
+    color: var(--terracotta);
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+.search-form {
+    display: flex;
+    align-items: end;
+    gap: .75rem;
+    max-width: 48rem;
+    margin: 0 auto 2rem;
+    padding: .75rem;
+    border: 1px solid var(--border-soft);
+    border-radius: 20px;
+    background: var(--bg-card);
+    box-shadow: 0 12px 32px rgb(74 28 28 / 5%);
+}
+
+.search-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: .5rem;
+}
+
+.search-field label {
+    margin-left: .25rem;
+}
+
+.search-field .customer-control {
+    border-color: transparent;
+    background: var(--bg-card);
+}
+
+.search-field .customer-control:focus {
+    border-color: var(--border-strong);
+}
+
+.search-submit {
+    min-height: 3rem;
+    flex: 0 0 auto;
+}
+
+.search-state {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: .8rem;
+    max-width: 48rem;
+    margin-inline: auto;
+    padding-block: clamp(2rem, 6vw, 3.5rem);
+    text-align: center;
+}
+
+.search-state-icon {
+    display: grid;
+    width: 3.25rem;
+    height: 3.25rem;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--bg-cream-soft);
+    color: var(--wine-mid);
+    font-size: 1.2rem;
+}
+
+.search-state .customer-note {
+    max-width: min(100%, 36rem);
+}
+
+.search-catalog-link {
+    margin-top: .35rem;
+}
+
+.search-results-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: .75rem 1.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.search-results-heading > div {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.search-results-heading .customer-section-title {
+    margin-bottom: .25rem;
+}
+
+.search-results-heading .catalog-count {
+    margin: 0;
+}
+
+@media (max-width: 560px) {
+    .search-form {
+        align-items: stretch;
+        flex-direction: column;
+        gap: .5rem;
+        padding: .75rem;
+    }
+
+    .search-field {
+        padding-inline: .25rem;
+    }
+
+    .search-submit {
+        width: 100%;
+    }
+
+    .search-results-heading {
+        align-items: start;
+        flex-direction: column;
+    }
+}
