@@ -33,7 +33,7 @@ dotnet ef migrations list
 dotnet ef database update
 ```
 
-`database update` creates the database when permitted by the SQL Server login, creates the seven application tables, records the migration in `__EFMigrationsHistory`, and inserts the catalog seed defined in `ApplicationDbContext`. The initial seed contains 2 categories, 5 scent groups, 5 products, and 7 variants; it does not create sample customer orders.
+`database update` creates the database when permitted by the SQL Server login, applies the application and Identity tables, records each migration in `__EFMigrationsHistory`, and inserts the catalog seed defined in `ApplicationDbContext`. The catalog seed contains 2 categories, 5 scent groups, 5 products, and 7 variants; it does not create sample customer orders.
 
 Generate a reviewable, idempotent SQL deployment script with:
 
@@ -57,6 +57,8 @@ dotnet run
 Customer catalog, Customer COD checkout, and Admin product/order screens use SQL Server by default. Set `Database:UseCustomerCatalog`, `Database:UseCustomerCheckout`, or `Database:UseAdminOrders` to `false` to restore the corresponding demo path. The Customer cart is stored in localStorage and checked against SQL Server when opening the cart or checkout. The Admin dashboard uses sessionStorage demo data. Apply migrations before starting the app.
 
 For an existing DB v1 database, `dotnet ef database update` applies `AddProductVariantRowVersion` and preserves existing product, variant, and order rows. A concurrent checkout or cancellation changes the variant version. An Admin edit submitted with an old version receives HTTP 409 and can reload the latest values.
+
+Customer Identity routes, role/policy and user-id contract, and the `20261212111806_CustomerIdentity` migration are documented in [ISSUE_8_CUSTOMER_AUTH.md](ISSUE_8_CUSTOMER_AUTH.md). `dotnet ef database update` adds the Identity tables to either a new database or an existing DB v1 database; it preserves catalog and order rows and creates a unique index on normalized email.
 
 ## Acceptance scenarios
 
