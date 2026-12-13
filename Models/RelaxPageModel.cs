@@ -56,7 +56,7 @@ public sealed class RelaxPageModel
                     "Thắp nến ở vị trí vững chắc, tránh luồng gió và luôn ở gần để trông chừng. Khi đã tìm được tư thế thoải mái, hãy đọc vài trang mà không đặt mục tiêu phải đọc thật nhanh hay thật nhiều.",
                     "Những nghi thức nhỏ không cần hoàn hảo. Chúng chỉ nhắc ta dành một phần buổi tối cho chính mình, để ngày mới bắt đầu bằng một tâm trí nhẹ nhàng hơn."
                 ],
-                "~/images/lumi/about/team.jpg", 3, false)
+                "~/images/lumi/relax/evening-reading.webp", 3, false)
         ]
     };
 }

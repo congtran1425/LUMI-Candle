@@ -1,180 +1,230 @@
 (() => {
-    const hero = document.getElementById('relaxHero');
-    if (!hero) return;
+    const page = document.querySelector('.lumi-relax-page');
+    if (!page) return;
 
-    const canvas = document.getElementById('fx');
-    const context = canvas?.getContext('2d');
-    const nowLabel = document.getElementById('nowLabel');
-    const volume = document.getElementById('relax-volume');
+    const hero = page.querySelector('#relaxHero');
+    const canvas = hero.querySelector('#fx');
+    const context = canvas.getContext('2d');
+    const nowLabel = hero.querySelector('#nowLabel');
+    const volume = hero.querySelector('#relax-volume');
     const soundButtons = [...hero.querySelectorAll('.sound[data-sound]')];
-    const audioElements = [...hero.querySelectorAll('audio[data-audio]')];
-    const players = {};
-    const FADE = 1;
-    const audioStorageKey = 'lumi-relax-volume';
+    const audios = new Map([...hero.querySelectorAll('audio[data-audio]')].map(audio => [audio.dataset.audio, audio]));
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let activeSound = null;
+    const audioStorageKey = 'lumi-relax-volume';
+    const videoFadeMs = 1000;
+    const audioFadeMs = 1000;
+    const audioFades = new Map();
+    let selectedSound = 'none';
     let activeAudio = null;
-    let mode = 'none';
+    let soundRequest = 0;
     let parts = [];
+    let particleFrame = null;
     let width = 0;
     let height = 0;
 
-    function createPlayer(video) {
-        const key = video.dataset.sound;
+    function loadMedia(element) {
+        if (!element.hasAttribute('src') || element.error) element.src = element.dataset.src;
+    }
+
+    function createVideoPlayer(video) {
         const secondVideo = video.cloneNode(true);
-        video.dataset.player = 'A';
-        secondVideo.dataset.player = 'B';
         video.after(secondVideo);
-
-        const player = { key, elements: [video, secondVideo], current: 0, failed: false, on: false, switching: false };
-        player.elements.forEach((element, index) => {
-            element.addEventListener('error', () => {
-                player.failed = true;
-                element.classList.remove('live');
-                console.warn('LUMI background video failed:', element.dataset.src, 'video.error.code:', element.error?.code ?? 'unknown');
-            });
-            element.addEventListener('playing', () => {
-                if (player.on && element === player.elements[player.current]) element.classList.add('live');
-            });
-            element.addEventListener('timeupdate', () => {
-                if (!player.on || element !== player.elements[player.current] || !element.duration) return;
-                if (element.duration <= FADE * 2 + .5) {
-                    if (element.duration - element.currentTime < .15) element.currentTime = 0;
-                    return;
-                }
-                if (element.duration - element.currentTime <= FADE && !player.switching) crossfade(player, index);
-            });
-            element.addEventListener('ended', () => {
-                if (player.on && element.duration <= FADE * 2 + .5) {
-                    try { element.currentTime = 0; } catch { /* Wait for the media element to become seekable. */ }
-                    element.play().catch(() => {});
+        const player = {
+            clips: [video, secondVideo], index: 0, active: false, crossfading: false, revision: 0, timer: null
+        };
+        for (const clip of player.clips) {
+            clip.loop = true;
+            clip.muted = true;
+            clip.addEventListener('error', () => clip.classList.remove('live'));
+            clip.addEventListener('timeupdate', () => {
+                if (!player.active || player.crossfading || player.clips[player.index] !== clip) return;
+                const fadeSeconds = videoFadeMs / 1000;
+                if (Number.isFinite(clip.duration) && clip.duration > 2 * fadeSeconds &&
+                    clip.duration - clip.currentTime <= fadeSeconds) {
+                    crossfadeVideo(player);
                 }
             });
-        });
-        players[key] = player;
+        }
+        return player;
     }
 
-    hero.querySelectorAll('.hero-bg video[data-sound]').forEach(createPlayer);
-
-    function loadPlayer(player) {
-        player.elements.forEach(element => {
-            if (!element.dataset.loaded) {
-                element.preload = 'auto';
-                element.src = element.dataset.src;
-                element.dataset.loaded = 'true';
-                element.load();
-            }
-        });
-    }
+    const players = new Map([...hero.querySelectorAll('.hero-bg video')].map(video =>
+        [video.dataset.sound, createVideoPlayer(video)]));
 
     function startVideo(player) {
-        if (!player || player.failed) return;
-        player.on = true;
-        player.switching = false;
-        loadPlayer(player);
-        const element = player.elements[player.current];
-        element.play().catch(() => {});
+        if (player.active) return;
+        clearTimeout(player.timer);
+        player.active = true;
+        player.clips[1 - player.index].pause();
+
+        const clip = player.clips[player.index];
+        const revision = player.revision;
+        loadMedia(clip);
+        clip.play().then(() => {
+            if (player.revision === revision) clip.classList.add('live');
+        }).catch(() => {
+            if (player.revision === revision) clip.classList.remove('live');
+        });
     }
 
     function stopVideo(player) {
-        if (!player) return;
-        player.on = false;
-        player.switching = false;
-        player.elements.forEach(element => {
-            element.classList.remove('live');
-            window.setTimeout(() => { if (!player.on) element.pause(); }, 1200);
-        });
+        if (!player.active) return;
+        player.active = false;
+        player.crossfading = false;
+        player.revision++;
+        clearTimeout(player.timer);
+        for (const clip of player.clips) clip.classList.remove('live');
+        player.timer = setTimeout(() => {
+            for (const clip of player.clips) clip.pause();
+        }, videoFadeMs);
     }
 
-    function crossfade(player, outgoingIndex) {
-        const incomingIndex = 1 - outgoingIndex;
-        const outgoing = player.elements[outgoingIndex];
-        const incoming = player.elements[incomingIndex];
-        player.switching = true;
-        try { incoming.currentTime = 0; } catch { /* The stream starts from zero when metadata is ready. */ }
-        player.current = incomingIndex;
-        incoming.play().then(() => {
-            if (!player.on) {
-                incoming.pause();
-                incoming.classList.remove('live');
-                player.switching = false;
-                return;
-            }
-            outgoing.classList.remove('live');
-            window.setTimeout(() => {
-                outgoing.pause();
-                player.switching = false;
-            }, FADE * 1000 + 100);
-        }).catch(() => {
-            player.current = outgoingIndex;
-            incoming.classList.remove('live');
-            player.switching = false;
-        });
-    }
-
-    function fadeAudio(audio, target, pauseAtZero = false) {
-        if (!audio) return;
-        const start = audio.volume;
-        const startedAt = performance.now();
-        function step(now) {
-            const progress = Math.min(1, (now - startedAt) / 1000);
-            audio.volume = Math.max(0, Math.min(1, start + (target - start) * progress));
-            if (progress < 1) requestAnimationFrame(step);
-            else if (pauseAtZero) audio.pause();
+    async function crossfadeVideo(player) {
+        const outgoing = player.clips[player.index];
+        const nextIndex = 1 - player.index;
+        const incoming = player.clips[nextIndex];
+        const revision = player.revision;
+        player.crossfading = true;
+        loadMedia(incoming);
+        incoming.currentTime = 0;
+        try {
+            await incoming.play();
+        } catch {
+            if (player.revision === revision) player.crossfading = false;
+            return;
         }
-        requestAnimationFrame(step);
+
+        if (player.revision !== revision) return;
+        player.index = nextIndex;
+        incoming.classList.add('live');
+        outgoing.classList.remove('live');
+        player.timer = setTimeout(() => {
+            outgoing.pause();
+            player.crossfading = false;
+        }, videoFadeMs);
     }
 
-    function selectSound(key) {
-        if (key === activeSound) return;
-        mode = key;
-        hero.dataset.sound = key;
-        soundButtons.forEach(button => {
-            const selected = button.dataset.sound === key;
-            button.classList.toggle('on', selected);
-            button.setAttribute('aria-pressed', String(selected));
-        });
-        const selectedButton = soundButtons.find(button => button.dataset.sound === key);
-        if (selectedButton) nowLabel.textContent = selectedButton.dataset.nowPlaying;
-
-        Object.values(players).forEach(player => player.key === key ? startVideo(player) : stopVideo(player));
-        const oldAudio = activeAudio;
-        const nextAudio = key === 'none' ? null : audioElements.find(audio => audio.dataset.audio === key);
-        if (oldAudio && oldAudio !== nextAudio) fadeAudio(oldAudio, 0, true);
-        if (nextAudio) {
-            if (!nextAudio.dataset.loaded) {
-                nextAudio.preload = 'auto';
-                nextAudio.src = nextAudio.dataset.src;
-                nextAudio.dataset.loaded = 'true';
-                nextAudio.load();
-            }
-            nextAudio.volume = 0;
-            nextAudio.play().then(() => fadeAudio(nextAudio, Number(volume.value))).catch(() => {});
+    function updateBackground() {
+        for (const [key, player] of players) {
+            if (key === selectedSound && !reducedMotion.matches) startVideo(player);
+            else stopVideo(player);
         }
-        activeAudio = nextAudio;
-        activeSound = key;
-        try { localStorage.setItem('lumi-relax-sound', key); } catch { /* Storage may be unavailable. */ }
         seedParticles();
     }
 
-    soundButtons.forEach(button => button.addEventListener('click', () => selectSound(button.dataset.sound)));
-    audioElements.forEach(audio => {
-        audio.addEventListener('error', () => audio.pause());
-        audio.volume = .55;
-    });
+    function cancelAudioFade(audio) {
+        const frame = audioFades.get(audio);
+        if (frame !== undefined) cancelAnimationFrame(frame);
+        audioFades.delete(audio);
+    }
+
+    function stopAudio(audio) {
+        cancelAudioFade(audio);
+        audio.pause();
+        audio.muted = true;
+    }
+
+    function fadeAudio(audio, target, onComplete) {
+        cancelAudioFade(audio);
+        const start = audio.volume;
+        if (start === target) {
+            onComplete?.();
+            return;
+        }
+        const startedAt = performance.now();
+
+        function step(now) {
+            const progress = Math.max(0, Math.min(1, (now - startedAt) / audioFadeMs));
+            audio.volume = start + (target - start) * progress;
+            if (progress < 1) {
+                audioFades.set(audio, requestAnimationFrame(step));
+            } else {
+                audioFades.delete(audio);
+                onComplete?.();
+            }
+        }
+
+        audioFades.set(audio, requestAnimationFrame(step));
+    }
+
+    function stopOtherAudio() {
+        for (const audio of audios.values()) {
+            if (audio !== activeAudio) stopAudio(audio);
+        }
+    }
+
+    function reportAudioError(audio) {
+        if (audio !== activeAudio) return;
+        stopAudio(audio);
+        nowLabel.textContent = 'Không phát được âm thanh. Hãy chọn lại để thử.';
+    }
+
+    async function selectSound(button) {
+        const key = button.dataset.sound;
+        const nextAudio = audios.get(key) ?? null;
+        if (key === selectedSound && (!nextAudio || !nextAudio.paused)) return;
+
+        const request = ++soundRequest;
+        const previousAudio = activeAudio;
+        activeAudio = nextAudio;
+        selectedSound = key;
+        hero.dataset.sound = key;
+        for (const control of soundButtons) control.setAttribute('aria-pressed', String(control === button));
+        updateBackground();
+
+        if (!nextAudio) {
+            stopOtherAudio();
+            nowLabel.textContent = button.dataset.nowPlaying;
+            return;
+        }
+
+        if (previousAudio && previousAudio !== nextAudio) {
+            if (previousAudio.paused || previousAudio.muted || previousAudio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+                stopAudio(previousAudio);
+            } else {
+                fadeAudio(previousAudio, 0, () => stopAudio(previousAudio));
+            }
+        }
+
+        cancelAudioFade(nextAudio);
+        if (nextAudio.paused) nextAudio.volume = 0;
+        nextAudio.muted = Number(volume.value) === 0;
+        loadMedia(nextAudio);
+        nowLabel.textContent = 'Đang tải âm thanh…';
+        try {
+            await nextAudio.play();
+        } catch {
+            if (request === soundRequest) reportAudioError(nextAudio);
+            return;
+        }
+
+        if (request !== soundRequest) return;
+        nowLabel.textContent = button.dataset.nowPlaying;
+        fadeAudio(nextAudio, Number(volume.value));
+    }
+
+    for (const button of soundButtons) button.addEventListener('click', () => selectSound(button));
+    for (const audio of audios.values()) audio.addEventListener('error', () => reportAudioError(audio));
 
     try {
         const savedVolume = localStorage.getItem(audioStorageKey);
-        if (savedVolume !== null && Number.isFinite(Number(savedVolume))) volume.value = String(Math.max(0, Math.min(1, Number(savedVolume))));
+        if (savedVolume !== null && Number.isFinite(Number(savedVolume))) volume.value = savedVolume;
     } catch { /* Keep the default volume if storage is unavailable. */ }
+
     volume.addEventListener('input', () => {
         const value = Number(volume.value);
-        if (activeAudio && !activeAudio.paused) activeAudio.volume = value;
-        try { localStorage.setItem(audioStorageKey, String(value)); } catch { /* Storage may be unavailable. */ }
+        stopOtherAudio();
+        if (activeAudio) {
+            cancelAudioFade(activeAudio);
+            activeAudio.muted = value === 0;
+            activeAudio.volume = value;
+        }
+        try { localStorage.setItem(audioStorageKey, volume.value); } catch { /* Storage may be unavailable. */ }
     });
 
+
     function setSize() {
-        if (!canvas || !context) return;
+        if (!context) return;
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
         width = hero.offsetWidth;
         height = hero.offsetHeight;
@@ -187,16 +237,19 @@
     function random(min, max) { return min + Math.random() * (max - min); }
 
     function seedParticles() {
-        if (!canvas || !context) return;
+        if (!context) return;
+        cancelAnimationFrame(particleFrame);
         parts = [];
+        const mode = reducedMotion.matches ? 'none' : selectedSound;
         if (mode === 'rain') for (let i = 0; i < 420; i++) parts.push({ x: random(0, width), y: random(0, height), l: random(10, 26), v: random(9, 16), a: random(.18, .6) });
         if (mode === 'fire') for (let i = 0; i < 140; i++) parts.push({ x: random(0, width), y: random(0, height), r: random(.8, 2.8), v: random(.4, 1.6), w: random(0, 6.28), a: random(.4, 1) });
         if (mode === 'music') for (let i = 0; i < 46; i++) parts.push({ x: random(0, width), y: random(0, height), r: random(14, 60), v: random(.1, .4), a: random(.05, .22), h: Math.random() < .5 ? '255,205,150' : '235,160,180' });
-        canvas.classList.toggle('show', mode !== 'none');
+        canvas.classList.toggle('show', parts.length > 0);
+        if (parts.length) particleFrame = requestAnimationFrame(drawParticles);
     }
 
     function drawParticles() {
-        if (!context || reducedMotion.matches) return;
+        const mode = selectedSound;
         context.clearRect(0, 0, width, height);
         if (mode === 'rain') {
             context.lineCap = 'round';
@@ -243,122 +296,129 @@
                 if (particle.y < -particle.r) { particle.y = height + particle.r; particle.x = random(0, width); }
             }
         }
-        requestAnimationFrame(drawParticles);
+        particleFrame = requestAnimationFrame(drawParticles);
     }
 
     const phases = [
-        { key: 'inhale', name: 'Hít vào', seconds: 4, className: '' },
-        { key: 'hold', name: 'Giữ hơi', seconds: 4, className: '' },
-        { key: 'exhale', name: 'Thở ra', seconds: 6, className: 'exhale' }
+        { key: 'inhale', name: 'Hít vào', start: 0, end: 4000, from: .68, to: 1 },
+        { key: 'hold', name: 'Giữ hơi', start: 4000, end: 8000, from: 1, to: 1 },
+        { key: 'exhale', name: 'Thở ra', start: 8000, end: 14000, from: 1, to: .68 }
     ];
+    const roundDuration = phases.at(-1).end;
+    const roundChoices = hero.querySelectorAll('input[name="breath-rounds"]');
     const breath = {
-        visual: document.getElementById('breath'),
-        phase: document.getElementById('phase'),
-        count: document.getElementById('count'),
+        visual: hero.querySelector('#breath'),
+        phase: hero.querySelector('#phase'),
+        count: hero.querySelector('#count'),
         cycle: hero.querySelector('[data-cycle]'),
         message: hero.querySelector('[data-breath-message]'),
-        start: document.getElementById('startBtn'),
-        progress: hero.querySelector('[data-progress]'),
+        start: hero.querySelector('#startBtn'),
+        glow: hero.querySelector('.glow'),
+        progress: hero.querySelector('.breath-progress'),
         patterns: [...hero.querySelectorAll('[data-breath-phase]')],
-        index: 0,
-        remaining: phases[0].seconds,
-        rounds: 3,
-        round: 1,
-        running: false,
-        done: false,
-        timer: null
+        rounds: Number(hero.querySelector('input[name="breath-rounds"]:checked').value),
+        elapsed: 0,
+        startedAt: null,
+        frame: null
+    };
+    const breathControls = {
+        idle: { label: 'Bắt đầu', message: 'Khi sẵn sàng, hãy bắt đầu.' },
+        running: { label: 'Tạm dừng', message: '' },
+        paused: { label: 'Tiếp tục', message: 'Bạn có thể tiếp tục khi thấy sẵn sàng.' },
+        complete: { label: 'Bắt đầu lại', message: 'Bạn đã hoàn thành bài tập thở.' }
     };
 
-    function renderBreath() {
-        const current = phases[breath.index];
-        breath.phase.textContent = current.name;
-        breath.count.textContent = `${breath.remaining} giây`;
-        breath.visual.className = `breath ${current.className}`.trim();
-        breath.visual.dataset.state = breath.running ? current.key : 'idle';
-        breath.visual.querySelector('.glow').style.transitionDuration = `${current.seconds}s`;
-        breath.cycle.textContent = `Vòng ${breath.round} / ${breath.rounds}`;
-        breath.progress.style.setProperty('--progress', `${((current.seconds - breath.remaining) / current.seconds) * 100}%`);
-        breath.patterns.forEach(pattern => pattern.classList.toggle('on', breath.running && pattern.dataset.breathPhase === current.key));
+    function updateText(element, text) {
+        if (element.textContent !== text) element.textContent = text;
     }
 
-    function stopBreath(completed = false) {
-        window.clearInterval(breath.timer);
-        breath.timer = null;
-        breath.running = false;
-        breath.done = completed;
-        breath.start.setAttribute('aria-pressed', 'false');
-        breath.start.querySelector('span').textContent = completed ? 'Bắt đầu lại' : 'Bắt đầu';
-        breath.start.querySelector('svg').innerHTML = '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>';
-        breath.message.textContent = completed ? 'Bạn đã làm rất tốt.' : 'Bạn có thể tiếp tục khi thấy sẵn sàng.';
+    function renderBreath() {
+        const completed = breath.elapsed >= breath.rounds * roundDuration;
+        const round = completed ? breath.rounds : Math.floor(breath.elapsed / roundDuration) + 1;
+        const timeInRound = completed ? roundDuration : breath.elapsed % roundDuration;
+        const phase = phases.find(phase => timeInRound < phase.end) ?? phases.at(-1);
+        const progress = (timeInRound - phase.start) / (phase.end - phase.start);
+        const scale = phase.from + (phase.to - phase.from) * progress;
+
+        updateText(breath.phase, phase.name);
+        updateText(breath.count, `${Math.ceil((phase.end - timeInRound) / 1000)} giây`);
+        updateText(breath.cycle, `Vòng ${round} / ${breath.rounds}`);
+        breath.glow.style.setProperty('--breath-scale', scale.toFixed(4));
+        breath.progress.style.setProperty('--breath-progress', `${(progress * 100).toFixed(2)}%`);
+        for (const pattern of breath.patterns) {
+            pattern.classList.toggle('on', breath.startedAt !== null && pattern.dataset.breathPhase === phase.key);
+        }
+    }
+
+    function setBreathState(state) {
+        const { label, message } = breathControls[state];
+        breath.visual.dataset.state = state;
+        breath.start.toggleAttribute('data-running', state === 'running');
+        updateText(breath.start.querySelector('span'), label);
+        updateText(breath.message, message);
         renderBreath();
     }
 
-    function tickBreath() {
-        breath.remaining--;
-        if (breath.remaining <= 0) {
-            if (phases[breath.index].key === 'exhale') {
-                if (breath.round >= breath.rounds) { stopBreath(true); return; }
-                breath.round++;
-            }
-            breath.index = (breath.index + 1) % phases.length;
-            breath.remaining = phases[breath.index].seconds;
+    function stopBreath(state) {
+        cancelAnimationFrame(breath.frame);
+        breath.frame = null;
+        breath.startedAt = null;
+        setBreathState(state);
+    }
+
+    function tickBreath(now) {
+        const duration = breath.rounds * roundDuration;
+        breath.elapsed = Math.max(0, Math.min(duration, now - breath.startedAt));
+        if (breath.elapsed >= duration) {
+            stopBreath('complete');
+            return;
         }
         renderBreath();
+        breath.frame = requestAnimationFrame(tickBreath);
     }
 
     breath.start.addEventListener('click', () => {
-        if (breath.running) { stopBreath(); return; }
-        if (breath.done) {
-            breath.done = false;
-            breath.round = 1;
-            breath.index = 0;
-            breath.remaining = phases[0].seconds;
+        const duration = breath.rounds * roundDuration;
+        const now = performance.now();
+        if (breath.startedAt !== null) {
+            breath.elapsed = Math.min(now - breath.startedAt, duration);
+            stopBreath(breath.elapsed === duration ? 'complete' : 'paused');
+            return;
         }
-        breath.running = true;
-        breath.message.textContent = '';
-        breath.start.setAttribute('aria-pressed', 'true');
-        breath.start.querySelector('span').textContent = 'Tạm dừng';
-        breath.start.querySelector('svg').innerHTML = '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>';
-        renderBreath();
-        breath.timer = window.setInterval(tickBreath, 1000);
+
+        if (breath.elapsed >= duration) breath.elapsed = 0;
+        breath.startedAt = now - breath.elapsed;
+        setBreathState('running');
+        breath.frame = requestAnimationFrame(tickBreath);
     });
 
-    hero.querySelectorAll('input[name="breath-rounds"]').forEach(input => input.addEventListener('change', () => {
-        breath.rounds = Number(input.value);
-        breath.round = 1;
-        breath.done = false;
-        if (breath.running) stopBreath();
-        renderBreath();
-    }));
+    for (const choice of roundChoices) {
+        choice.addEventListener('change', () => {
+            breath.rounds = Number(choice.value);
+            breath.elapsed = 0;
+            stopBreath('idle');
+        });
+    }
 
-    hero.querySelectorAll('.chip[data-filter]').forEach(button => button.addEventListener('click', () => {
-        const filter = button.dataset.filter;
-        hero.querySelectorAll('.chip[data-filter]').forEach(chip => {
-            const selected = chip === button;
-            chip.classList.toggle('on', selected);
-            chip.setAttribute('aria-pressed', String(selected));
-        });
-        document.querySelectorAll('.lumi-relax-page [data-article-category]').forEach(article => {
-            article.hidden = filter !== 'all' && article.dataset.articleCategory !== filter;
-        });
-        document.querySelectorAll('.lumi-relax-page [data-category-section]').forEach(section => {
-            section.hidden = filter !== 'all' && section.dataset.categorySection !== filter;
-        });
-    }));
+    const articleList = page.querySelector('.article-list');
+    const articleCards = [...articleList.querySelectorAll('[data-article-category]')];
+    const filterButtons = [...page.querySelectorAll('.chip[data-filter]')];
+    const articleCount = page.querySelector('[data-article-count]');
 
-    document.querySelectorAll('.lumi-relax-page [data-article-toggle]').forEach(button => button.addEventListener('click', () => {
-        const content = document.getElementById(button.getAttribute('aria-controls'));
-        const expanded = button.getAttribute('aria-expanded') === 'true';
-        content.hidden = expanded;
-        button.setAttribute('aria-expanded', String(!expanded));
-        button.firstChild.textContent = expanded ? 'Đọc tiếp ' : 'Thu gọn ';
-        button.querySelector('span').textContent = expanded ? '→' : '↑';
-    }));
+    for (const button of filterButtons) {
+        button.addEventListener('click', () => {
+            const filter = button.dataset.filter;
+            for (const chip of filterButtons) chip.setAttribute('aria-pressed', String(chip === button));
+            for (const article of articleCards) {
+                article.hidden = filter !== 'all' && article.dataset.articleCategory !== filter;
+            }
+            articleList.dataset.filtered = String(filter !== 'all');
+            articleCount.textContent = `Hiển thị ${articleCards.filter(article => !article.hidden).length} bài viết.`;
+        });
+    }
 
     setSize();
-    renderBreath();
-    soundButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.sound === 'none')));
-    if (!reducedMotion.matches) requestAnimationFrame(drawParticles);
+    setBreathState('idle');
     window.addEventListener('resize', setSize, { passive: true });
-    reducedMotion.addEventListener?.('change', () => { if (!reducedMotion.matches) requestAnimationFrame(drawParticles); });
+    reducedMotion.addEventListener('change', updateBackground);
 })();
