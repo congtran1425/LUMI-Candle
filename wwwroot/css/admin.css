@@ -272,41 +272,6 @@
     background: #f5e6e1;
 }
 
-.admin-chart {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: clamp(.125rem, .8vw, .5rem);
-}
-
-.admin-chart-column {
-    min-width: 0;
-    text-align: center;
-}
-
-.admin-chart-track {
-    display: flex;
-    align-items: end;
-    height: 8rem;
-    border-bottom: 1px solid var(--admin-border);
-    background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #f0e1d4 calc(25% - 1px) 25%);
-}
-
-.admin-chart-bar {
-    width: 100%;
-    max-width: 2rem;
-    margin-inline: auto;
-    border-radius: .25rem .25rem 0 0;
-    background: var(--lumi-brown);
-}
-
-.admin-chart-label {
-    display: block;
-    margin-top: .35rem;
-    color: var(--bs-secondary-color);
-    font-size: .6875rem;
-    white-space: nowrap;
-}
-
 @media (min-width: 992px) {
     .admin-shell {
         display: grid;

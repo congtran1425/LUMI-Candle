@@ -62,7 +62,7 @@ public sealed class AdminAuthorizationTests
             AllowAutoRedirect = false,
             HandleCookies = true
         });
-        foreach (var route in new[] { "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
+        foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
                      "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data",
                      "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit" })
         {
@@ -87,7 +87,7 @@ public sealed class AdminAuthorizationTests
         Assert.Equal(HttpStatusCode.Redirect, customerSignIn.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await customerClient.GetAsync("/Home/Profile")).StatusCode);
 
-        foreach (var route in new[] { "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
+        foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
                      "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data",
                      "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit" })
         {
@@ -135,9 +135,12 @@ public sealed class AdminAuthorizationTests
                 ["ReturnUrl"] = "https://evil.example"
             }));
         Assert.Equal(HttpStatusCode.Redirect, adminLogin.StatusCode);
-        Assert.Contains("/Admin/Dashboard", adminLogin.Headers.Location!.ToString(), StringComparison.Ordinal);
+        Assert.Contains("/Admin/Analytics", adminLogin.Headers.Location!.ToString(), StringComparison.Ordinal);
 
-        Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Dashboard")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Analytics")).StatusCode);
+        using var oldDashboard = await adminClient.GetAsync("/Admin/Dashboard");
+        Assert.Equal(HttpStatusCode.Redirect, oldDashboard.StatusCode);
+        Assert.Equal("/Admin/Analytics", oldDashboard.Headers.Location!.ToString());
         Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Dashboard/Data")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Support")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Products/Data")).StatusCode);
@@ -196,7 +199,7 @@ public sealed class AdminAuthorizationTests
             JsonContent.Create(new { shippingFee = 10000, note = "Admin authorization test" }));
         Assert.Equal(HttpStatusCode.NoContent, confirmOrder.StatusCode);
 
-        var dashboardPage = await adminClient.GetAsync("/Admin/Dashboard");
+        var dashboardPage = await adminClient.GetAsync("/Admin/Analytics");
         var logoutToken = ReadAntiforgeryToken(await dashboardPage.Content.ReadAsStringAsync());
         using var logout = await PostWithToken(adminClient, "/Admin/Logout", logoutToken);
         Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
@@ -204,7 +207,7 @@ public sealed class AdminAuthorizationTests
 
         using var demoFactory = CreateFactory("Development", requireAuthentication: false);
         using var demoClient = demoFactory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        Assert.Equal(HttpStatusCode.OK, (await demoClient.GetAsync("/Admin/Dashboard")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await demoClient.GetAsync("/Admin/Analytics")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await demoClient.GetAsync("/Admin/Login")).StatusCode);
 
     }

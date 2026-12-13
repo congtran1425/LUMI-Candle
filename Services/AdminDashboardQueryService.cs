@@ -1,5 +1,6 @@
 using System.Globalization;
 using LUMI_Candle.Data;
+using LUMI_Candle.Models;
 using LUMI_Candle.Models.Database;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,9 +13,92 @@ public sealed record AdminDashboard(int ProductCount, int OrderCount, string Rev
     IReadOnlyDictionary<string, int> StatusCounts, IReadOnlyList<string> MonthlyRevenue,
     IReadOnlyList<AdminDashboardOrder> RecentOrders);
 
-public sealed class AdminDashboardQueryService(ApplicationDbContext db, TimeProvider clock)
+public sealed class AdminDashboardQueryService(ApplicationDbContext db, TimeProvider clock, ProductImageStore images)
 {
     private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
+    public async Task<AdminAnalyticsPage> GetAnalyticsAsync(int? requestedDays, CancellationToken cancellationToken)
+    {
+        var days = requestedDays is int period && AdminAnalyticsPage.Periods.Contains(period) ? period : 30;
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(VietnamOffset).Date);
+        var firstDay = today.AddDays(1 - days);
+        var previousFirstDay = firstDay.AddDays(-days);
+        var startUtc = AtVietnamMidnight(firstDay);
+        var previousStartUtc = AtVietnamMidnight(previousFirstDay);
+        var endUtc = AtVietnamMidnight(today.AddDays(1));
+
+        var orderDays = await db.Orders.AsNoTracking()
+            .Where(order => order.OrderDate >= previousStartUtc && order.OrderDate < endUtc)
+            .GroupBy(order => new { Date = order.OrderDate.AddHours(VietnamOffset.TotalHours).Date, order.Status })
+            .Select(group => new OrderDay(group.Key.Date, group.Key.Status, group.Count(),
+                group.Sum(order => order.TotalAmount) ?? 0m))
+            .ToListAsync(cancellationToken);
+
+        var current = orderDays.Where(day => DateOnly.FromDateTime(day.Date) >= firstDay).ToArray();
+        var previous = orderDays.Where(day => DateOnly.FromDateTime(day.Date) < firstDay);
+        var totalsByDay = orderDays.GroupBy(day => DateOnly.FromDateTime(day.Date))
+            .ToDictionary(day => day.Key, day => Totals(day));
+        var noOrders = new AdminAnalyticsTotals(0, 0, 0);
+        var trend = Enumerable.Range(0, days).Select(offset =>
+        {
+            var date = firstDay.AddDays(offset);
+            var previousDate = previousFirstDay.AddDays(offset);
+            var currentDay = totalsByDay.GetValueOrDefault(date, noOrders);
+            var previousDay = totalsByDay.GetValueOrDefault(previousDate, noOrders);
+            return new AdminAnalyticsDay(date, previousDate, currentDay.Revenue, previousDay.Revenue,
+                currentDay.Orders, previousDay.Orders);
+        }).ToArray();
+
+        var products = await db.OrderItems.AsNoTracking()
+            .Where(item => item.Order.Status == OrderStatuses.Completed &&
+                item.Order.OrderDate >= startUtc && item.Order.OrderDate < endUtc)
+            .GroupBy(item => new
+            {
+                item.Variant.ProductId,
+                item.Variant.Product.SKU,
+                item.Variant.Product.Name,
+                item.Variant.Product.ImagePath
+            })
+            .Select(group => new
+            {
+                group.Key,
+                Units = group.Sum(item => item.Quantity),
+                Merchandise = group.Sum(item => item.LineTotal)
+            })
+            .OrderByDescending(product => product.Units)
+            .ThenByDescending(product => product.Merchandise)
+            .ThenBy(product => product.Key.ProductId)
+            .Take(5)
+            .ToListAsync(cancellationToken);
+
+        return new AdminAnalyticsPage(days, firstDay, today, Totals(current), Totals(previous), trend,
+            current.GroupBy(day => day.Status).ToDictionary(
+                daysInStatus => daysInStatus.Key, daysInStatus => daysInStatus.Sum(day => day.Count)),
+            products.Select(product => new AdminAnalyticsProduct(product.Key.ProductId, product.Key.SKU, product.Key.Name,
+                images.Resolve(product.Key.ImagePath), product.Units, product.Merchandise)).ToArray());
+    }
+
+    private static DateTime AtVietnamMidnight(DateOnly date) =>
+        new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), VietnamOffset).UtcDateTime;
+
+    private static AdminAnalyticsTotals Totals(IEnumerable<OrderDay> days)
+    {
+        var orders = 0;
+        var completed = 0;
+        var revenue = 0m;
+        foreach (var day in days)
+        {
+            orders += day.Count;
+            if (day.Status == OrderStatuses.Completed)
+            {
+                completed += day.Count;
+                revenue += day.Total;
+            }
+        }
+        return new AdminAnalyticsTotals(orders, completed, revenue);
+    }
+
+    private sealed record OrderDay(DateTime Date, string Status, int Count, decimal Total);
 
     public async Task<AdminDashboard> GetAsync(CancellationToken cancellationToken)
     {
