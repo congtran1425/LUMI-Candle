@@ -7,19 +7,105 @@ using System.Text.RegularExpressions;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace LUMI_Candle.WebIntegrationTests;
 
 public sealed partial class CustomerAdminDatabaseFlowTests
 {
+    [Fact]
+    public async Task Customer_can_reset_password_with_single_use_identity_email_token()
+    {
+        var email = $"reset-{Guid.NewGuid():N}@example.com";
+        const string oldPassword = "OldStrong123";
+        const string newPassword = "NewStrong123";
+        var sender = new RecordingPasswordResetEmailSender();
+        using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PasswordReset:PublicOrigin"] = "https://lumi.example"
+            }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPasswordResetEmailSender>();
+                services.AddSingleton<IPasswordResetEmailSender>(sender);
+            });
+        });
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<CustomerUser>>();
+            var user = new CustomerUser { UserName = email, Email = email, DisplayName = "Reset Test" };
+            Assert.True((await manager.CreateAsync(user, oldPassword)).Succeeded);
+            Assert.True((await manager.AddToRoleAsync(user, CustomerAccountDefaults.Role)).Succeeded);
+        }
+
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        var requestPage = await client.GetStringAsync("/Home/RequestPasswordReset");
+        var requestToken = ReadAntiforgeryToken(requestPage);
+        using var noToken = await client.PostAsync("/Home/RequestPasswordReset",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["Email"] = email }));
+        Assert.Equal(HttpStatusCode.BadRequest, noToken.StatusCode);
+
+        using var request = await PostWithToken(client, "/Home/RequestPasswordReset", requestToken,
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["Email"] = email }));
+        Assert.Equal(HttpStatusCode.OK, request.StatusCode);
+        Assert.Contains("Nếu email bạn nhập thuộc một tài khoản", await request.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(email, sender.Recipient);
+        var resetUri = new Uri(sender.ResetUrl!);
+        Assert.Equal("lumi.example", resetUri.Host);
+        var query = QueryHelpers.ParseQuery(resetUri.Query);
+        var resetPage = await client.GetStringAsync(resetUri.PathAndQuery);
+        Assert.Contains("Lưu mật khẩu mới", resetPage, StringComparison.Ordinal);
+        var resetToken = ReadAntiforgeryToken(resetPage);
+
+        using var reset = await PostWithToken(client, "/Home/ResetPassword", resetToken,
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Email"] = query["email"].ToString(),
+                ["Token"] = query["token"].ToString(),
+                ["Password"] = newPassword,
+                ["ConfirmPassword"] = newPassword
+            }));
+        Assert.Equal(HttpStatusCode.Redirect, reset.StatusCode);
+        Assert.Equal("/Home/SignIn", reset.Headers.Location!.ToString());
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<CustomerUser>>();
+            var user = await manager.FindByEmailAsync(email);
+            Assert.NotNull(user);
+            Assert.False(await manager.CheckPasswordAsync(user!, oldPassword));
+            Assert.True(await manager.CheckPasswordAsync(user!, newPassword));
+            Assert.False(await manager.VerifyUserTokenAsync(user!, TokenOptions.DefaultProvider, "ResetPassword", query["token"].ToString()));
+        }
+
+        var unknownToken = ReadAntiforgeryToken(await client.GetStringAsync("/Home/RequestPasswordReset"));
+        using var unknown = await PostWithToken(client, "/Home/RequestPasswordReset", unknownToken,
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["Email"] = $"unknown-{Guid.NewGuid():N}@example.com" }));
+        Assert.Equal(HttpStatusCode.OK, unknown.StatusCode);
+        Assert.Contains("Nếu email bạn nhập thuộc một tài khoản", await unknown.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var invalidLink = await client.GetAsync(QueryHelpers.AddQueryString("/Home/ResetPassword", new Dictionary<string, string?>
+        {
+            ["email"] = email,
+            ["token"] = "invalid-token"
+        }));
+        Assert.Equal(HttpStatusCode.OK, invalidLink.StatusCode);
+        Assert.Contains("Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn", await invalidLink.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Simultaneous_customer_registrations_use_the_migrated_role()
     {
@@ -137,9 +223,11 @@ public sealed partial class CustomerAdminDatabaseFlowTests
                     ["ConfirmPassword"] = "different"
                 }));
             Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
-            var invalidHtml = await invalid.Content.ReadAsStringAsync();
-            Assert.Contains("The Name field is required.", invalidHtml, StringComparison.Ordinal);
-            Assert.Contains("The Email field is not a valid e-mail address.", invalidHtml, StringComparison.Ordinal);
+            var invalidHtml = WebUtility.HtmlDecode(await invalid.Content.ReadAsStringAsync());
+            Assert.Contains(">Vui lòng nhập họ và tên.</span>", invalidHtml, StringComparison.Ordinal);
+            Assert.Contains(">Vui lòng nhập địa chỉ email hợp lệ.</span>", invalidHtml, StringComparison.Ordinal);
+            Assert.Contains(">Mật khẩu phải có ít nhất 6 ký tự.</span>", invalidHtml, StringComparison.Ordinal);
+            Assert.Contains(">Mật khẩu xác nhận không khớp.</span>", invalidHtml, StringComparison.Ordinal);
             Assert.DoesNotContain("value=\"short\"", invalidHtml, StringComparison.Ordinal);
 
             using var signOut = await PostWithToken(firstClient, "/Home/SignOut", signOutToken);
@@ -286,18 +374,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(initialStock, await db.ProductVariants.Where(x => x.VariantId == variantId).Select(x => x.Stock).SingleAsync());
         Assert.Equal(3, await db.OrderStatusHistories.CountAsync(x => x.OrderId == orderId));
 
-        using var demoFactory = new WebApplicationFactory<global::Program>().WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Development");
-            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Database:UseCustomerCatalog"] = "false",
-                ["Database:UseCustomerCheckout"] = "false",
-                ["Database:UseAdminOrders"] = "false",
-                ["Admin:RequireAuthentication"] = "false"
-            }));
-            builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
-        });
+        using var demoFactory = CreateDemoFactory();
         using var demoClient = demoFactory.CreateClient();
         var demoCatalog = await demoClient.GetAsync("/Home/Products");
         Assert.Equal(HttpStatusCode.OK, demoCatalog.StatusCode);
@@ -309,6 +386,44 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(HttpStatusCode.OK, demoOrders.StatusCode);
         Assert.Contains("/js/admin/orders.js", demoOrdersHtml, StringComparison.Ordinal);
         Assert.DoesNotContain("/js/admin/orders-database.js", demoOrdersHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Search_uses_the_same_catalog_as_product_detail()
+    {
+        using var database = CreateDatabaseFactory();
+        using var client = database.CreateClient();
+        using var demo = CreateDemoFactory();
+        using var demoClient = demo.CreateClient();
+
+        // The same gift set has different IDs in the sample catalog and the migrated database.
+        foreach (var storefront in new[] { client, demoClient })
+        {
+            var results = await storefront.GetStringAsync("/Home/Search?q=CANDLE-GFT-010");
+            var link = Regex.Match(results, "href=\"(/Home/ProductDetail/[0-9]+)\"");
+            Assert.True(link.Success);
+            var detail = await storefront.GetStringAsync(link.Groups[1].Value);
+            Assert.Contains("data-product-sku=\"CANDLE-GFT-010\"", detail, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Search_handles_blank_queries_and_unaccented_Vietnamese_in_the_demo_catalog()
+    {
+        using var demo = CreateDemoFactory();
+        using var client = demo.CreateClient();
+        var start = await client.GetStringAsync("/Home/Search?q=%20%20");
+        Assert.Contains("id=\"search-start-title\"", start, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Home/Search\"", start, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Home/Profile\"", start, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Home/Cart\"", start, StringComparison.Ordinal);
+
+        var results = await client.GetStringAsync("/Home/Search?q=%20HOA%20hong%20");
+        Assert.Contains("value=\"HOA hong\"", results, StringComparison.Ordinal);
+        Assert.Contains("Velvet Damask Rose", results, StringComparison.Ordinal);
+        Assert.DoesNotContain("Saigon Morning Espresso", results, StringComparison.Ordinal);
+        var wood = await client.GetStringAsync("/Home/Search?q=go%20dan%20huong");
+        Assert.Contains("Zen Sandalwood", wood, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -384,6 +499,11 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         updatedResponse.EnsureSuccessStatusCode();
         var updated = (await updatedResponse.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
         Assert.Equal(3, Assert.Single(updated.Variants).Stock);
+        var searchUrl = $"/Home/Search?q={sku}";
+        var searchResults = await client.GetStringAsync(searchUrl);
+        Assert.Contains($"href=\"/Home/ProductDetail/{created.Id}\"", searchResults, StringComparison.Ordinal);
+        Assert.Contains("Renamed candle", searchResults, StringComparison.Ordinal);
+        Assert.Contains("83.000", searchResults, StringComparison.Ordinal);
         using (var catalog = JsonDocument.Parse(await client.GetStringAsync("/Home/CheckoutCatalog")))
         {
             var quotedProduct = catalog.RootElement.EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == created.Id);
@@ -415,6 +535,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             JsonContent.Create(new { updated.UpdatedAt }));
         stopped.EnsureSuccessStatusCode();
         Assert.False((await stopped.Content.ReadFromJsonAsync<AdminCatalogProduct>())!.IsActive);
+        Assert.Contains("id=\"search-empty-title\"", await client.GetStringAsync(searchUrl), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Home/ProductDetail/{created.Id}")).StatusCode);
         using var unavailable = await PostWithToken(client, "/Home/Checkout", checkoutToken,
             JsonContent.Create(checkout with { checkoutRequestId = Guid.NewGuid() }));
@@ -430,6 +551,20 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(originalName, snapshot.ProductNameSnapshot);
         Assert.Equal(originalPrice, snapshot.UnitPrice);
     }
+
+    private static WebApplicationFactory<global::Program> CreateDemoFactory() =>
+        new WebApplicationFactory<global::Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:UseCustomerCatalog"] = "false",
+                ["Database:UseCustomerCheckout"] = "false",
+                ["Database:UseAdminOrders"] = "false",
+                ["Admin:RequireAuthentication"] = "false"
+            }));
+            builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
+        });
 
     private static WebApplicationFactory<global::Program> CreateDatabaseFactory()
     {
@@ -449,6 +584,19 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             }));
             builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
         });
+    }
+
+    private sealed class RecordingPasswordResetEmailSender : IPasswordResetEmailSender
+    {
+        public string? Recipient { get; private set; }
+        public string? ResetUrl { get; private set; }
+
+        public Task SendAsync(string recipient, string resetUrl, CancellationToken cancellationToken = default)
+        {
+            Recipient = recipient;
+            ResetUrl = resetUrl;
+            return Task.CompletedTask;
+        }
     }
 
     private static string ReadAntiforgeryToken(string html)

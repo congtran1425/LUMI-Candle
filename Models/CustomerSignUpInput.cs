@@ -2,18 +2,15 @@ using System.ComponentModel.DataAnnotations;
 
 namespace LUMI_Candle.Models;
 
-public sealed class CustomerSignUpInput
+public sealed class CustomerSignUpInput : CustomerCredentialsInput
 {
-    [Required, StringLength(100, MinimumLength = 2)]
+    [Required(ErrorMessage = "Vui lòng nhập họ và tên.")]
+    [MinLength(2, ErrorMessage = "Họ và tên phải có ít nhất {1} ký tự.")]
+    [MaxLength(100, ErrorMessage = "Họ và tên không được vượt quá {1} ký tự.")]
     public string Name { get; set; } = "";
 
-    [Required, EmailAddress, StringLength(254)]
-    public string Email { get; set; } = "";
-
-    [Required, StringLength(128, MinimumLength = 6)]
+    [Required(ErrorMessage = "Vui lòng nhập lại mật khẩu.")]
     [DataType(DataType.Password)]
-    public string Password { get; set; } = "";
-
-    [Required, DataType(DataType.Password), Compare(nameof(Password), ErrorMessage = "Mật khẩu xác nhận không khớp.")]
+    [Compare(nameof(Password), ErrorMessage = "Mật khẩu xác nhận không khớp.")]
     public string ConfirmPassword { get; set; } = "";
 }

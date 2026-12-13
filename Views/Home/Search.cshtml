@@ -1,0 +1,85 @@
+@model CustomerSearchViewModel
+@{
+    ViewData["Title"] = "Tìm kiếm sản phẩm";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/catalog.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/search.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page">
+    <div class="customer-width customer-content customer-search-page">
+        <header class="customer-heading">
+            <p class="search-eyebrow">Tìm mùi hương dành riêng cho bạn</p>
+            <h1 class="customer-title">Tìm kiếm sản phẩm</h1>
+            <p class="customer-intro">Khám phá nến thơm theo tên sản phẩm hoặc mùi hương bạn yêu thích.</p>
+        </header>
+
+        <form class="search-form" asp-controller="Home" asp-action="Search" method="get" role="search">
+            <div class="customer-field search-field">
+                <label for="search-query">Tên nến hoặc mùi hương</label>
+                <input class="form-control customer-control" id="search-query" name="q" type="search"
+                       value="@Model.Query" placeholder="Ví dụ: lavender, vanilla, hoa hồng…"
+                       autocomplete="off" />
+            </div>
+            <button class="customer-button search-submit" type="submit">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                Tìm kiếm
+            </button>
+        </form>
+
+        @if (!Model.HasSearched)
+        {
+            <section class="search-state customer-panel" aria-labelledby="search-start-title">
+                <span class="search-state-icon" aria-hidden="true"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                <h2 class="customer-section-title" id="search-start-title">Bạn đang tìm mùi hương nào?</h2>
+                <p class="customer-note">Thử tên nến, nhóm hương hoặc một nốt hương như lavender, vanilla hay gỗ đàn hương.</p>
+                <a class="customer-text-link" asp-controller="Home" asp-action="Products">Xem tất cả sản phẩm</a>
+            </section>
+        }
+        else if (Model.Products.Count == 0)
+        {
+            <section class="search-state customer-panel" aria-labelledby="search-empty-title" role="status">
+                <span class="search-state-icon" aria-hidden="true"><i class="fa-regular fa-face-frown"></i></span>
+                <h2 class="customer-section-title" id="search-empty-title">Chưa tìm thấy sản phẩm phù hợp</h2>
+                <p class="customer-note">Không có kết quả cho “<strong>@Model.Query</strong>”. Hãy thử từ khóa khác hoặc khám phá bộ sưu tập của LUMI.</p>
+                <a class="customer-button search-catalog-link" asp-controller="Home" asp-action="Products">Khám phá sản phẩm</a>
+            </section>
+        }
+        else
+        {
+            <section class="search-results" aria-labelledby="search-results-title">
+                <div class="search-results-heading">
+                    <div>
+                        <h2 class="customer-section-title" id="search-results-title">Kết quả tìm kiếm</h2>
+                        <p class="customer-note">Từ khóa: “@Model.Query”</p>
+                    </div>
+                    <p class="catalog-count" role="status">Tìm thấy @Model.Products.Count sản phẩm</p>
+                </div>
+                <div class="catalog-grid">
+                    @foreach (var product in Model.Products)
+                    {
+                        <article class="catalog-card">
+                            <a class="catalog-card-link" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
+                                <div class="catalog-image">
+                                    <img src="@Url.Content(product.ImagePath)" alt="@product.Name" width="576" height="576" loading="lazy" />
+                                </div>
+                                <p class="catalog-scent">
+                                    @product.ScentGroup
+                                    @if (product.ScentLabel != product.ScentGroup)
+                                    {
+                                        <text> · @product.ScentLabel</text>
+                                    }
+                                </p>
+                                <h3 class="catalog-name">@product.Name</h3>
+                                <p class="catalog-price">Từ @CustomerCatalog.FormatPrice(product.BasePrice)</p>
+                            </a>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+</div>

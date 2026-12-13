@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
 }
 
-<div class="lumi-customer-page lumi-auth-page">
+<div class="lumi-customer-page lumi-auth-page lumi-auth-compact">
     <div class="customer-width customer-content lumi-auth-shell">
         <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
             <a asp-controller="Home" asp-action="Index">Trang chủ</a>
@@ -16,8 +16,14 @@
         </nav>
 
         <section class="customer-panel customer-panel-raised lumi-auth-card" aria-labelledby="signin-title">
-            <header class="lumi-auth-heading"><h1 class="customer-title" id="signin-title">Đăng nhập</h1></header>
-            <form class="lumi-auth-form" asp-controller="Home" asp-action="SignIn" method="post">
+            <header class="lumi-auth-heading">
+                <h1 class="customer-title" id="signin-title">Đăng nhập</h1>
+                @if (TempData["PasswordResetSucceeded"] is true)
+                {
+                    <p class="customer-feedback lumi-auth-feedback" role="status">Mật khẩu đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới.</p>
+                }
+            </header>
+            <form class="lumi-auth-form" asp-controller="Home" asp-action="SignIn" method="post" novalidate>
                 <input asp-for="ReturnUrl" type="hidden" />
                 <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
                 <div class="customer-field">
@@ -29,15 +35,16 @@
                     <label asp-for="Password">Mật khẩu</label>
                     <input asp-for="Password" class="form-control customer-control" autocomplete="current-password" />
                     <span asp-validation-for="Password" class="lumi-auth-error"></span>
-                    <button class="lumi-auth-forgot" type="button" data-auth-forgot>Quên mật khẩu?</button>
-                    <p class="customer-feedback lumi-auth-feedback" data-auth-feedback role="status" hidden>Tính năng đặt lại mật khẩu đang được phát triển.</p>
                 </div>
-                <div class="form-check my-3">
-                    <input asp-for="RememberMe" class="form-check-input" />
-                    <label asp-for="RememberMe" class="form-check-label">Giữ đăng nhập</label>
+                <div class="lumi-signin-options">
+                    <label asp-for="RememberMe" class="form-check-label">
+                        <input asp-for="RememberMe" class="form-check-input mt-0" data-val-required="Tùy chọn giữ đăng nhập không hợp lệ." />
+                        Giữ đăng nhập
+                    </label>
+                    <a class="lumi-auth-forgot" asp-controller="Home" asp-action="RequestPasswordReset">Quên mật khẩu?</a>
                 </div>
                 <button class="customer-button lumi-auth-submit" type="submit">Đăng nhập</button>
-                <p class="lumi-auth-switch">Bạn chưa có tài khoản? <a asp-controller="Home" asp-action="SignUp">Tạo tài khoản</a></p>
+                <p class="lumi-auth-switch">Bạn chưa có tài khoản? <a class="d-inline-block" asp-controller="Home" asp-action="SignUp">Tạo tài khoản</a></p>
             </form>
         </section>
     </div>
@@ -45,5 +52,4 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script src="~/js/auth.js" asp-append-version="true"></script>
 }
