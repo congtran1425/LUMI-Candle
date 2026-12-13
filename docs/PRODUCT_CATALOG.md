@@ -15,6 +15,8 @@ dotnet ef database update
 
 3. Mở `/Home/Products` và `/Admin/Products`. Tìm theo SKU và thử chọn ảnh nhỏ. Kiểm tra ảnh, giá, tồn kho và ảnh khi chuyển sang giỏ hàng.
 
+Trang chủ chỉ có 5 vị trí nổi bật. Nếu trang Admin cũng chỉ hiện 5 mẫu cũ sau khi kéo mã nguồn, kiểm tra `dotnet ef migrations list` trên đúng DB của ứng dụng. Khi `ExpandCandleCatalog` còn ở trạng thái `Pending`, chạy bước 2 rồi tải lại trang. Việc chuyển nhánh Git không tự cập nhật dữ liệu SQL.
+
 [Migration](../Migrations/20261213140730_ExpandCandleCatalog.cs) chỉ thêm SKU còn thiếu và để SQL Server cấp ID. Nếu SKU đã tồn tại, kể cả khi ngừng bán, migration bỏ qua cả sản phẩm lẫn biến thể đó. Danh mục **Nến thơm** và các nhóm hương tương ứng phải đang hoạt động. Nếu tên hoặc trạng thái đã đổi, kiểm tra lại dữ liệu trước khi chạy tiếp.
 
 Với Lavender và Vanilla, chỉ thay đường dẫn PNG mặc định khớp cả SKU lẫn tên biến thể. Giữ lựa chọn đại diện, giá, tồn kho và ảnh tùy chỉnh. Hạ phiên bản migration dữ liệu này vẫn giữ các sản phẩm và đường dẫn ảnh để bảo toàn chỉnh sửa và tham chiếu đơn hàng. Khi quay về bản ứng dụng cũ, cần giữ các tệp ảnh đang được tham chiếu.
@@ -45,4 +47,4 @@ Với Lavender và Vanilla, chỉ thay đường dẫn PNG mặc định khớp 
 
 ## Ảnh chụp kiểm thử trên Chrome
 
-[Danh mục 10 sản phẩm](images/catalog/catalog.jpg) · [Bấc cotton](images/catalog/cotton.jpg) · [Bấc gỗ](images/catalog/wood.jpg) · [Màn hình 390 px](images/catalog/mobile.jpg)
+[Admin](images/catalog/admin.jpg) · [Danh mục 10 sản phẩm](images/catalog/catalog.jpg) · [Bấc cotton](images/catalog/cotton.jpg) · [Bấc gỗ](images/catalog/wood.jpg) · [Màn hình 390 px](images/catalog/mobile.jpg)

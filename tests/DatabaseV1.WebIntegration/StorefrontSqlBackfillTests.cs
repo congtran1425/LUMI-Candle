@@ -132,29 +132,54 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     }
 
     [Fact]
-    public async Task Expanded_catalog_serves_distinct_variant_photos_and_the_five_featured_candles()
+    public async Task Homepage_features_the_five_new_candles()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        var home = await client.GetStringAsync("/");
+        string[] featured = ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
+        foreach (var sku in featured)
+            Assert.Contains($"data-favorite-sku=\"{sku}\"", home, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Seeded_photos_match_the_variant_and_cover_even_when_product_ids_differ()
     {
         using var factory = CreateDatabaseFactory();
         using var client = factory.CreateClient();
         await using var scope = factory.Services.CreateAsyncScope();
         var catalog = scope.ServiceProvider.GetRequiredService<ICustomerCatalogService>();
         var products = await catalog.GetActiveProductsAsync();
-        var home = await client.GetStringAsync("/");
-        string[] featured = ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
-        foreach (var sku in featured)
-            Assert.Contains($"data-favorite-sku=\"{sku}\"", home, StringComparison.Ordinal);
 
-        foreach (var sku in featured.Append("CANDLE-LAV-001").Append("CANDLE-VAN-002"))
+        // The first entry per SKU is the default cover. Checking just the SKU would miss swapped photos.
+        var expected = new Dictionary<string, (string Variant, string Suffix)[]>
+        {
+            ["CANDLE-LAV-001"] = [("150g - Bấc cotton", "-150g-cotton.webp"), ("150g - Bấc gỗ", "-150g-wood.webp")],
+            ["CANDLE-VAN-002"] = [("150g - Hũ trắng sữa", ".png"), ("250g - Hũ trắng sữa", "-250g.webp")],
+            ["CANDLE-ROS-003"] = [("180g - Hũ gốm", ".png")],
+            ["CANDLE-CIT-004"] = [("150g - Bấc cotton", ".png")],
+            ["CANDLE-COF-005"] = [("150g - Hũ thủy tinh nâu", ".png"), ("250g - Hũ thủy tinh nâu", "-250g.webp")],
+            ["CANDLE-SAN-006"] = [("200g - Bấc gỗ", ".png"), ("300g - Bấc gỗ", "-300g.webp")],
+            ["CANDLE-BLD-007"] = [("160g - Hũ mờ pastel", ".png"), ("260g - Hũ mờ pastel", "-260g.webp")],
+            ["CANDLE-BLD-008"] = [("100g - Hũ thiếc du lịch", ".png"), ("200g - Hũ thủy tinh", "-200g.webp")],
+            ["CANDLE-BLD-009"] = [("220g - Hũ Terrazzo", ".png"), ("320g - Hũ Terrazzo", "-320g.webp")],
+            ["CANDLE-GFT-010"] = [("Hộp quà cơ bản", ".png")]
+        };
+        foreach (var (sku, photos) in expected)
         {
             var product = Assert.Single(products, item => item.Sku == sku);
-            Assert.Equal(product.ImagePath, Assert.Single(product.Variants, variant => variant.IsCover).ImagePath);
-            Assert.Equal(2, product.Variants.Select(v => v.ImagePath).Distinct().Count());
-            foreach (var variant in product.Variants)
+            var cover = Assert.Single(product.Variants, variant => variant.IsCover);
+            Assert.Equal(photos[0].Variant, cover.Name);
+            Assert.Equal(cover.ImagePath, product.ImagePath);
+            Assert.Equal(photos.Length, product.Variants.Count);
+            foreach (var (name, suffix) in photos)
             {
-                Assert.StartsWith($"~/images/products/defaults/{sku}", variant.ImagePath);
-                using var response = await client.GetAsync(variant.ImagePath![1..]);
+                var variant = Assert.Single(product.Variants, item => item.Name == name);
+                var path = $"/images/products/defaults/{sku}{suffix}";
+                Assert.Equal("~" + path, variant.ImagePath);
+                using var response = await client.GetAsync(path);
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-                Assert.StartsWith("image/", response.Content.Headers.ContentType?.MediaType);
+                Assert.Equal(suffix == ".png" ? "image/png" : "image/webp", response.Content.Headers.ContentType?.MediaType);
             }
         }
     }
