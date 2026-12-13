@@ -25,7 +25,9 @@ namespace LUMI_Candle.Migrations
                 defaultValue: false);
 
             // Preserve live images, including custom uploads, instead of overwriting seed IDs.
+            // Defer compilation until both columns exist in the same idempotent SQL Server batch.
             migrationBuilder.Sql("""
+                EXEC(N'
                 WITH ranked AS (
                     SELECT v.VariantId, p.ImagePath,
                            ROW_NUMBER() OVER (PARTITION BY v.ProductId
@@ -35,7 +37,7 @@ namespace LUMI_Candle.Migrations
                 )
                 UPDATE v SET v.ImagePath = r.ImagePath,
                              v.IsCover = CASE WHEN r.position = 1 THEN 1 ELSE 0 END
-                FROM ProductVariants v JOIN ranked r ON r.VariantId = v.VariantId;
+                FROM ProductVariants v JOIN ranked r ON r.VariantId = v.VariantId;');
                 """);
         }
 
