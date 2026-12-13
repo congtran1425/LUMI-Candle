@@ -21,30 +21,38 @@ Trang chủ chỉ có 5 vị trí nổi bật. Nếu trang Admin cũng chỉ hi�
 
 Với Lavender và Vanilla, chỉ thay đường dẫn PNG mặc định khớp cả SKU lẫn tên biến thể. Giữ lựa chọn đại diện, giá, tồn kho và ảnh tùy chỉnh. Hạ phiên bản migration dữ liệu này vẫn giữ các sản phẩm và đường dẫn ảnh để bảo toàn chỉnh sửa và tham chiếu đơn hàng. Khi quay về bản ứng dụng cũ, cần giữ các tệp ảnh đang được tham chiếu.
 
+## Bộ ảnh Studio của Khôi
+
+14 ảnh WebP của Khôi (1.817 × 2.272 px) bổ sung cho 7 SKU. Có 32 tệp có sẵn trong thư viện Admin, gồm cả 18 tệp ban đầu. Nếu DB đã ở `ExpandCandleCatalog` (#29), chỉ cần cập nhật ứng dụng cùng thư mục ảnh. Không chạy thêm migration cho bộ ảnh này.
+
+- Cột **Tệp trong DB** ghi đường dẫn gốc của #29. Cột **Ảnh Studio** là ảnh hiển thị khi SKU, tên biến thể và tệp gốc đều khớp, biến thể chưa từng được sửa (`UpdatedAt` còn trống) và tệp Studio tồn tại. Khi không khớp, giao diện dùng ảnh đang lưu. Ảnh đại diện đi theo biến thể mà Admin đã chọn.
+- Muốn đổi ảnh một biến thể đã chỉnh sửa, vào **Admin → Sản phẩm → Chỉnh sửa**, mở thư viện, chọn tệp rồi lưu. Có thể chọn lại tệp gốc. Việc xem sản phẩm không ghi vào DB.
+- Đây là ảnh minh họa tạo bằng AI. Kiểm tra lại hình dáng hũ, nhãn và khối lượng với sản phẩm thật trước khi bán.
+
 ## Đối chiếu theo SKU
 
 **Chữ đậm** đánh dấu ảnh đại diện trên DB mẫu mới. Các tệp ở [thư mục ảnh có sẵn](../wwwroot/images/products/defaults/). Tám ảnh WebP 1.254 × 1.254 px do OpenAI ImageGen tạo dựa trên ảnh PNG cùng SKU của dự án. Đây là ảnh minh họa. Ảnh PNG gốc vẫn có thể chọn trong [thư viện Admin](PRODUCT_IMAGES.md).
 
-| SKU | Sản phẩm | Phân loại | Giá mẫu (đ) | Tệp |
-| --- | --- | --- | ---: | --- |
-| CANDLE-COF-005 | Saigon Morning Espresso | **150g - Hũ thủy tinh nâu** | 189.000 | CANDLE-COF-005.png |
-| CANDLE-COF-005 | Saigon Morning Espresso | 250g - Hũ thủy tinh nâu | 269.000 | CANDLE-COF-005-250g.webp |
-| CANDLE-SAN-006 | Zen Sandalwood & Cedar | **200g - Bấc gỗ** | 239.000 | CANDLE-SAN-006.png |
-| CANDLE-SAN-006 | Zen Sandalwood & Cedar | 300g - Bấc gỗ | 329.000 | CANDLE-SAN-006-300g.webp |
-| CANDLE-BLD-007 | White Peach & Oolong Tea | **160g - Hũ mờ pastel** | 195.000 | CANDLE-BLD-007.png |
-| CANDLE-BLD-007 | White Peach & Oolong Tea | 260g - Hũ mờ pastel | 275.000 | CANDLE-BLD-007-260g.webp |
-| CANDLE-BLD-008 | Rainy Forest & Lemongrass | **100g - Hũ thiếc du lịch** | 119.000 | CANDLE-BLD-008.png |
-| CANDLE-BLD-008 | Rainy Forest & Lemongrass | 200g - Hũ thủy tinh | 189.000 | CANDLE-BLD-008-200g.webp |
-| CANDLE-BLD-009 | Cozy Fireside & Tonka | **220g - Hũ Terrazzo** | 249.000 | CANDLE-BLD-009.png |
-| CANDLE-BLD-009 | Cozy Fireside & Tonka | 320g - Hũ Terrazzo | 339.000 | CANDLE-BLD-009-320g.webp |
-| CANDLE-LAV-001 | Midnight Lavender | **150g - Bấc cotton** | 189.000 | CANDLE-LAV-001-150g-cotton.webp |
-| CANDLE-LAV-001 | Midnight Lavender | 150g - Bấc gỗ | 209.000 | CANDLE-LAV-001-150g-wood.webp |
-| CANDLE-VAN-002 | Warm Vanilla Bean | **150g - Hũ trắng sữa** | 179.000 | CANDLE-VAN-002.png |
-| CANDLE-VAN-002 | Warm Vanilla Bean | 250g - Hũ trắng sữa | 259.000 | CANDLE-VAN-002-250g.webp |
-| CANDLE-ROS-003 | Velvet Damask Rose | **180g - Hũ gốm** | 219.000 | CANDLE-ROS-003.png |
-| CANDLE-CIT-004 | Sunny Yuzu & Bergamot | **150g - Bấc cotton** | 169.000 | CANDLE-CIT-004.png |
-| CANDLE-GFT-010 | Discovery Mini Gift Set | **Hộp quà cơ bản** | 399.000 | CANDLE-GFT-010.png |
+| SKU | Sản phẩm | Phân loại | Giá mẫu (đ) | Tệp trong DB | Ảnh Studio |
+| --- | --- | --- | ---: | --- | --- |
+| CANDLE-COF-005 | Saigon Morning Espresso | **150g - Hũ thủy tinh nâu** | 189.000 | CANDLE-COF-005.png | CANDLE-COF-005-150g-studio.webp |
+| CANDLE-COF-005 | Saigon Morning Espresso | 250g - Hũ thủy tinh nâu | 269.000 | CANDLE-COF-005-250g.webp | CANDLE-COF-005-250g-studio.webp |
+| CANDLE-SAN-006 | Zen Sandalwood & Cedar | **200g - Bấc gỗ** | 239.000 | CANDLE-SAN-006.png | CANDLE-SAN-006-200g-wood-studio.webp |
+| CANDLE-SAN-006 | Zen Sandalwood & Cedar | 300g - Bấc gỗ | 329.000 | CANDLE-SAN-006-300g.webp | CANDLE-SAN-006-300g-wood-studio.webp |
+| CANDLE-BLD-007 | White Peach & Oolong Tea | **160g - Hũ mờ pastel** | 195.000 | CANDLE-BLD-007.png | CANDLE-BLD-007-160g-studio.webp |
+| CANDLE-BLD-007 | White Peach & Oolong Tea | 260g - Hũ mờ pastel | 275.000 | CANDLE-BLD-007-260g.webp | CANDLE-BLD-007-260g-studio.webp |
+| CANDLE-BLD-008 | Rainy Forest & Lemongrass | **100g - Hũ thiếc du lịch** | 119.000 | CANDLE-BLD-008.png | CANDLE-BLD-008-100g-tin-studio.webp |
+| CANDLE-BLD-008 | Rainy Forest & Lemongrass | 200g - Hũ thủy tinh | 189.000 | CANDLE-BLD-008-200g.webp | CANDLE-BLD-008-200g-glass-studio.webp |
+| CANDLE-BLD-009 | Cozy Fireside & Tonka | **220g - Hũ Terrazzo** | 249.000 | CANDLE-BLD-009.png | CANDLE-BLD-009-220g-terrazzo-studio.webp |
+| CANDLE-BLD-009 | Cozy Fireside & Tonka | 320g - Hũ Terrazzo | 339.000 | CANDLE-BLD-009-320g.webp | CANDLE-BLD-009-320g-terrazzo-studio.webp |
+| CANDLE-LAV-001 | Midnight Lavender | **150g - Bấc cotton** | 189.000 | CANDLE-LAV-001-150g-cotton.webp | CANDLE-LAV-001-150g-cotton-studio.webp |
+| CANDLE-LAV-001 | Midnight Lavender | 150g - Bấc gỗ | 209.000 | CANDLE-LAV-001-150g-wood.webp | CANDLE-LAV-001-150g-wood-studio.webp |
+| CANDLE-VAN-002 | Warm Vanilla Bean | **150g - Hũ trắng sữa** | 179.000 | CANDLE-VAN-002.png | CANDLE-VAN-002-150g-milk-studio.webp |
+| CANDLE-VAN-002 | Warm Vanilla Bean | 250g - Hũ trắng sữa | 259.000 | CANDLE-VAN-002-250g.webp | CANDLE-VAN-002-250g-milk-studio.webp |
+| CANDLE-ROS-003 | Velvet Damask Rose | **180g - Hũ gốm** | 219.000 | CANDLE-ROS-003.png | — |
+| CANDLE-CIT-004 | Sunny Yuzu & Bergamot | **150g - Bấc cotton** | 169.000 | CANDLE-CIT-004.png | — |
+| CANDLE-GFT-010 | Discovery Mini Gift Set | **Hộp quà cơ bản** | 399.000 | CANDLE-GFT-010.png | — |
 
 ## Ảnh chụp kiểm thử trên Chrome
 
-[Admin](images/catalog/admin.jpg) · [Danh mục 10 sản phẩm](images/catalog/catalog.jpg) · [Bấc cotton](images/catalog/cotton.jpg) · [Bấc gỗ](images/catalog/wood.jpg) · [Màn hình 390 px](images/catalog/mobile.jpg)
+[Admin](images/catalog/admin.jpg) · [Thư viện](images/catalog/library.jpg) · [Danh mục 10 sản phẩm](images/catalog/catalog.jpg) · [Bấc cotton](images/catalog/cotton.jpg) · [Bấc gỗ](images/catalog/wood.jpg) · [Màn hình 390 px](images/catalog/mobile.jpg)

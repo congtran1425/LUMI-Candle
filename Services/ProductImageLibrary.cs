@@ -1,4 +1,5 @@
 using LUMI_Candle.Data;
+using LUMI_Candle.Models.Database;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Services;
@@ -8,6 +9,8 @@ public sealed record ProductImageEntry(string Path, string Name, Guid? UploadId,
 public sealed class ProductImageLibrary(ApplicationDbContext db, ProductImageStore images, ILogger<ProductImageLibrary> logger)
 {
     public string? Resolve(string? path) => images.Resolve(path);
+    public string? ResolveVariant(string sku, ProductVariant variant) => images.ResolveVariant(sku, variant);
+    public string? ResolveCover(Product product) => images.ResolveCover(product);
 
     public Task<string> SaveAsync(IFormFile image, CancellationToken cancellationToken) =>
         images.SaveAsync(image, cancellationToken);
@@ -17,8 +20,16 @@ public sealed class ProductImageLibrary(ApplicationDbContext db, ProductImageSto
 
     public async Task<ProductImageEntry[]> ListAsync(CancellationToken cancellationToken)
     {
-        var paths = await References().Where(path => path != null).Distinct().ToListAsync(cancellationToken);
-        var used = paths.Select(images.Resolve).ToHashSet(StringComparer.Ordinal);
+        // Mark the files shown in the catalog. Deletion still checks all physical DB references.
+        var variants = await db.ProductVariants.Where(v => v.ImagePath != null)
+            .Select(v => new { v.Product.SKU, v.Name, v.ImagePath, v.UpdatedAt })
+            .ToListAsync(cancellationToken);
+        var used = variants.Select(v => images.ResolveVariant(v.SKU, v.Name, v.ImagePath, v.UpdatedAt))
+            .ToHashSet(StringComparer.Ordinal);
+        var separateCovers = await db.Products.Where(p => p.ImagePath != null &&
+                !p.Variants.Any(v => v.IsCover && v.ImagePath == p.ImagePath))
+            .Select(p => p.ImagePath).Distinct().ToListAsync(cancellationToken);
+        used.UnionWith(separateCovers.Select(images.Resolve));
         return images.ListImages().Select(item =>
             new ProductImageEntry(item.Path, item.Name, item.UploadId, used.Contains(item.Path))).ToArray();
     }
