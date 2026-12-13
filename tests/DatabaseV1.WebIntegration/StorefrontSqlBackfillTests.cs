@@ -132,13 +132,66 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     }
 
     [Fact]
+    public async Task Homepage_features_the_five_new_candles()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        var home = await client.GetStringAsync("/");
+        string[] featured = ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
+        foreach (var sku in featured)
+            Assert.Contains($"data-favorite-sku=\"{sku}\"", home, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Seeded_photos_match_the_variant_and_cover_even_when_product_ids_differ()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ICustomerCatalogService>();
+        var products = await catalog.GetActiveProductsAsync();
+
+        // The first entry per SKU is the default cover. Checking just the SKU would miss swapped photos.
+        var expected = new Dictionary<string, (string Variant, string Suffix)[]>
+        {
+            ["CANDLE-LAV-001"] = [("150g - Bấc cotton", "-150g-cotton.webp"), ("150g - Bấc gỗ", "-150g-wood.webp")],
+            ["CANDLE-VAN-002"] = [("150g - Hũ trắng sữa", ".png"), ("250g - Hũ trắng sữa", "-250g.webp")],
+            ["CANDLE-ROS-003"] = [("180g - Hũ gốm", ".png")],
+            ["CANDLE-CIT-004"] = [("150g - Bấc cotton", ".png")],
+            ["CANDLE-COF-005"] = [("150g - Hũ thủy tinh nâu", ".png"), ("250g - Hũ thủy tinh nâu", "-250g.webp")],
+            ["CANDLE-SAN-006"] = [("200g - Bấc gỗ", ".png"), ("300g - Bấc gỗ", "-300g.webp")],
+            ["CANDLE-BLD-007"] = [("160g - Hũ mờ pastel", ".png"), ("260g - Hũ mờ pastel", "-260g.webp")],
+            ["CANDLE-BLD-008"] = [("100g - Hũ thiếc du lịch", ".png"), ("200g - Hũ thủy tinh", "-200g.webp")],
+            ["CANDLE-BLD-009"] = [("220g - Hũ Terrazzo", ".png"), ("320g - Hũ Terrazzo", "-320g.webp")],
+            ["CANDLE-GFT-010"] = [("Hộp quà cơ bản", ".png")]
+        };
+        foreach (var (sku, photos) in expected)
+        {
+            var product = Assert.Single(products, item => item.Sku == sku);
+            var cover = Assert.Single(product.Variants, variant => variant.IsCover);
+            Assert.Equal(photos[0].Variant, cover.Name);
+            Assert.Equal(cover.ImagePath, product.ImagePath);
+            Assert.Equal(photos.Length, product.Variants.Count);
+            foreach (var (name, suffix) in photos)
+            {
+                var variant = Assert.Single(product.Variants, item => item.Name == name);
+                var path = $"/images/products/defaults/{sku}{suffix}";
+                Assert.Equal("~" + path, variant.ImagePath);
+                using var response = await client.GetAsync(path);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Equal(suffix == ".png" ? "image/png" : "image/webp", response.Content.Headers.ContentType?.MediaType);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Homepage_reads_live_variant_prices_and_archived_products_disappear()
     {
         using var factory = CreateDatabaseFactory();
         using var client = factory.CreateClient();
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var product = await db.Products.Include(x => x.Variants).SingleAsync(x => x.SKU == "CANDLE-LAV-001");
+        var product = await db.Products.Include(x => x.Variants).SingleAsync(x => x.SKU == "CANDLE-COF-005");
         var previousPrices = product.Variants.ToDictionary(x => x.VariantId, x => x.Price);
         var wasActive = product.IsActive;
         try
@@ -151,7 +204,9 @@ public sealed partial class CustomerAdminDatabaseFlowTests
 
             product.IsActive = false;
             await db.SaveChangesAsync();
-            Assert.DoesNotContain("data-favorite-sku=\"CANDLE-LAV-001\"", await client.GetStringAsync("/"), StringComparison.Ordinal);
+            var updated = await client.GetStringAsync("/");
+            Assert.DoesNotContain($"data-favorite-sku=\"{product.SKU}\"", updated, StringComparison.Ordinal);
+            Assert.Contains("data-favorite-sku=\"CANDLE-LAV-001\"", updated, StringComparison.Ordinal);
         }
         finally
         {
