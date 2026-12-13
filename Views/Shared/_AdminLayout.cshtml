@@ -2,6 +2,7 @@
 @{
     var action = ViewContext.RouteData.Values["action"] as string;
     var isLogin = action == "Login";
+    var isCatalog = action is "Products" or "ProductDetail";
     var navigation = new (string Action, string Label, string Icon)[]
     {
         ("Dashboard", "Tổng quan", "fa-table-columns"),
@@ -24,6 +25,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="admin-app">
     @if (isLogin)
@@ -45,7 +47,7 @@
                 <nav class="admin-nav" aria-label="Điều hướng quản trị">
                     @foreach (var item in navigation)
                     {
-                        var isActive = action == item.Action;
+                        var isActive = action == item.Action || (isCatalog && item.Action == "Products");
                         <a class="admin-nav-link @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)"
                            asp-controller="Admin" asp-action="@item.Action">
                             <i class="fa-solid @item.Icon fa-fw" aria-hidden="true"></i>
@@ -72,20 +74,23 @@
             </aside>
 
             <main class="admin-content px-3 px-md-4 px-xl-5 py-4 py-xl-5">
-                <header class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-4">
-                    <div>
-                        <h1 class="admin-title mb-1">@ViewData["Title"]</h1>
-                        <p class="small text-body-secondary mb-0">Quản trị nội dung và đơn hàng LUMI Candle.</p>
-                    </div>
-                    @if (AdminAccess.RequireAuthentication)
-                    {
-                        <p class="admin-user d-none d-sm-flex align-items-center gap-2 rounded-pill small px-3 py-2 mb-0">
-                            <i class="fa-regular fa-circle-user" aria-hidden="true"></i>
-                            <span>@(User.Identity?.Name)</span>
-                        </p>
-                    }
-                </header>
-                <noscript><p class="alert alert-warning">Bật JavaScript để thao tác với dữ liệu mẫu.</p></noscript>
+                @if (!isCatalog)
+                {
+                    <header class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-4">
+                        <div>
+                            <h1 class="admin-title mb-1">@ViewData["Title"]</h1>
+                            <p class="small text-body-secondary mb-0">Quản trị nội dung và đơn hàng LUMI Candle.</p>
+                        </div>
+                        @if (AdminAccess.RequireAuthentication)
+                        {
+                            <p class="admin-user d-none d-sm-flex align-items-center gap-2 rounded-pill small px-3 py-2 mb-0">
+                                <i class="fa-regular fa-circle-user" aria-hidden="true"></i>
+                                <span>@(User.Identity?.Name)</span>
+                            </p>
+                        }
+                    </header>
+                }
+                <noscript><p class="alert alert-warning">Bật JavaScript để chỉnh sửa dữ liệu.</p></noscript>
                 @RenderBody()
             </main>
         </div>

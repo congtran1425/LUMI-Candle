@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Services;
 
-public sealed record NewVariant(string Name, decimal Price, int Stock, bool IsActive = true);
+public sealed record NewVariant(string Name, decimal Price, int Stock, bool IsActive = true,
+    string? ImagePath = null, bool IsCover = false);
 
 public sealed record NewProduct(
     int CategoryId,
@@ -23,13 +24,13 @@ public sealed record NewProduct(
 public interface ICatalogService
 {
     Task<Product> CreateProductAsync(NewProduct request, CancellationToken cancellationToken = default);
-    Task<AdminCatalog> GetAdminCatalogAsync(CancellationToken cancellationToken = default);
+    Task<AdminCatalog> GetAdminCatalogAsync(CancellationToken cancellationToken = default, int? productId = null);
     Task<AdminCatalogProduct> CreateAdminProductAsync(SaveAdminProductRequest request, CancellationToken cancellationToken = default);
     Task<AdminCatalogProduct> UpdateAdminProductAsync(int id, SaveAdminProductRequest request, CancellationToken cancellationToken = default);
     Task<AdminCatalogProduct> StopSellingAsync(int id, DateTime? updatedAt, CancellationToken cancellationToken = default);
 }
 
-public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
+public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary images) : ICatalogService
 {
     public async Task<Product> CreateProductAsync(NewProduct request, CancellationToken cancellationToken = default)
     {
@@ -63,25 +64,34 @@ public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
                 Name = x.Name.Trim(),
                 Price = x.Price,
                 Stock = x.Stock,
+                ImagePath = x.ImagePath ?? request.ImagePath,
+                IsCover = x.IsCover,
                 IsActive = x.IsActive,
                 CreatedAt = now
             }).ToList()
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await images.LockForSaveAsync(cancellationToken);
+        if (product.Variants.Count(v => v.IsCover) > 1)
+            throw new ArgumentException("Mỗi sản phẩm chỉ có một ảnh đại diện.");
+        ApplyImages(product, product.Variants.FirstOrDefault(v => v.IsCover));
         db.Products.Add(product);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return product;
     }
 
-    public async Task<AdminCatalog> GetAdminCatalogAsync(CancellationToken cancellationToken = default)
+    public async Task<AdminCatalog> GetAdminCatalogAsync(CancellationToken cancellationToken = default, int? productId = null)
     {
         var categories = await db.Categories.AsNoTracking().OrderBy(x => x.Name)
             .Select(x => new AdminCatalogOption(x.CategoryId, x.Name)).ToListAsync(cancellationToken);
         var scentGroups = await db.ScentGroups.AsNoTracking().OrderBy(x => x.Name)
             .Select(x => new AdminCatalogOption(x.ScentGroupId, x.Name)).ToListAsync(cancellationToken);
-        var products = await db.Products.AsNoTracking().Include(x => x.Variants)
+        var query = db.Products.AsNoTracking();
+        if (productId.HasValue)
+            query = query.Where(x => x.ProductId == productId.Value);
+        var products = await query.Include(x => x.Variants)
             .OrderBy(x => x.ProductId).ToListAsync(cancellationToken);
         return new AdminCatalog(categories, scentGroups, products.Select(ToAdminProduct).ToArray());
     }
@@ -93,10 +103,12 @@ public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
         if (request.Variants.Any(x => x.Id.HasValue))
             throw new ArgumentException("Sản phẩm mới chỉ nhận biến thể mới.");
 
-        var product = await CreateProductAsync(new NewProduct(request.CategoryId, request.ScentGroupId,
-            request.Sku, request.Name, request.Description, null, null, null, null,
-            request.Variants.Select(x => new NewVariant(x.Name, x.Price!.Value, x.Stock!.Value, x.IsActive)).ToArray(),
-            request.IsActive), cancellationToken);
+        var product = await SaveWithImageAsync(request, path =>
+            CreateProductAsync(new NewProduct(request.CategoryId, request.ScentGroupId,
+                request.Sku, request.Name, request.Description, request.Notes?.Top, request.Notes?.Heart, request.Notes?.Base, path,
+                request.Variants.Select(x => new NewVariant(x.Name, x.Price!.Value, x.Stock!.Value, x.IsActive,
+                    x.ImagePath, x.IsCover)).ToArray(),
+                request.IsActive), cancellationToken), cancellationToken);
         return ToAdminProduct(product);
     }
 
@@ -143,9 +155,16 @@ public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
         product.CategoryId = request.CategoryId;
         product.ScentGroupId = request.ScentGroupId;
         product.Description = request.Description;
+        if (request.Notes is { } notes)
+        {
+            product.TopNotes = notes.Top;
+            product.HeartNotes = notes.Heart;
+            product.BaseNotes = notes.Base;
+        }
         product.IsActive = request.IsActive;
         product.UpdatedAt = now;
 
+        ProductVariant? requestedCover = null;
         foreach (var edit in request.Variants)
         {
             var variant = edit.Id is int variantId ? variants[variantId] : new ProductVariant { CreatedAt = now };
@@ -153,15 +172,70 @@ public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
             variant.Price = edit.Price!.Value;
             variant.Stock = edit.Stock ?? variant.Stock;
             variant.IsActive = edit.IsActive;
+            variant.ImagePath = edit.RemoveImage ? null : edit.ImagePath ?? variant.ImagePath;
+            if (edit.IsCover) requestedCover = variant;
             if (edit.Id.HasValue)
                 variant.UpdatedAt = now;
             else
                 product.Variants.Add(variant);
         }
 
-        // One SaveChanges transaction covers the product and every submitted variant edit.
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveWithImageAsync(request, async upload =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await images.LockForSaveAsync(cancellationToken);
+            // The legacy multipart form changes the cover variant, never all of its siblings.
+            if (upload is not null || request.RemoveImage)
+            {
+                requestedCover ??= product.Variants.FirstOrDefault(v => v.IsCover)
+                    ?? product.Variants.FirstOrDefault(v => v.IsActive) ?? product.Variants.First();
+                requestedCover.ImagePath = upload;
+                if (request.RemoveImage) requestedCover = null;
+            }
+            ApplyImages(product, requestedCover);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return product;
+        }, cancellationToken);
         return ToAdminProduct(product);
+    }
+
+    private void ApplyImages(Product product, ProductVariant? requestedCover)
+    {
+        foreach (var variant in product.Variants)
+        {
+            if (variant.ImagePath is not null)
+                variant.ImagePath = images.Resolve(variant.ImagePath)
+                    ?? throw new ArgumentException($"Ảnh của “{variant.Name}” không có trong thư viện sản phẩm.");
+            if (variant.IsActive && variant.ImagePath is null)
+                throw new ArgumentException($"Hãy chọn ảnh cho biến thể đang bán “{variant.Name}”.");
+        }
+
+        var hasActive = product.Variants.Any(v => v.IsActive);
+        var choices = product.Variants.Where(v => v.ImagePath is not null && (!hasActive || v.IsActive)).ToList();
+        if (requestedCover is not null && !choices.Contains(requestedCover))
+            throw new ArgumentException("Hãy chọn ảnh đại diện từ một biến thể đang bán.");
+
+        var cover = requestedCover ?? choices.FirstOrDefault(v => v.IsCover)
+            ?? choices.OrderBy(v => v.Price).ThenBy(v => v.VariantId).FirstOrDefault();
+        foreach (var variant in product.Variants) variant.IsCover = variant == cover;
+        product.ImagePath = cover?.ImagePath;
+    }
+
+    private async Task<Product> SaveWithImageAsync(SaveAdminProductRequest request,
+        Func<string?, Task<Product>> save, CancellationToken cancellationToken)
+    {
+        if (request.Image is null) return await save(null);
+        var uploaded = await images.SaveAsync(request.Image, cancellationToken);
+        try
+        {
+            return await save(uploaded);
+        }
+        catch
+        {
+            await images.DiscardUnusedAsync(uploaded);
+            throw;
+        }
     }
 
     public async Task<AdminCatalogProduct> StopSellingAsync(
@@ -203,6 +277,8 @@ public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
         if (variants is null || variants.Any(x => x is null || !ValidVariant(x.Name, x.Price, x.Stock) ||
                 (x.Id.HasValue ? x.RowVersion?.Length != 8 : !x.Stock.HasValue)))
             throw new ArgumentException("Kiểm tra tên, giá và tồn kho. Mỗi biến thể đang sửa cần phiên bản đã tải.");
+        if (variants.Count(v => v.IsCover) > 1 || variants.Any(v => v.RemoveImage && (v.ImagePath is not null || v.IsCover)))
+            throw new ArgumentException("Hãy chọn đúng một ảnh đại diện và kiểm tra các ảnh vừa gỡ.");
     }
 
     private static void ValidateUniqueNames(IEnumerable<string> names)
@@ -224,9 +300,12 @@ public sealed class CatalogService(ApplicationDbContext db) : ICatalogService
         return previous >= now ? previous.Value.AddTicks(1) : now;
     }
 
-    private static AdminCatalogProduct ToAdminProduct(Product product) =>
+    private AdminCatalogProduct ToAdminProduct(Product product) =>
         new(product.ProductId, product.SKU, product.Name, product.CategoryId, product.ScentGroupId,
             product.Description, product.IsActive, product.UpdatedAt,
             product.Variants.OrderBy(x => x.VariantId).Select(x => new AdminCatalogVariant(x.VariantId,
-                x.Name, x.Price.ToString("0", CultureInfo.InvariantCulture), x.Stock, x.IsActive, x.RowVersion)).ToArray());
+                x.Name, x.Price.ToString("0", CultureInfo.InvariantCulture), x.Stock, x.IsActive, x.RowVersion,
+                images.Resolve(x.ImagePath), x.IsCover)).ToArray(),
+            images.Resolve(product.ImagePath),
+            new ProductNotes { Top = product.TopNotes, Heart = product.HeartNotes, Base = product.BaseNotes });
 }

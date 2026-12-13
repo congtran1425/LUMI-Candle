@@ -14,6 +14,7 @@ services:
       - "127.0.0.1:${LUMI_PORT:-17230}:8080"
     volumes:
       - keys:/home/app/.aspnet/DataProtection-Keys
+      - product-images:/app/App_Data/product-images
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -24,3 +25,4 @@ services:
 
 volumes:
   keys:
+  product-images:

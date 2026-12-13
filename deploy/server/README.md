@@ -37,6 +37,14 @@ sudo docker compose ps
 
 Kiểm tra trang chủ, `/Home/CheckoutCatalog`, hồ sơ và đơn COD từ máy khác trong LAN qua `http://<LAN_IP>:17230`. Chỉ dùng dữ liệu thử trên HTTP nội bộ. Khi đăng nhập bằng tài khoản thật, dùng địa chỉ HTTPS công khai.
 
+## Ảnh sản phẩm khi nâng cấp từ bản cũ
+
+Image web phải chứa `libSkiaSharp.so` cho Linux x64. Các ảnh mặc định trong `wwwroot/images/products/defaults` đi cùng image. Ảnh do Admin tải lên nằm trong `runtime/product-images`, gắn vào `/app/App_Data/product-images` để dữ liệu tồn tại qua các lần thay container.
+
+Với máy đã chạy trước khi có thư viện ảnh, sao lưu cơ sở dữ liệu, tệp ảnh nếu có và cấu hình hiện tại. Trong `runtime/`, kiểm tra UID của tài khoản `app` trong image mới. Nếu là 1654 và chưa có thư mục ảnh, chạy `sudo install -d -m 700 -o 1654 -g 1654 product-images` rồi cập nhật Compose. Giữ nguyên thư mục nếu đã có ảnh và kiểm tra quyền ghi từ container. Không chạy lại `init-files.py` trên hệ thống đang dùng.
+
+Tạm dừng ghi trong lúc áp dụng migration chuyển đường dẫn ảnh. Khi khôi phục, dùng đúng cặp bản sao SQL và thư mục ảnh của cùng thời điểm. Kiểm tra lại ảnh ở trang chủ, danh sách và chi tiết sản phẩm sau khi nâng cấp.
+
 ## Cloudflare Tunnel
 
 Dùng tunnel riêng. Trong bản sao của `tunnel.yml.example`, thay UUID và hostname bằng giá trị của LUMI. Dịch vụ `cloudflared-lumi.service` dùng systemd LoadCredential để đọc `/etc/cloudflared-lumi/config.yml` và `/etc/cloudflared-lumi/tunnel.json`, đều do root quản lý. Chỉ đưa chứng thực của tunnel LUMI lên server. Giữ chứng thực quản lý tài khoản Cloudflare ở máy quản trị. Chỉ định tuyến tên miền sau khi kiểm tra LAN thành công.

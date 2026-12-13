@@ -29,8 +29,11 @@ try {
     git archive --format=zip --output=$zip $revision -- 'LUMI Candle.csproj' .config/dotnet-tools.json Program.cs appsettings.json Controllers Data Migrations Models Services Views wwwroot
     Assert-LastCommand
     Expand-Archive -LiteralPath $zip -DestinationPath $source
-    dotnet publish (Join-Path $source 'LUMI Candle.csproj') -c Release --no-self-contained -p:UseAppHost=false -p:DebugType=None -o $web
+    dotnet publish (Join-Path $source 'LUMI Candle.csproj') -c Release -r linux-x64 --no-self-contained -p:UseAppHost=false -p:DebugType=None -o $web
     Assert-LastCommand
+    if (!(Test-Path -LiteralPath (Join-Path $web 'libSkiaSharp.so') -PathType Leaf)) {
+        throw 'Missing native Linux image library in the published application.'
+    }
     Get-Content -LiteralPath (Join-Path $source 'appsettings.json') -Raw | ConvertFrom-Json |
         Select-Object Database, Logging, AllowedHosts | ConvertTo-Json -Depth 10 |
         Set-Content -LiteralPath (Join-Path $web 'appsettings.json') -Encoding utf8NoBOM
@@ -47,7 +50,7 @@ try {
     try {
         dotnet tool restore
         Assert-LastCommand
-        dotnet ef migrations script --idempotent --no-build --configuration Release --output (Join-Path $release 'lumi-migrations.sql')
+        dotnet ef migrations script --idempotent --configuration Release --output (Join-Path $release 'lumi-migrations.sql')
         Assert-LastCommand
     }
     finally { Pop-Location }

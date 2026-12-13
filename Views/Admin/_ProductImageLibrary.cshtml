@@ -1,0 +1,43 @@
+<section class="modal-content" id="product-library" hidden data-url="@Url.Action("ProductImages")">
+    <header class="modal-header">
+        <h2 class="admin-section-title mb-0" id="image-library-title">Thư viện ảnh sản phẩm</h2>
+        <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Đóng"></button>
+    </header>
+    <div class="modal-body">
+        <div class="image-tools">
+            <input class="form-control" id="image-search" type="search" placeholder="Tìm tên tệp ảnh" aria-label="Tìm tên tệp ảnh" />
+            <select id="image-source" class="form-select" aria-label="Lọc nguồn ảnh">
+                <option value="all">Tất cả ảnh</option>
+                <option value="bundled">Có sẵn trong dự án</option>
+                <option value="uploaded">Đã tải lên</option>
+                <option value="unused">Có thể xóa</option>
+            </select>
+            <input id="image-upload" type="file" class="visually-hidden" accept=".jpg,.jpeg,.png,.webp" aria-describedby="upload-hint" />
+            <label class="btn lumi-btn-primary rounded-pill" for="image-upload">
+                <i class="fa-solid fa-arrow-up-from-bracket me-1" aria-hidden="true"></i> Tải ảnh lên
+            </label>
+        </div>
+        <p id="upload-hint" class="small text-body-secondary mt-2 mb-3">
+            Ảnh JPG, PNG hoặc WebP tối đa 5 MB sẽ được lưu ngay vào thư viện.
+        </p>
+        <p id="image-feedback" class="small" role="status"></p>
+        <div class="image-library-grid" id="image-items"></div>
+    </div>
+    <footer class="modal-footer">
+        <span id="image-context" class="me-auto small"></span>
+        <button type="button" class="btn lumi-btn-outline rounded-pill px-3" data-bs-dismiss="modal" id="image-back">Quay lại</button>
+    </footer>
+</section>
+
+<template id="product-library-item">
+    <article class="library-item">
+        <button type="button" class="library-select">
+            <img alt="" loading="lazy" width="160" height="160" />
+            <span class="library-name"></span>
+        </button>
+        <div class="library-details">
+            <span class="library-status"></span>
+            <button type="button" class="btn btn-sm text-danger" data-delete-file>Xóa tệp</button>
+        </div>
+    </article>
+</template>

@@ -1,9 +1,20 @@
 .customer-catalog {
     --customer-width: 1240px;
+    padding-top: 1rem;
 }
 
-.catalog-toolbar,
-.catalog-filters {
+.customer-catalog .customer-heading {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.customer-catalog .customer-title {
+    margin-bottom: .375rem;
+    text-wrap: balance;
+}
+
+.catalog-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -22,15 +33,8 @@
     background-color: var(--bg-card);
 }
 
-.catalog-filters {
-    gap: .625rem;
-    margin-top: .75rem;
-    padding-block: 1rem 1.25rem;
-    border-bottom: 1px solid var(--border-soft);
-}
-
 .catalog-count {
-    margin-block: 1.25rem 1.5rem;
+    margin-block: 1rem .875rem;
     color: var(--text-muted);
     font-size: .85rem;
 }
@@ -72,7 +76,7 @@
 }
 
 .catalog-image img,
-.catalog-detail-image img {
+.catalog-detail-image > img {
     width: 100%;
     aspect-ratio: 4 / 5;
     object-fit: cover;
@@ -112,9 +116,57 @@
     padding: 1rem;
 }
 
-.catalog-detail-image img {
+.catalog-detail-image > img {
     border-radius: 16px;
     background: var(--bg-cream-soft);
+}
+
+.product-thumbnails {
+    display: flex;
+    gap: .65rem;
+    margin-top: .85rem;
+    padding: .2rem .2rem .45rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+}
+
+.product-thumbnail {
+    flex: 0 0 clamp(4.75rem, 22%, 6.5rem);
+    min-width: 0;
+    padding: .25rem;
+    border: 1px solid var(--border-soft);
+    border-radius: .85rem;
+    background: var(--bg-card);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: .72rem;
+}
+
+.product-thumbnail[aria-pressed="true"],
+.product-thumbnail:hover {
+    color: var(--wine-dark);
+    border-color: var(--wine-mid);
+    background: var(--bg-cream-soft);
+}
+
+.product-thumbnail[aria-pressed="true"] {
+    box-shadow: 0 0 0 1px var(--wine-mid);
+    font-weight: 600;
+}
+
+.product-thumbnail img {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: .6rem;
+    object-fit: cover;
+}
+
+.product-thumbnail span {
+    display: block;
+    padding: .35rem .1rem .1rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
 }
 
 .catalog-detail-meta,
