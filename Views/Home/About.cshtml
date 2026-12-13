@@ -1,13 +1,6 @@
 @{
     ViewData["Title"] = "Câu chuyện Lumi";
     ViewData["IsAboutPage"] = true;
-
-    var process = new (string Title, string Description)[]
-    {
-        ("Chọn lọc", "Ưu tiên nguyên liệu tự nhiên, phù hợp cho những phút giây thư thái."),
-        ("Chế tác", "Từng mẻ nến được rót thủ công với sự chăm chút trong mỗi công đoạn."),
-        ("Thắp sáng", "Mang đến ánh sáng dịu êm cho không gian và tâm trạng của bạn.")
-    };
 }
 
 @section Styles {
@@ -15,80 +8,59 @@
     <link rel="stylesheet" href="~/css/about.css" asp-append-version="true" />
 }
 
-<div class="lumi-customer-page lumi-about-page" lang="vi">
-    <section class="hero-section" aria-labelledby="about-title">
-        <div class="hero-media">
-            <img src="~/images/lumi/about/banner.png" alt="" width="1493" height="640"
-                 fetchpriority="high" asp-append-version="true" />
+<div class="lumi-customer-page lumi-about-page">
+    <section class="story-split story-intro" aria-labelledby="about-title">
+        <div class="story-copy">
+            <p class="story-kicker">Câu chuyện Lumi</p>
+            <h1 id="about-title">Một khoảng lặng<br />cho riêng bạn.</h1>
+            <p>Có những hôm, gập máy tính lại rồi mà đầu óc vẫn còn ở chỗ làm.
+                Lumi làm nến cho những lúc bạn muốn đặt công việc xuống, pha một ấm trà và đọc tiếp vài trang sách.</p>
         </div>
-        <div class="hero-content customer-width">
-            <h1 class="hero-title" id="about-title">Thắp sáng không gian.<br />Nuôi dưỡng bình yên.</h1>
-            <p class="hero-slogan">Câu chuyện về những khoảnh khắc dịu dàng bên LUMI.</p>
+        <img class="story-photo" src="~/images/lumi/about/banner.png" asp-append-version="true"
+             alt="Bàn tay khuấy sáp trong hũ gốm bên những nhánh oải hương"
+             width="1493" height="640" fetchpriority="high" />
+    </section>
+
+    <section class="story-scents" aria-labelledby="scents-title">
+        <img class="story-photo" src="~/images/lumi/about/essence.png" asp-append-version="true"
+             alt="Dãy nến Lumi đủ màu trên kệ gỗ đón nắng" width="1152" height="864" loading="lazy" />
+        <div>
+            <h2 id="scents-title">Chọn hương theo nhịp ngày</h2>
+            <p>Khi chọn mùi cho một hũ nến, chúng mình thường hình dung nơi bạn sẽ thắp nến.
+                Bên khung cửa sổ vừa mở buổi sáng, chút <em>yuzu và chanh vàng</em> mang đến cảm giác tươi mát.</p>
+            <p>Đến tối, bạn có thể thích mùi <em>vani và hạnh nhân</em> ngọt ấm bên bàn ăn.
+                Còn ở góc đọc sách, thử hương <em>oải hương và cúc La Mã</em> dịu nhẹ.</p>
         </div>
     </section>
 
-    <section class="essence-section customer-width" aria-labelledby="essence-title">
-        <div class="essence-layout">
-            <div class="essence-media">
-                <img src="~/images/lumi/about/essence.png" alt="Những ngọn nến LUMI được trưng bày trên kệ"
-                     width="1152" height="864" loading="lazy" asp-append-version="true" />
-            </div>
-            <div class="essence-content">
-                <h2 id="essence-title">Tinh thần LUMI</h2>
-                <p>LUMI bắt đầu từ mong muốn mang hơi ấm và sự an yên vào những không gian thường ngày. Mỗi mùi hương là một lời mời bạn chậm lại và lắng nghe chính mình.</p>
-                <p>Chúng tôi trân trọng những phút giây sống chậm, chất lượng được tạo nên bằng đôi tay và ánh nến dịu dàng có thể làm nên khác biệt cho căn phòng lẫn tâm trạng.</p>
-                <ul class="ps-0">
-                    <li>Nguyên liệu được chọn lọc kỹ lưỡng</li>
-                    <li>Chế tác thủ công đầy tâm huyết</li>
-                    <li>Hướng đến lựa chọn bền vững</li>
-                    <li>Nuôi dưỡng sự bình yên bên trong</li>
-                </ul>
-            </div>
-        </div>
+    <section class="story-process" aria-labelledby="process-title">
+        <h2 id="process-title">Từ sáp đến ánh nến</h2>
+        <ol class="story-steps" role="list">
+            <li>
+                <h3>Chọn hương</h3>
+                <p>Với Midnight Lavender, Lumi chọn cam bergamot cho nốt đầu, oải hương và cúc La Mã ở giữa, rồi khép lại bằng xạ hương trắng.</p>
+            </li>
+            <li>
+                <h3>Đặt bấc</h3>
+                <p>Bấc cotton mảnh và tròn, bấc gỗ dẹt và rộng hơn. Dù dùng loại nào, chúng mình cũng cố định bấc ở chính giữa hũ.</p>
+            </li>
+            <li>
+                <h3>Rót sáp</h3>
+                <p>Chúng mình rót từ từ phần sáp ấm đã hòa hương vào hũ, rồi để yên trên bàn cho sáp nguội và đông lại.</p>
+            </li>
+        </ol>
     </section>
 
-    <section class="process-section customer-width" aria-labelledby="process-title">
-        <h2 id="process-title">Từ nguyên liệu đến ánh nến</h2>
-        <div class="process-container">
-            @foreach (var step in process)
-            {
-                <article class="process-card">
-                    <div class="process-icon">
-                        <img src="~/images/lumi/about/process.jpg" alt="" width="72" height="72"
-                             loading="lazy" asp-append-version="true" />
-                    </div>
-                    <h3>@step.Title</h3>
-                    <p>@step.Description</p>
-                </article>
-            }
+    <section class="story-split cta-section" aria-labelledby="about-collection-title">
+        <div class="story-copy">
+            <h2 id="about-collection-title">Mùi hương nào<br />dành cho bạn?</h2>
+            <p>Chọn một hũ nến và khám phá từng tầng hương, từ nốt đầu tiên đến mùi hương còn đọng lại.</p>
+            <a class="btn about-collection-link" asp-controller="Home" asp-action="Products">
+                Khám phá sản phẩm <span aria-hidden="true">→</span>
+            </a>
         </div>
-    </section>
-
-    <section class="makers-section customer-width" aria-labelledby="makers-title">
-        <div class="makers-layout">
-            <div class="makers-content">
-                <h2 id="makers-title">Những người làm nên LUMI</h2>
-                <p>Đội ngũ LUMI gửi gắm sự tận tâm trong từng sản phẩm, để mỗi ngọn nến thắp lên một khoảng lặng ấm áp trong ngày của bạn.</p>
-            </div>
-            <div class="makers-media">
-                <img src="~/images/lumi/about/team.jpg" alt="Đội ngũ chế tác LUMI-CANDLE"
-                     width="736" height="736" loading="lazy" asp-append-version="true" />
-            </div>
-        </div>
-    </section>
-
-    <section class="cta-section" aria-labelledby="about-collection-title">
-        <div class="cta-layout customer-width">
-            <div class="cta-content">
-                <h2 id="about-collection-title">Bắt đầu hành trình<br />bình yên cùng LUMI.</h2>
-                <a class="btn lumi-btn-primary about-collection-link" asp-controller="Home" asp-action="Products">
-                    Khám phá bộ sưu tập
-                </a>
-            </div>
-            <div class="cta-media">
-                <img src="~/images/lumi/about/candle.jpg" alt="Ngọn nến LUMI đang tỏa sáng"
-                     width="1024" height="1024" loading="lazy" asp-append-version="true" />
-            </div>
-        </div>
+        <img class="story-photo" src="~/images/lumi/about/candle.jpg" asp-append-version="true"
+             alt="Người làm nến rót sáp từ ca kim loại vào hũ trên bàn gỗ"
+             width="1024" height="1024" loading="lazy" />
     </section>
 </div>

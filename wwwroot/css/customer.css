@@ -42,7 +42,7 @@
 }
 
 .lumi-customer-page :focus-visible {
-    outline: 2px solid var(--terracotta);
+    outline: 2px solid var(--lumi-brown-dark);
     outline-offset: 3px;
 }
 
@@ -205,7 +205,7 @@
     justify-content: center;
     gap: .4rem;
     padding: .625rem 1.25rem;
-    border: 1px solid var(--wine-dark);
+    border: 1px solid var(--lumi-button-primary);
     border-radius: 999px;
     background: var(--lumi-button-primary);
     color: var(--lumi-button-text);
@@ -216,22 +216,11 @@
     cursor: pointer;
 }
 
-.customer-button:hover {
-    border-color: var(--lumi-button-hover);
-    background: var(--lumi-button-hover);
-    color: var(--lumi-button-text);
-}
-
-.customer-button:disabled {
-    opacity: .55;
-    cursor: default;
-}
-
 .customer-button-outline,
 .customer-chip {
-    border-color: var(--border-strong);
+    border-color: var(--lumi-button-line);
     background: transparent;
-    color: var(--wine-dark);
+    color: var(--lumi-ink);
 }
 
 .customer-chip {
@@ -240,15 +229,34 @@
     font-weight: 500;
 }
 
-.customer-chip:hover {
-    border-color: var(--wine-dark);
-    background: var(--bg-cream-soft);
+.customer-chip:enabled:hover {
+    border-color: var(--lumi-button-primary);
+    background: var(--lumi-cream);
 }
 
 .customer-chip[aria-pressed="true"] {
-    border-color: var(--wine-dark);
+    border-color: var(--lumi-button-primary);
     background: var(--lumi-button-primary);
     color: var(--lumi-button-text);
+}
+
+.customer-button:hover:not(:disabled, [aria-disabled="true"]),
+.customer-chip[aria-pressed="true"]:enabled:hover {
+    border-color: var(--lumi-button-hover);
+    background: var(--lumi-button-hover);
+    color: var(--lumi-button-text);
+}
+
+:is(.customer-button, .customer-chip):active:not(:disabled, [aria-disabled="true"]),
+.customer-chip[aria-pressed="true"]:enabled:active {
+    border-color: var(--lumi-button-active);
+    background: var(--lumi-button-active);
+    color: var(--lumi-button-text);
+}
+
+:is(.customer-button, .customer-chip, .customer-quantity button):is(:disabled, [aria-disabled="true"]) {
+    opacity: var(--lumi-button-muted);
+    cursor: not-allowed;
 }
 
 .customer-feedback:not(:empty) {
@@ -276,16 +284,17 @@
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: var(--wine-dark);
+    color: var(--lumi-ink);
     font-weight: 600;
 }
 
-.customer-quantity button:hover:not(:disabled) {
-    background: var(--bg-cream-soft);
+.customer-quantity button:enabled:hover {
+    background: var(--lumi-cream);
 }
 
-.customer-quantity button:disabled {
-    opacity: .5;
+.customer-quantity button:enabled:active {
+    background: var(--lumi-button-active);
+    color: var(--lumi-button-text);
 }
 
 .customer-quantity output {

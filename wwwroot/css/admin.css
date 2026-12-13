@@ -6,6 +6,26 @@
     --bs-secondary-color: #745a4a;
 }
 
+.admin-shell .btn-link {
+    --bs-btn-color: var(--lumi-button-primary);
+    --bs-btn-hover-color: var(--lumi-button-hover);
+    --bs-btn-active-color: var(--lumi-button-active);
+}
+
+.admin-shell .btn.text-danger {
+    --bs-danger-rgb: var(--lumi-danger-rgb);
+    --bs-btn-hover-bg: #fbe4dc;
+    --bs-btn-active-bg: #f5d6cb;
+}
+
+/* Keep potentially destructive updates visually distinct from ordinary saves. */
+#order-form:has(#order-status option[value="cancelled"]:checked) [type="submit"],
+#product-form:has(#product-status option[value="inactive"]:checked) [type="submit"] {
+    --lumi-button-primary: var(--lumi-danger);
+    --lumi-button-hover: var(--lumi-danger-dark);
+    --lumi-button-active: var(--lumi-danger-dark);
+}
+
 .admin-shell,
 .admin-login {
     min-height: 100vh;

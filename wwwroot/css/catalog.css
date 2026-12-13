@@ -144,15 +144,19 @@
 }
 
 .product-thumbnail[aria-pressed="true"],
-.product-thumbnail:hover {
-    color: var(--wine-dark);
-    border-color: var(--wine-mid);
-    background: var(--bg-cream-soft);
+.product-thumbnail:enabled:hover {
+    color: var(--lumi-ink);
+    border-color: var(--lumi-button-primary);
+    background: var(--lumi-cream);
 }
 
 .product-thumbnail[aria-pressed="true"] {
-    box-shadow: 0 0 0 1px var(--wine-mid);
+    box-shadow: 0 0 0 1px var(--lumi-button-primary);
     font-weight: 600;
+}
+
+.product-thumbnail:disabled {
+    opacity: var(--lumi-button-muted);
 }
 
 .product-thumbnail img {

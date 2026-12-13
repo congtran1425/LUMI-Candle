@@ -2,12 +2,18 @@
     --lumi-ink: #583120;
     --lumi-brown: #784630;
     --lumi-brown-dark: #633522;
-    --lumi-button-primary: #784630;
-    --lumi-button-hover: #633522;
-    --lumi-button-text: #fff3e6;
     --lumi-cream: #fae8d5;
     --lumi-light: #fff3e6;
     --lumi-gold: #c58d60;
+    --lumi-button-primary: var(--lumi-brown);
+    --lumi-button-hover: var(--lumi-brown-dark);
+    --lumi-button-active: var(--lumi-ink);
+    --lumi-button-text: var(--lumi-light);
+    --lumi-button-line: rgb(120 70 48 / 65%);
+    --lumi-button-muted: .6;
+    --lumi-danger-rgb: 151, 56, 43;
+    --lumi-danger: rgb(var(--lumi-danger-rgb));
+    --lumi-danger-dark: #74251b;
     --lumi-line: rgb(128 78 49 / 28%);
     --lumi-heading-font: "Cormorant Garamond", Georgia, serif;
     --bs-body-font-family: "Be Vietnam Pro", system-ui, sans-serif;
@@ -97,6 +103,19 @@
     --bs-btn-disabled-opacity: .8;
 }
 
+.lumi-header .lumi-icon-button {
+    --bs-btn-color: var(--lumi-ink);
+    --bs-btn-hover-color: var(--lumi-button-hover);
+    --bs-btn-hover-bg: var(--lumi-light);
+    --bs-btn-active-bg: var(--lumi-button-primary);
+    --bs-btn-active-color: var(--lumi-button-text);
+}
+
+:is(.btn, .navbar-toggler, .btn-close, .lumi-carousel-control):focus-visible {
+    outline: 2px solid var(--lumi-brown-dark);
+    outline-offset: 3px;
+}
+
 .lumi-cart-count {
     --bs-badge-padding-x: .32em;
     --bs-badge-padding-y: .28em;
@@ -115,8 +134,9 @@
     --bs-btn-hover-bg: var(--lumi-button-hover);
     --bs-btn-hover-border-color: var(--lumi-button-hover);
     --bs-btn-active-color: var(--lumi-button-text);
-    --bs-btn-active-bg: var(--lumi-button-hover);
-    --bs-btn-active-border-color: var(--lumi-button-hover);
+    --bs-btn-active-bg: var(--lumi-button-active);
+    --bs-btn-active-border-color: var(--lumi-button-active);
+    --bs-btn-disabled-opacity: var(--lumi-button-muted);
 }
 
 .lumi-btn-primary {
@@ -130,9 +150,9 @@
 
 .lumi-btn-outline {
     --bs-btn-color: var(--lumi-ink);
-    --bs-btn-border-color: rgb(120 70 48 / 55%);
+    --bs-btn-border-color: var(--lumi-button-line);
     --bs-btn-disabled-color: var(--lumi-ink);
-    --bs-btn-disabled-border-color: rgb(120 70 48 / 55%);
+    --bs-btn-disabled-border-color: var(--lumi-button-line);
 }
 
 .lumi-footer {
