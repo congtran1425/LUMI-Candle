@@ -1,14 +1,16 @@
 @inject AdminAccessOptions AdminAccess
 @{
     var action = ViewContext.RouteData.Values["action"] as string;
+    var controller = ViewContext.RouteData.Values["controller"] as string;
     var isLogin = action == "Login";
     var isCatalog = action is "Products" or "ProductDetail";
-    var navigation = new (string Action, string Label, string Icon)[]
+    var navigation = new (string Controller, string Action, string Label, string Icon)[]
     {
-        ("Dashboard", "Tổng quan", "fa-table-columns"),
-        ("Products", "Sản phẩm", "fa-box-open"),
-        ("Orders", "Đơn hàng", "fa-bag-shopping"),
-        ("Support", "Liên hệ và bản tin", "fa-envelope")
+        ("Admin", "Dashboard", "Tổng quan", "fa-table-columns"),
+        ("Admin", "Products", "Sản phẩm", "fa-box-open"),
+        ("Admin", "Orders", "Đơn hàng", "fa-bag-shopping"),
+        ("AdminArticles", "Index", "Bài viết", "fa-book-open"),
+        ("Admin", "Support", "Liên hệ và bản tin", "fa-envelope")
     };
 }
 <!DOCTYPE html>
@@ -47,9 +49,10 @@
                 <nav class="admin-nav" aria-label="Điều hướng quản trị">
                     @foreach (var item in navigation)
                     {
-                        var isActive = action == item.Action || (isCatalog && item.Action == "Products");
+                        var isActive = controller == item.Controller &&
+                            (action == item.Action || (isCatalog && item.Action == "Products") || controller == "AdminArticles");
                         <a class="admin-nav-link @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)"
-                           asp-controller="Admin" asp-action="@item.Action">
+                           asp-controller="@item.Controller" asp-action="@item.Action">
                             <i class="fa-solid @item.Icon fa-fw" aria-hidden="true"></i>
                             <span>@item.Label</span>
                         </a>

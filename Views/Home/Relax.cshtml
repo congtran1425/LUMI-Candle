@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Góc thư giãn";
     ViewData["IsRelaxPage"] = true;
-    var articles = Model.Articles.OrderByDescending(article => article.IsFeatured);
+    var featured = Model.Articles.FirstOrDefault(article => article.IsFeatured);
     var categoryCounts = Model.Articles.GroupBy(article => article.Category)
         .ToDictionary(group => group.Key, group => group.Count());
 }
@@ -104,17 +104,24 @@
                 <p>Câu chuyện của Lumi, mẹo để nến cháy đẹp hơn và những thói quen nhỏ giúp bạn chăm sóc tinh thần mỗi ngày.</p>
             </div>
 
-            <div class="filters" role="group" aria-label="Lọc bài viết">
-                <button class="chip on" type="button" data-filter="all" aria-pressed="true">Tất cả <small>@Model.Articles.Count</small></button>
-                @foreach (var (category, count) in categoryCounts)
-                {
-                    <button class="chip" type="button" data-filter="@category" aria-pressed="false">@category <small>@count</small></button>
-                }
-            </div>
+            @if (Model.Articles.Count == 0)
+            {
+                <p>Lumi đang chuẩn bị bài viết mới.</p>
+            }
+            else
+            {
+                <div class="filters" role="group" aria-label="Lọc bài viết">
+                    <button class="chip" type="button" data-filter="all" aria-pressed="true">Tất cả <small>@Model.Articles.Count</small></button>
+                    @foreach (var (category, count) in categoryCounts)
+                    {
+                        <button class="chip" type="button" data-filter="@category" aria-pressed="false">@category <small>@count</small></button>
+                    }
+                </div>
+            }
 
             <p class="visually-hidden" data-article-count role="status"></p>
             <div class="article-list">
-                @foreach (var article in articles)
+                @foreach (var article in Model.Articles)
                 {
                     var tagClass = article.Category switch
                     {
@@ -122,7 +129,7 @@
                         "Chăm sóc tinh thần" => "t-mind",
                         _ => "t-story"
                     };
-                    <article id="@article.Slug" class="relax-article @(article.IsFeatured ? "featured" : "")"
+                    <article id="@article.Slug" class="relax-article @(article == featured ? "featured" : "")"
                              data-article-category="@article.Category" aria-labelledby="title-@article.Slug">
                         <div class="article-photo">
                             <img src="@article.ImageUrl" asp-append-version="true" alt="" loading="lazy" decoding="async" />
