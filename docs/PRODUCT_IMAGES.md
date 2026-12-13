@@ -38,6 +38,8 @@ dotnet ef database update
 
 Migration `VariantProductImages` nối tiếp `MoveProductImagesToDefaults`. Mỗi biến thể kế thừa đường dẫn hiện tại của sản phẩm trong `ProductVariants.ImagePath`. Cột `ProductVariants.IsCover` đánh dấu biến thể đại diện, kể cả khi hai biến thể dùng chung tệp. Lần đầu nâng cấp ưu tiên biến thể đang bán có giá thấp nhất, sau đó theo mã biến thể. Khi Admin lưu sản phẩm, hệ thống cập nhật `Products.ImagePath` theo ảnh đại diện trong cùng giao dịch.
 
+Migration `Issue26CatalogImagesSafeSeed` nối tiếp `VariantProductImages`: thêm 5 SKU mới và gắn ảnh WebP riêng cho 14 biến thể. Migration đối chiếu sản phẩm theo SKU và biến thể theo tên; có thể chạy lại mà không nhân đôi dữ liệu. Biến thể đã tồn tại chỉ được cập nhật ảnh khi đường dẫn còn trống hoặc đang trỏ tới ảnh mặc định cũ, giữ ảnh tải lên/tùy chỉnh và tồn kho hiện tại. Ảnh đại diện đồng bộ vào `Products.ImagePath`. Các ảnh biến thể có sẵn đặt tại `wwwroot/images/products/defaults/` theo mẫu `{SKU}-{mã-biến-thể}.webp`.
+
 Nếu dữ liệu cũ thiếu ảnh, migration giữ nguyên giá trị trống. Admin cần chọn ảnh thật cho các biến thể đang bán trước khi lưu lại. Hoàn tác migration sẽ mất liên kết ảnh riêng của từng biến thể nhưng giữ lại đường dẫn ảnh đại diện trong `Products`.
 
 ## Khi triển khai

@@ -396,7 +396,7 @@ namespace LUMI_Candle.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Nến thơm hoa oải hương",
                             HeartNotes = "Oải hương, cúc La Mã",
-                            ImagePath = "/images/products/defaults/CANDLE-LAV-001.png",
+                            ImagePath = "/images/products/defaults/CANDLE-LAV-001-150G-COTTON.webp",
                             IsActive = true,
                             Name = "Midnight Lavender",
                             SKU = "CANDLE-LAV-001",
@@ -411,7 +411,7 @@ namespace LUMI_Candle.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Nến thơm vani ấm áp",
                             HeartNotes = "Vani Madagascar",
-                            ImagePath = "/images/products/defaults/CANDLE-VAN-002.png",
+                            ImagePath = "/images/products/defaults/CANDLE-VAN-002-150G-MILK.webp",
                             IsActive = true,
                             Name = "Warm Vanilla Bean",
                             SKU = "CANDLE-VAN-002",
@@ -462,6 +462,81 @@ namespace LUMI_Candle.Migrations
                             SKU = "CANDLE-GFT-010",
                             ScentGroupId = 5,
                             TopNotes = "Hỗn hợp hương"
+                        },
+                        new
+                        {
+                            ProductId = 6,
+                            BaseNotes = "Vani đen, Caramel cháy nhẹ",
+                            CategoryId = 1,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Tái hiện không khí quán cà phê sáng yên tĩnh với hạt Arabica rang mộc, cacao đắng nhẹ và kem sữa.",
+                            HeartNotes = "Cacao nguyên chất, Hạt phỉ",
+                            ImagePath = "/images/products/defaults/CANDLE-COF-005-150G.webp",
+                            IsActive = true,
+                            Name = "Saigon Morning Espresso",
+                            SKU = "CANDLE-COF-005",
+                            ScentGroupId = 5,
+                            TopNotes = "Hạt cà phê Arabica rang"
+                        },
+                        new
+                        {
+                            ProductId = 7,
+                            BaseNotes = "Hổ phách, Rêu sồi",
+                            CategoryId = 1,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Chiều sâu tĩnh tại của đàn hương Ấn Độ và tuyết tùng, thích hợp khi đọc sách, tập yoga hoặc thiền định.",
+                            HeartNotes = "Gỗ đàn hương, Tuyết tùng",
+                            ImagePath = "/images/products/defaults/CANDLE-SAN-006-200G-WOOD.webp",
+                            IsActive = true,
+                            Name = "Zen Sandalwood & Cedar",
+                            SKU = "CANDLE-SAN-006",
+                            ScentGroupId = 5,
+                            TopNotes = "Bạch đậu khấu, Nhục đậu khấu"
+                        },
+                        new
+                        {
+                            ProductId = 8,
+                            BaseNotes = "Xạ hương trắng",
+                            CategoryId = 1,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Đào trắng giòn ngọt quyện cùng vị chát thanh khiết của trà Ô Long cao sơn, đem lại không gian trong trẻo.",
+                            HeartNotes = "Trà Ô Long, Hoa nhài",
+                            ImagePath = "/images/products/defaults/CANDLE-BLD-007-160G.webp",
+                            IsActive = true,
+                            Name = "White Peach & Oolong Tea",
+                            SKU = "CANDLE-BLD-007",
+                            ScentGroupId = 4,
+                            TopNotes = "Đào trắng, Cam ngọt"
+                        },
+                        new
+                        {
+                            ProductId = 9,
+                            BaseNotes = "Cỏ hương bài, Rêu xanh",
+                            CategoryId = 1,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Sả chanh Việt Nam kết hợp hương thông xanh và đất ẩm sau mưa, giúp thanh lọc không khí và khử mùi phòng.",
+                            HeartNotes = "Lá thông, Hương thảo",
+                            ImagePath = "/images/products/defaults/CANDLE-BLD-008-100G-TIN.webp",
+                            IsActive = true,
+                            Name = "Rainy Forest & Lemongrass",
+                            SKU = "CANDLE-BLD-008",
+                            ScentGroupId = 1,
+                            TopNotes = "Sả chanh, Lá khuynh diệp"
+                        },
+                        new
+                        {
+                            ProductId = 10,
+                            BaseNotes = "Đậu Tonka, Vani, Hổ phách",
+                            CategoryId = 1,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Gỗ thông tuyết trầm ấm hòa cùng vị ngọt kem mịn của đậu Tonka trong hũ xi măng trắng vân mây thủ công.",
+                            HeartNotes = "Gỗ thông, Khói gỗ nhẹ",
+                            ImagePath = "/images/products/defaults/CANDLE-BLD-009-220G-TERRAZZO.webp",
+                            IsActive = true,
+                            Name = "Cozy Fireside & Tonka",
+                            SKU = "CANDLE-BLD-009",
+                            ScentGroupId = 2,
+                            TopNotes = "Quế thanh, Tiêu đen"
                         });
                 });
 
@@ -531,7 +606,7 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 1,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            ImagePath = "/images/products/defaults/CANDLE-LAV-001.png",
+                            ImagePath = "/images/products/defaults/CANDLE-LAV-001-150G-COTTON.webp",
                             IsActive = true,
                             IsCover = true,
                             Name = "150g - Bấc cotton",
@@ -543,7 +618,7 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 2,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            ImagePath = "/images/products/defaults/CANDLE-LAV-001.png",
+                            ImagePath = "/images/products/defaults/CANDLE-LAV-001-150G-WOOD.webp",
                             IsActive = true,
                             IsCover = false,
                             Name = "150g - Bấc gỗ",
@@ -555,7 +630,7 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 3,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            ImagePath = "/images/products/defaults/CANDLE-VAN-002.png",
+                            ImagePath = "/images/products/defaults/CANDLE-VAN-002-150G-MILK.webp",
                             IsActive = true,
                             IsCover = true,
                             Name = "150g - Hũ trắng sữa",
@@ -567,7 +642,7 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 4,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            ImagePath = "/images/products/defaults/CANDLE-VAN-002.png",
+                            ImagePath = "/images/products/defaults/CANDLE-VAN-002-250G-MILK.webp",
                             IsActive = true,
                             IsCover = false,
                             Name = "250g - Hũ trắng sữa",
@@ -610,6 +685,126 @@ namespace LUMI_Candle.Migrations
                             Price = 399000m,
                             ProductId = 5,
                             Stock = 8
+                        },
+                        new
+                        {
+                            VariantId = 8,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-COF-005-150G.webp",
+                            IsActive = true,
+                            IsCover = true,
+                            Name = "150g - Hũ thủy tinh nâu",
+                            Price = 189000m,
+                            ProductId = 6,
+                            Stock = 20
+                        },
+                        new
+                        {
+                            VariantId = 9,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-COF-005-250G.webp",
+                            IsActive = true,
+                            IsCover = false,
+                            Name = "250g - Hũ thủy tinh nâu",
+                            Price = 269000m,
+                            ProductId = 6,
+                            Stock = 12
+                        },
+                        new
+                        {
+                            VariantId = 10,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-SAN-006-200G-WOOD.webp",
+                            IsActive = true,
+                            IsCover = true,
+                            Name = "200g - Bấc gỗ",
+                            Price = 239000m,
+                            ProductId = 7,
+                            Stock = 20
+                        },
+                        new
+                        {
+                            VariantId = 11,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-SAN-006-300G-WOOD.webp",
+                            IsActive = true,
+                            IsCover = false,
+                            Name = "300g - Bấc gỗ",
+                            Price = 329000m,
+                            ProductId = 7,
+                            Stock = 12
+                        },
+                        new
+                        {
+                            VariantId = 12,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-BLD-007-160G.webp",
+                            IsActive = true,
+                            IsCover = true,
+                            Name = "160g - Hũ mờ pastel",
+                            Price = 195000m,
+                            ProductId = 8,
+                            Stock = 20
+                        },
+                        new
+                        {
+                            VariantId = 13,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-BLD-007-260G.webp",
+                            IsActive = true,
+                            IsCover = false,
+                            Name = "260g - Hũ mờ pastel",
+                            Price = 275000m,
+                            ProductId = 8,
+                            Stock = 12
+                        },
+                        new
+                        {
+                            VariantId = 14,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-BLD-008-100G-TIN.webp",
+                            IsActive = true,
+                            IsCover = true,
+                            Name = "100g - Hũ thiếc du lịch",
+                            Price = 119000m,
+                            ProductId = 9,
+                            Stock = 20
+                        },
+                        new
+                        {
+                            VariantId = 15,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-BLD-008-200G-GLASS.webp",
+                            IsActive = true,
+                            IsCover = false,
+                            Name = "200g - Hũ thủy tinh",
+                            Price = 189000m,
+                            ProductId = 9,
+                            Stock = 12
+                        },
+                        new
+                        {
+                            VariantId = 16,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-BLD-009-220G-TERRAZZO.webp",
+                            IsActive = true,
+                            IsCover = true,
+                            Name = "220g - Hũ Terrazzo",
+                            Price = 249000m,
+                            ProductId = 10,
+                            Stock = 20
+                        },
+                        new
+                        {
+                            VariantId = 17,
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-BLD-009-320G-TERRAZZO.webp",
+                            IsActive = true,
+                            IsCover = false,
+                            Name = "320g - Hũ Terrazzo",
+                            Price = 339000m,
+                            ProductId = 10,
+                            Stock = 12
                         });
                 });
 
