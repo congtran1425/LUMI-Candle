@@ -106,6 +106,14 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
+        public IActionResult Relax()
+        {
+            ViewData["Title"] = "Góc thư giãn";
+            ViewData["IsRelaxPage"] = true;
+            return View(RelaxPageModel.Create());
+        }
+
+        [HttpGet]
         public async Task<IActionResult> Products(CancellationToken cancellationToken) =>
             View(await GetCatalogAsync(cancellationToken));
 

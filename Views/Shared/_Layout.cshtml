@@ -3,9 +3,10 @@
     var isHomePage = ViewData["IsHomePage"] is true;
     var isProductsPage = ViewData["IsProductsPage"] is true;
     var isAboutPage = ViewData["IsAboutPage"] is true;
+    var isRelaxPage = ViewData["IsRelaxPage"] is true;
     var isContactPage = ViewData["IsContactPage"] is true;
     var navbarClass = isHomePage ? "lumi-navbar-over-hero" : "";
-    var mainClass = isHomePage || isAboutPage ? "flex-grow-1" : "container flex-grow-1 py-4";
+    var mainClass = isHomePage || isAboutPage || isRelaxPage ? "flex-grow-1" : "container flex-grow-1 py-4";
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -17,7 +18,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@@400;500;600&family=Cormorant+Garamond:wght@@400;600;700&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@@400;500;600&family=Cormorant+Garamond:ital,wght@@0,400;0,600;0,700;1,500&display=swap" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
@@ -76,7 +77,9 @@
                                asp-controller="Home" asp-action="About">Câu chuyện Lumi</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" asp-controller="Home" asp-action="Index" asp-fragment="relax">Góc thư giãn</a>
+                            <a class="nav-link @(isRelaxPage ? "active" : "")"
+                               aria-current="@(isRelaxPage ? "page" : null)"
+                               asp-controller="Home" asp-action="Relax">Góc thư giãn</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(isContactPage ? "active" : "")"
@@ -123,7 +126,7 @@
                     <ul class="list-unstyled d-grid gap-2 mb-0">
                         <li><a asp-controller="Home" asp-action="Index" asp-fragment="products">Sản phẩm</a></li>
                         <li><a asp-controller="Home" asp-action="About">Câu chuyện Lumi</a></li>
-                        <li><a asp-controller="Home" asp-action="Index" asp-fragment="relax">Góc thư giãn</a></li>
+                        <li><a asp-controller="Home" asp-action="Relax">Góc thư giãn</a></li>
                         <li><a asp-controller="Home" asp-action="Contact">Liên hệ</a></li>
                     </ul>
                 </div>
