@@ -61,57 +61,64 @@
             <p class="lumi-eyebrow lumi-featured-eyebrow d-flex justify-content-center align-items-center gap-3 mb-2">Sản phẩm nổi bật</p>
             <h2 class="lumi-section-title mb-0" id="lumi-products-title">Chạm vào những dịu dàng</h2>
         </div>
-        <div class="carousel lumi-carousel mx-auto" id="lumi-products-carousel" hidden="@(products.Count == 0)"
-             role="group" aria-roledescription="băng chuyền" aria-label="Bộ sưu tập nến nổi bật">
-            <div class="carousel-inner pt-2 pb-3">
+        <div class="lumi-carousel mx-auto" id="lumi-products-carousel" hidden="@(products.Count == 0)"
+             tabindex="0" role="group" aria-roledescription="băng chuyền" aria-label="Bộ sưu tập nến nổi bật">
+            <div class="lumi-cylinder-stage">
+                <div class="lumi-cylinder-ring">
                 @for (var index = 0; index < products.Count; index++)
                 {
                     var product = products[index];
-                    var position = index > products.Count / 2 ? index - products.Count : index;
-                    <article class="carousel-item card lumi-product-card bg-transparent border-0 text-center @(index == 0 ? "active" : "")"
-                             data-position="@position" inert="@(index != 0)">
+                    var productName = product.Name.Normalize();
+                    var productPrice = $"Từ {CustomerCatalog.FormatPrice(product.BasePrice)}".Normalize();
+                    <article class="card lumi-product-card bg-transparent border-0 text-center" inert="@(index != 0)"
+                             data-name="@productName" data-price="@productPrice"
+                             data-url="@Url.Action("ProductDetail", "Home", new { id = product.Id })"
+                             data-cta="@((product.Variants.Any(variant => variant.Stock > 0) ? "Chọn biến thể" : "Xem sản phẩm").Normalize())">
                         <div class="ratio lumi-product-cover rounded-3 overflow-hidden">
                             @if (product.ImagePath.Length > 0)
                             {
                                 <img class="object-fit-cover" src="@Url.Content(product.ImagePath)"
-                                     width="576" height="576" alt="@product.Name" loading="lazy" decoding="async" />
+                                     width="576" height="576" alt="@productName" loading="lazy" decoding="async" />
                             }
                         </div>
                         <button class="btn lumi-wishlist position-absolute rounded-circle" type="button"
                                 data-favorite-sku="@product.Sku" aria-pressed="false"
-                                aria-label="Yêu thích @product.Name" disabled>
+                                aria-label="Yêu thích @productName" disabled>
                             <i class="fa-regular fa-heart" aria-hidden="true"></i>
                         </button>
-                        <div class="card-body px-0 pt-3 pb-0">
-                            <h3 class="h6 mb-1">@product.Name</h3>
-                            <p class="lumi-product-price small mb-2">Từ @CustomerCatalog.FormatPrice(product.BasePrice)</p>
-                            <a class="btn btn-sm lumi-btn-outline rounded-pill px-3"
-                               asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
-                                <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>
-                                @(product.Variants.Any(variant => variant.Stock > 0) ? "Chọn biến thể" : "Xem sản phẩm")
-                            </a>
-                        </div>
                     </article>
                 }
+                </div>
+                <div class="lumi-cylinder-floor" aria-hidden="true"></div>
             </div>
+            @if (products.Count > 0)
+            {
+                <div class="lumi-product-info" aria-live="polite">
+                    <div class="lumi-product-info-inner">
+                        <h3 class="h6 mb-1"></h3><p class="lumi-product-price small mb-2"></p>
+                        <a class="btn btn-sm lumi-btn-outline rounded-pill px-3" href="#"><i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i><span></span></a>
+                    </div>
+                </div>
+            }
             @if (products.Count > 1)
             {
-                <button class="carousel-control-prev lumi-carousel-control rounded-circle" type="button"
-                        data-bs-target="#lumi-products-carousel" data-bs-slide="prev">
+                <button class="carousel-control-prev lumi-carousel-control prev rounded-circle" type="button"
+                        aria-label="Sản phẩm trước">
                     <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
                     <span class="visually-hidden">Sản phẩm trước</span>
                 </button>
-                <button class="carousel-control-next lumi-carousel-control rounded-circle" type="button"
-                        data-bs-target="#lumi-products-carousel" data-bs-slide="next">
+                <button class="carousel-control-next lumi-carousel-control next rounded-circle" type="button"
+                        aria-label="Sản phẩm tiếp theo">
                     <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                     <span class="visually-hidden">Sản phẩm tiếp theo</span>
                 </button>
-                <div class="carousel-indicators position-static m-0">
+                <div class="lumi-carousel-indicators">
                     @for (var index = 0; index < products.Count; index++)
                     {
-                        <button type="button" data-bs-target="#lumi-products-carousel" data-bs-slide-to="@index"
+                        var productName = products[index].Name.Normalize();
+                        <button type="button"
                                 class="@(index == 0 ? "active" : "")" aria-current="@(index == 0 ? "true" : null)"
-                                aria-label="Xem @products[index].Name"></button>
+                                aria-label="Xem @productName"></button>
                     }
                 </div>
             }

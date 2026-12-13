@@ -105,73 +105,77 @@
     background-color: var(--lumi-cream);
 }
 
+.lumi-featured { overflow-x: clip; }
+
 .lumi-section-title {
     font-size: clamp(2.125rem, 3.4vw, 3rem);
     line-height: 1.07;
 }
 
 .lumi-carousel {
-    --lumi-card-width: clamp(8.75rem, 43vw, 16.25rem);
-    --lumi-side-offset: 56%;
-    --lumi-side-scale: .675;
-    --lumi-side-angle: 14deg;
+    --lumi-card-width: clamp(10rem, 38vw, 15rem);
+    --lumi-card-height: calc(var(--lumi-card-width) * 1.175);
     max-width: 65.625rem;
+    position: relative;
+    user-select: none;
+    touch-action: pan-y;
+    outline: none;
 }
 
-.lumi-carousel .carousel-inner {
-    display: grid;
-    place-items: start center;
-    perspective: 62.5rem;
-    perspective-origin: 50% 45%;
-    isolation: isolate;
+.lumi-cylinder-stage {
+    position: relative;
+    height: calc(var(--lumi-card-height) + 3rem);
+    perspective: 1200px;
+    perspective-origin: 50% 40%;
+    cursor: grab;
 }
 
-/* Keep each product in the same grid cell as it travels between positions. */
-.lumi-carousel .carousel-item {
-    display: block;
-    grid-area: 1 / 1;
-    margin: 0;
+.lumi-cylinder-stage.dragging { cursor: grabbing; }
+.lumi-cylinder-ring {
+    position: absolute;
+    left: 50%;
+    top: 1.25rem;
     width: var(--lumi-card-width);
-    transform: translateX(calc(var(--side, 1) * var(--offset, 0%)))
-        scale(var(--scale, 1)) rotateY(calc(-1 * var(--side, 1) * var(--angle, 0deg)));
-    transition: none;
+    height: var(--lumi-card-height);
+    margin-left: calc(var(--lumi-card-width) / -2);
+    transform-style: preserve-3d;
 }
-
-.lumi-carousel [data-position^="-"] {
-    --side: -1;
+.lumi-product-card {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    margin: 0;
+    border-radius: .875rem;
+    overflow: hidden;
+    background: #d2ad8d;
+    box-shadow: 0 1rem 2rem rgb(58 31 17 / 24%);
+    backface-visibility: hidden;
+    will-change: transform;
 }
-
-.lumi-carousel [data-position="0"] {
-    z-index: 3;
-}
-
-.lumi-carousel :is([data-position="-1"], [data-position="1"]) {
-    --offset: var(--lumi-side-offset);
-    --scale: var(--lumi-side-scale);
-    --angle: var(--lumi-side-angle);
-    z-index: 2;
-    opacity: .5;
-}
-
-.lumi-carousel :is([data-position="-2"], [data-position="2"]) {
-    --offset: 131.25%;
-    --scale: .6;
-    --angle: 23deg;
-    z-index: 1;
-    opacity: 0;
-}
-
-.lumi-carousel [inert] :is(.card-body, .lumi-wishlist) {
-    opacity: 0;
-    transform: translateY(.5rem);
-}
-
 .lumi-product-cover {
+    position: relative;
     --bs-aspect-ratio: 117.5%;
     background-color: #d2ad8d;
     box-shadow: 0 1rem 2rem rgb(58 31 17 / 24%);
+    will-change: filter, opacity;
 }
-
+.lumi-product-cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgb(35 20 13 / var(--shade-left, 0)), transparent 45%, transparent 55%, rgb(35 20 13 / var(--shade-right, 0)));
+    pointer-events: none;
+}
+.lumi-cylinder-floor {
+    position: absolute;
+    left: 50%;
+    bottom: .25rem;
+    width: min(80%, 46rem);
+    height: 2.5rem;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at center, rgb(120 70 48 / 22%), transparent 70%);
+    pointer-events: none;
+}
 .lumi-wishlist {
     --bs-btn-padding-y: .25rem;
     --bs-btn-padding-x: .5rem;
@@ -197,12 +201,8 @@
     color: var(--lumi-brown);
 }
 
-.lumi-product-card .btn-sm {
-    --bs-btn-font-size: .75rem;
-}
-
 .lumi-carousel .lumi-carousel-control {
-    top: calc(var(--lumi-card-width) * .75);
+    top: calc(1.25rem + var(--lumi-card-height) / 2);
     bottom: auto;
     transform: translateY(-50%);
     width: 2.5rem;
@@ -212,6 +212,8 @@
     color: var(--lumi-ink);
     opacity: 1;
 }
+.lumi-carousel .lumi-carousel-control.prev { left: max(.5rem, calc(50% - var(--lumi-card-width) * 2.1)); }
+.lumi-carousel .lumi-carousel-control.next { right: max(.5rem, calc(50% - var(--lumi-card-width) * 2.1)); }
 
 .lumi-carousel-control:is(:hover, :focus-visible) {
     background: var(--lumi-button-hover);
@@ -223,7 +225,30 @@
     color: var(--lumi-button-text);
 }
 
-.lumi-carousel .carousel-indicators [data-bs-target] {
+.lumi-product-info {
+    min-height: 6.5rem;
+    margin-top: .25rem;
+    text-align: center;
+    font-family: var(--bs-body-font-family);
+    text-transform: none;
+    letter-spacing: normal;
+}
+.lumi-product-info .btn {
+    font-family: var(--bs-body-font-family);
+    text-transform: none;
+    letter-spacing: normal;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+}
+.lumi-product-info-inner { transition: none; }
+.lumi-carousel-indicators {
+    display: flex;
+    justify-content: center;
+    gap: .1rem;
+    margin-top: .5rem;
+}
+.lumi-carousel-indicators button {
     display: grid;
     place-items: center;
     width: 1.5rem;
@@ -234,7 +259,7 @@
     opacity: 1;
 }
 
-.lumi-carousel .carousel-indicators [data-bs-target]::after {
+.lumi-carousel-indicators button::after {
     content: "";
     width: .5rem;
     height: .5rem;
@@ -242,7 +267,7 @@
     background-color: var(--lumi-gold);
 }
 
-.lumi-carousel .carousel-indicators .active::after {
+.lumi-carousel-indicators button.active::after {
     width: 1.375rem;
     background-color: var(--lumi-brown);
 }
@@ -297,17 +322,6 @@
         border-left: 1px solid var(--lumi-line);
     }
 
-    .lumi-carousel {
-        --lumi-side-offset: 72.5%;
-        --lumi-side-scale: .625;
-        --lumi-side-angle: 16deg;
-    }
-}
-
-@media (min-width: 992px) {
-    .lumi-carousel :is([data-position="-2"], [data-position="2"]) {
-        opacity: .35;
-    }
 }
 
 @media (max-width: 767.98px) {
@@ -334,18 +348,13 @@
     .lumi-story::after {
         background: linear-gradient(180deg, transparent 12%, rgb(65 35 23 / 42%) 45%, rgb(65 35 23 / 90%));
     }
+
+    .lumi-carousel .lumi-carousel-control.prev { left: .5rem; }
+    .lumi-carousel .lumi-carousel-control.next { right: .5rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .lumi-carousel .carousel-item {
-        transition: transform .65s cubic-bezier(.22, .61, .36, 1), opacity .5s ease;
-    }
-
-    .lumi-product-card :is(.card-body, .lumi-wishlist) {
-        transition: transform .4s ease, opacity .4s ease;
-    }
-
-    .lumi-carousel .carousel-indicators [data-bs-target]::after {
+    .lumi-carousel-indicators button::after {
         transition: width .3s ease, background-color .3s ease;
     }
 
@@ -361,4 +370,8 @@
         from { transform: scale(1.02); }
         to { transform: scale(1.07); }
     }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lumi-product-info-inner, .lumi-carousel-indicators button::after { transition: none; }
 }
