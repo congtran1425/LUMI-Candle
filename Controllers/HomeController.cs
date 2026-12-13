@@ -113,6 +113,18 @@ namespace LUMI_Candle.Controllers
             return View(RelaxPageModel.Create());
         }
 
+        [HttpGet("Home/Relax/{slug}", Name = "relax-article")]
+        public IActionResult ReadRelaxArticle(string slug)
+        {
+            var article = RelaxPageModel.SampleArticles.SingleOrDefault(article => article.Slug == slug);
+            if (article is null)
+                Response.StatusCode = StatusCodes.Status404NotFound;
+
+            ViewData["Title"] = article?.Title ?? "Không tìm thấy bài viết";
+            ViewData["IsRelaxPage"] = true;
+            return View("RelaxArticle", article);
+        }
+
         [HttpGet]
         public async Task<IActionResult> Products(CancellationToken cancellationToken) =>
             View(await GetCatalogAsync(cancellationToken));

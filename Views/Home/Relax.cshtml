@@ -132,18 +132,8 @@
                             <h3 id="title-@article.Slug">@article.Title</h3>
                             <p>@article.Excerpt</p>
                             <p class="article-meta">Đội ngũ Lumi <span aria-hidden="true">·</span> @article.ReadMinutes phút đọc</p>
-                            <details class="article-details">
-                                <summary class="article-toggle" aria-describedby="title-@article.Slug">
-                                    <span class="read-more">Đọc tiếp <span aria-hidden="true">→</span></span>
-                                    <span class="read-less">Thu gọn <span aria-hidden="true">↑</span></span>
-                                </summary>
-                                <div class="full-article">
-                                    @foreach (var paragraph in article.Content)
-                                    {
-                                        <p>@paragraph</p>
-                                    }
-                                </div>
-                            </details>
+                            <a class="article-link" asp-route="relax-article" asp-route-slug="@article.Slug"
+                               aria-describedby="title-@article.Slug">Đọc tiếp <span aria-hidden="true">→</span></a>
                         </div>
                     </article>
                 }

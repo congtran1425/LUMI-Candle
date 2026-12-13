@@ -109,6 +109,7 @@
 
 /* ---------- Bài viết ---------- */
 .lumi-relax-page .article-section { padding: clamp(36px, 5vw, 68px) 0 clamp(48px, 6vw, 88px); }
+.lumi-relax-page #relax-articles-title { scroll-margin-top: 6rem; }
 .lumi-relax-page .sec-head { display: flex; justify-content: space-between; align-items: end; gap: 1.5rem 2.5rem; margin-bottom: 1.6rem; }
 .lumi-relax-page h2 { font-family: var(--serif); font-weight: 500; font-size: clamp(2.1rem, 3.4vw, 2.85rem); line-height: 1.15; color: var(--lumi-brown-dark); }
 .lumi-relax-page .sec-head :is(h2, p) { margin: 0; }
@@ -136,14 +137,9 @@
 .lumi-relax-page .t-tips { background: #efe3c8; color: #6b5122; }
 .lumi-relax-page .t-mind { background: #e6dfd3; color: #4f4a3c; }
 .lumi-relax-page .article-body .article-meta { font-size: .76rem; }
-.lumi-relax-page .article-toggle { display: inline-flex; align-items: center; min-height: 40px; color: var(--lumi-brown); font-size: .84rem; font-weight: 600; cursor: pointer; list-style: none; }
-.lumi-relax-page .article-toggle::-webkit-details-marker { display: none; }
-.lumi-relax-page .article-toggle:hover { text-decoration: underline; text-underline-offset: .2em; }
-.lumi-relax-page .article-section :is(button, summary):focus-visible { outline: 2px solid var(--lumi-brown); outline-offset: 3px; }
-.lumi-relax-page .article-details:not([open]) .read-less,
-.lumi-relax-page .article-details[open] .read-more { display: none; }
-.lumi-relax-page .full-article { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--border-soft); }
-.lumi-relax-page .full-article p:last-child { margin-bottom: 0; }
+.lumi-relax-page .article-link { display: inline-flex; align-items: center; gap: .4em; min-height: 44px; color: var(--lumi-brown); font-size: .84rem; font-weight: 600; }
+.lumi-relax-page .article-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+.lumi-relax-page .article-section :is(button, a):focus-visible { outline: 2px solid var(--lumi-brown); outline-offset: 3px; }
 .lumi-relax-page [hidden] { display: none !important; }
 
 /* ---------- Ritual CTA ---------- */

@@ -1,0 +1,47 @@
+@model RelaxArticle
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/relax-article.css" asp-append-version="true" />
+}
+
+<div class="lumi-reading-page">
+    <div class="container reading-shell">
+        <nav aria-label="Đường dẫn bài viết" class="reading-header reading-breadcrumb">
+            <a asp-controller="Home" asp-action="Relax" asp-fragment="relax-articles-title">
+                <span aria-hidden="true">←</span> Góc thư giãn
+            </a>
+        </nav>
+        @if (Model is null)
+        {
+            <section class="reading-header">
+                <h1>Không tìm thấy bài viết</h1>
+                <a class="btn lumi-btn-outline rounded-pill px-4" asp-controller="Home" asp-action="Relax"
+                   asp-fragment="relax-articles-title">Xem các bài viết của Lumi</a>
+            </section>
+        }
+        else
+        {
+            <article aria-labelledby="article-title">
+                <header class="reading-header">
+                    <p class="reading-category">@Model.Category</p>
+                    <h1 id="article-title">@Model.Title</h1>
+                    <p class="reading-lead">@Model.Excerpt</p>
+                    <p class="reading-meta">Đội ngũ Lumi <span aria-hidden="true">·</span> @Model.ReadMinutes phút đọc</p>
+                </header>
+                <div class="reading-cover">
+                    <img src="@Model.ImageUrl" alt="" asp-append-version="true" fetchpriority="high" />
+                </div>
+                <div class="reading-copy">
+                    @foreach (var paragraph in Model.Content)
+                    {
+                        <p>@paragraph</p>
+                    }
+                    <div class="reading-footer">
+                        <a class="btn lumi-btn-outline rounded-pill px-4" asp-controller="Home" asp-action="Relax"
+                           asp-fragment="relax-articles-title">Xem thêm bài viết</a>
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+</div>
