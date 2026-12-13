@@ -44,6 +44,14 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddSingleton(sp =>
+{
+    var location = sp.GetRequiredService<IConfiguration>()["ProductImages:Directory"] ?? "App_Data/product-images";
+    var environment = sp.GetRequiredService<IWebHostEnvironment>();
+    var directory = Path.GetFullPath(location, environment.ContentRootPath);
+    return new ProductImageStore(directory, Path.Combine(environment.WebRootPath, "images", "products", "defaults"));
+});
+builder.Services.AddScoped<ProductImageLibrary>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
@@ -130,6 +138,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+app.MapGet("/images/products/defaults/{fileName}", (string fileName, ProductImageStore images) => images.OpenBundled(fileName));
+app.MapGet("/media/products/{key:guid}.webp", (Guid key, ProductImageStore images) => images.Open(key));
 
 app.MapControllerRoute(
     name: "default",

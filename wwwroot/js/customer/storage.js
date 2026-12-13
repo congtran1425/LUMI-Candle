@@ -2,7 +2,8 @@ export { formatPrice } from '../store-api.js';
 
 const storageKey = 'lumi-customer-v1';
 const legacyCartKey = 'candle_cart';
-const imageDirectory = new URL('../../images/lumi/', import.meta.url);
+const appPath = new URL('../../', import.meta.url).pathname;
+const productImage = /^(?:media\/products\/[a-f0-9]{32}\.webp|images\/products\/defaults\/(?:[A-Za-z0-9._~-]|%(?!2[Ff]|5[Cc])[a-fA-F0-9]{2})+\.(?:png|jpe?g|webp)|images\/lumi\/logo\.jpg)$/i;
 const skuPattern = /^CANDLE-[A-Z]+-\d{3}$/;
 const cartChanged = 'lumi-cart-changed';
 let cartChanges = Promise.resolve();
@@ -43,6 +44,10 @@ function normalizeCart(cart) {
         const imageSku = skuPattern.test(sku) ? sku : String(line.image ?? '')
             .match(/(?:^|\/)(CANDLE-[A-Z]+-\d{3})\.png(?:[?#].*)?$/)?.[1];
 
+        const image = typeof line.image === 'string' && line.image.startsWith(appPath)
+            && productImage.test(line.image.slice(appPath.length))
+            ? line.image
+            : imageSku ? appPath + 'images/products/defaults/' + imageSku + '.png' : '';
         return [{
             id: Number.isSafeInteger(id) && id > 0 ? id : null,
             variantId: Number.isSafeInteger(variantId) && variantId > 0 ? variantId : null,
@@ -52,7 +57,7 @@ function normalizeCart(cart) {
             price,
             previousPrice: normalizePrice(line.previousPrice),
             quantity,
-            image: imageSku ? new URL(`${imageSku}.png`, imageDirectory).href : ''
+            image
         }];
     });
 }

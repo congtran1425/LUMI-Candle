@@ -5,13 +5,25 @@ namespace LUMI_Candle.Services;
 
 public sealed record AdminCatalogOption(int Id, string Name);
 
-public sealed record AdminCatalogVariant(int Id, string Name, string Price, int Stock, bool IsActive, byte[] RowVersion);
+public sealed record AdminCatalogVariant(int Id, string Name, string Price, int Stock, bool IsActive,
+    byte[] RowVersion, string? ImagePath, bool IsCover);
 
 public sealed record AdminCatalogProduct(int Id, string Sku, string Name, int CategoryId, int ScentGroupId,
-    string? Description, bool IsActive, DateTime? UpdatedAt, IReadOnlyList<AdminCatalogVariant> Variants);
+    string? Description, bool IsActive, DateTime? UpdatedAt, IReadOnlyList<AdminCatalogVariant> Variants,
+    string? ImagePath, ProductNotes Notes);
 
 public sealed record AdminCatalog(IReadOnlyList<AdminCatalogOption> Categories,
     IReadOnlyList<AdminCatalogOption> ScentGroups, IReadOnlyList<AdminCatalogProduct> Products);
+
+public sealed class ProductNotes
+{
+    [StringLength(200)]
+    public string? Top { get; init; }
+    [StringLength(200)]
+    public string? Heart { get; init; }
+    [StringLength(200)]
+    public string? Base { get; init; }
+}
 
 public sealed class SaveAdminProductRequest
 {
@@ -28,11 +40,16 @@ public sealed class SaveAdminProductRequest
     public int ScentGroupId { get; init; }
 
     public string? Description { get; init; }
+    public ProductNotes? Notes { get; init; }
     public bool IsActive { get; init; } = true;
     public DateTime? UpdatedAt { get; init; }
 
+    [JsonIgnore]
+    public IFormFile? Image { get; init; }
+    public bool RemoveImage { get; init; }
+
     [Required]
-    public IReadOnlyList<SaveAdminVariantRequest> Variants { get; init; } = [];
+    public List<SaveAdminVariantRequest> Variants { get; init; } = [];
 }
 
 public sealed class SaveAdminVariantRequest
@@ -51,6 +68,10 @@ public sealed class SaveAdminVariantRequest
 
     public bool IsActive { get; init; } = true;
     public byte[]? RowVersion { get; init; }
+    [StringLength(512)]
+    public string? ImagePath { get; init; }
+    public bool RemoveImage { get; init; }
+    public bool IsCover { get; init; }
 }
 
 public sealed record StopAdminProductRequest(DateTime? UpdatedAt);

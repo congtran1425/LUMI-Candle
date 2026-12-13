@@ -132,13 +132,107 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     }
 
     [Fact]
+    public async Task Homepage_features_the_five_new_candles()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        var home = await client.GetStringAsync("/");
+        string[] featured = ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
+        foreach (var sku in featured)
+            Assert.Contains($"data-favorite-sku=\"{sku}\"", home, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Seeded_photos_match_the_variant_and_cover_even_when_product_ids_differ()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ICustomerCatalogService>();
+        var products = await catalog.GetActiveProductsAsync();
+
+        // The first entry per SKU is the default cover. Checking just the SKU would miss swapped photos.
+        var expected = new Dictionary<string, (string Variant, string Seed, string? Studio)[]>
+        {
+            ["CANDLE-LAV-001"] = [("150g - Bấc cotton", "-150g-cotton.webp", "150g-cotton"), ("150g - Bấc gỗ", "-150g-wood.webp", "150g-wood")],
+            ["CANDLE-VAN-002"] = [("150g - Hũ trắng sữa", ".png", "150g-milk"), ("250g - Hũ trắng sữa", "-250g.webp", "250g-milk")],
+            ["CANDLE-ROS-003"] = [("180g - Hũ gốm", ".png", null)],
+            ["CANDLE-CIT-004"] = [("150g - Bấc cotton", ".png", null)],
+            ["CANDLE-COF-005"] = [("150g - Hũ thủy tinh nâu", ".png", "150g"), ("250g - Hũ thủy tinh nâu", "-250g.webp", "250g")],
+            ["CANDLE-SAN-006"] = [("200g - Bấc gỗ", ".png", "200g-wood"), ("300g - Bấc gỗ", "-300g.webp", "300g-wood")],
+            ["CANDLE-BLD-007"] = [("160g - Hũ mờ pastel", ".png", "160g"), ("260g - Hũ mờ pastel", "-260g.webp", "260g")],
+            ["CANDLE-BLD-008"] = [("100g - Hũ thiếc du lịch", ".png", "100g-tin"), ("200g - Hũ thủy tinh", "-200g.webp", "200g-glass")],
+            ["CANDLE-BLD-009"] = [("220g - Hũ Terrazzo", ".png", "220g-terrazzo"), ("320g - Hũ Terrazzo", "-320g.webp", "320g-terrazzo")],
+            ["CANDLE-GFT-010"] = [("Hộp quà cơ bản", ".png", null)]
+        };
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var rows = await db.Products.AsNoTracking().Include(p => p.Variants).ToListAsync();
+        var admin = await scope.ServiceProvider.GetRequiredService<ICatalogService>().GetAdminCatalogAsync();
+        var library = await scope.ServiceProvider.GetRequiredService<ProductImageLibrary>().ListAsync(default);
+        foreach (var (sku, photos) in expected)
+        {
+            var product = Assert.Single(products, item => item.Sku == sku);
+            var stored = Assert.Single(rows, row => row.SKU == sku);
+            var card = Assert.Single(admin.Products, item => item.Sku == sku);
+            var cover = Assert.Single(product.Variants, variant => variant.IsCover);
+            Assert.Equal(photos[0].Variant, cover.Name);
+            Assert.Equal(cover.ImagePath, product.ImagePath);
+            Assert.Equal(photos.Length, product.Variants.Count);
+            Assert.Equal("~" + card.ImagePath, product.ImagePath);
+            Assert.Equal(stored.ImagePath, Assert.Single(stored.Variants, v => v.IsCover).ImagePath);
+            foreach (var (name, seed, studio) in photos)
+            {
+                var variant = Assert.Single(product.Variants, item => item.Name == name);
+                var original = $"/images/products/defaults/{sku}{seed}";
+                var path = studio is null ? original : $"/images/products/defaults/{sku}-{studio}-studio.webp";
+                Assert.Equal(original, Assert.Single(stored.Variants, v => v.Name == name).ImagePath);
+                Assert.Equal(path, Assert.Single(card.Variants, v => v.Name == name).ImagePath);
+                Assert.Contains(library, file => file.Path == original && file.UploadId is null);
+                Assert.Contains(library, file => file.Path == path && file.UploadId is null && file.InUse);
+                Assert.Equal("~" + path, variant.ImagePath);
+                using var response = await client.GetAsync(path);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Equal(studio is null ? "image/png" : "image/webp", response.Content.Headers.ContentType?.MediaType);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Studio_preview_respects_manual_files_renamed_variants_and_an_explicit_original()
+    {
+        using var factory = CreateDatabaseFactory();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var row = await db.Products.Include(p => p.Variants).SingleAsync(p => p.SKU == "CANDLE-COF-005");
+        var small = row.Variants.Single(v => v.IsCover);
+        var large = row.Variants.Single(v => !v.IsCover);
+        var original = small.ImagePath;
+        var catalog = scope.ServiceProvider.GetRequiredService<ICustomerCatalogService>();
+        row.ImagePath = small.ImagePath = "/images/products/defaults/CANDLE-CIT-004.png";
+        large.Name = "Hũ mới";
+        await db.SaveChangesAsync();
+        var changed = await catalog.GetActiveProductAsync(row.ProductId);
+        Assert.Equal("~" + row.ImagePath, changed!.ImagePath);
+        Assert.Equal("~" + large.ImagePath, changed.Variants.Single(v => v.Id == large.VariantId).ImagePath);
+
+        row.ImagePath = small.ImagePath = original;
+        small.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        var restored = await catalog.GetActiveProductAsync(row.ProductId);
+        Assert.Equal("~" + original, restored!.ImagePath);
+        Assert.Equal(restored.ImagePath, restored.Variants.Single(v => v.IsCover).ImagePath);
+        await transaction.RollbackAsync();
+    }
+
+    [Fact]
     public async Task Homepage_reads_live_variant_prices_and_archived_products_disappear()
     {
         using var factory = CreateDatabaseFactory();
         using var client = factory.CreateClient();
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var product = await db.Products.Include(x => x.Variants).SingleAsync(x => x.SKU == "CANDLE-LAV-001");
+        var product = await db.Products.Include(x => x.Variants).SingleAsync(x => x.SKU == "CANDLE-COF-005");
         var previousPrices = product.Variants.ToDictionary(x => x.VariantId, x => x.Price);
         var wasActive = product.IsActive;
         try
@@ -151,7 +245,9 @@ public sealed partial class CustomerAdminDatabaseFlowTests
 
             product.IsActive = false;
             await db.SaveChangesAsync();
-            Assert.DoesNotContain("data-favorite-sku=\"CANDLE-LAV-001\"", await client.GetStringAsync("/"), StringComparison.Ordinal);
+            var updated = await client.GetStringAsync("/");
+            Assert.DoesNotContain($"data-favorite-sku=\"{product.SKU}\"", updated, StringComparison.Ordinal);
+            Assert.Contains("data-favorite-sku=\"CANDLE-LAV-001\"", updated, StringComparison.Ordinal);
         }
         finally
         {

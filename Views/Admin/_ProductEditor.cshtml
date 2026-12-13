@@ -1,0 +1,135 @@
+@model AdminProductsPage
+<div id="product-modal" class="modal fade" tabindex="-1" aria-labelledby="product-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-centered modal-dialog-scrollable">
+        <form id="product-form" class="modal-content" data-url="@Url.Action("ProductsData")" data-root="@Url.Content("~/")"
+              data-list-url="@Url.Action("Products")">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h2 id="product-modal-title" class="admin-section-title mb-0">@(Model.Product is null ? "Thêm sản phẩm" : "Chỉnh sửa sản phẩm")</h2>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-lg-5">
+                        <div class="product-photo-editor h-100 d-flex align-items-center gap-3">
+                            <div class="product-photo-preview flex-shrink-0">
+                                <i id="product-photo-empty" class="fa-regular fa-image fs-3" aria-hidden="true"></i>
+                                <img id="product-photo-preview" alt="Ảnh đại diện" hidden />
+                            </div>
+                            <div>
+                                <div class="small fw-semibold mb-1">Ảnh đại diện</div>
+                                <div id="cover-name" class="small text-body-secondary mb-2"></div>
+                                <button type="button" class="btn btn-sm lumi-btn-outline rounded-pill" id="cover-image-picker">
+                                    <i class="fa-regular fa-images me-1" aria-hidden="true"></i> Chọn ảnh
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-7">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1" for="product-name">Tên sản phẩm</label>
+                                <input class="form-control" id="product-name" name="name" type="text" maxlength="150" required />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1" for="product-sku">SKU</label>
+                                <input class="form-control" id="product-sku" name="sku" type="text" maxlength="50" required />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1" for="product-status">Trạng thái</label>
+                                <select class="form-select" id="product-status" name="status">
+                                    <option value="active">Đang bán</option>
+                                    <option value="inactive">Ngừng bán</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1" for="product-category">Danh mục</label>
+                                <select class="form-select" id="product-category" name="categoryId" required>
+                                    <option value="">Chọn danh mục</option>
+                                    @foreach (var category in Model.Catalog.Categories)
+                                    {
+                                        <option value="@category.Id">@category.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold mb-1" for="product-scent">Nhóm hương</label>
+                                <select class="form-select" id="product-scent" name="scentGroupId" required>
+                                    <option value="">Chọn nhóm hương</option>
+                                    @foreach (var scent in Model.Catalog.ScentGroups)
+                                    {
+                                        <option value="@scent.Id">@scent.Name</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1" for="product-description">Mô tả</label>
+                        <textarea class="form-control" id="product-description" name="description" rows="2"></textarea>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label small fw-semibold mb-1" for="product-top">Hương đầu</label>
+                        <input class="form-control" id="product-top" name="topNotes" maxlength="200" />
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label small fw-semibold mb-1" for="product-heart">Hương giữa</label>
+                        <input class="form-control" id="product-heart" name="heartNotes" maxlength="200" />
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label small fw-semibold mb-1" for="product-base">Hương cuối</label>
+                        <input class="form-control" id="product-base" name="baseNotes" maxlength="200" />
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
+                    <h3 class="h6 mb-0">Biến thể và hình ảnh</h3>
+                    <button id="product-add-variant" class="btn lumi-btn-outline btn-sm rounded-3" type="button">Thêm biến thể</button>
+                </div>
+                <p class="small text-body-secondary mb-2">Mỗi biến thể đang bán cần một ảnh. Có thể dùng chung ảnh giữa các biến thể.</p>
+                <div id="product-variants" class="d-grid gap-2"></div>
+            </div>
+            <div class="modal-footer">
+                <p id="product-form-feedback" class="admin-feedback small text-danger" role="status"></p>
+                <button id="product-reload" class="btn btn-outline-secondary btn-sm" type="button" hidden>
+                    Tải dữ liệu mới
+                </button>
+                <button class="btn lumi-btn-outline rounded-pill px-4" type="button" data-bs-dismiss="modal">Hủy</button>
+                <button class="btn lumi-btn-primary rounded-pill px-4" type="submit" disabled>Lưu sản phẩm</button>
+            </div>
+        </form>
+        <partial name="_ProductImageLibrary" />
+    </div>
+</div>
+
+<template id="product-variant-template">
+    <div class="variant-editor" data-variant-row>
+        <button type="button" class="variant-image" data-pick-image aria-label="Chọn ảnh biến thể">
+            <i class="fa-regular fa-image" aria-hidden="true"></i>
+            <img alt="" hidden />
+        </button>
+        <div class="variant-inputs">
+            <div class="row g-2">
+                <label class="col-sm-6 small fw-semibold">
+                    Tên biến thể
+                    <input class="form-control form-control-sm" data-variant-name maxlength="100" required />
+                </label>
+                <label class="col-7 col-sm-3 small fw-semibold">
+                    Giá (VNĐ)
+                    <input class="form-control form-control-sm" data-variant-price type="number" min="0" step="1" required />
+                </label>
+                <label class="col-5 col-sm-3 small fw-semibold">
+                    Tồn kho
+                    <input class="form-control form-control-sm" data-variant-stock type="number" min="0" max="2147483647" step="1" required />
+                </label>
+            </div>
+            <div class="variant-actions">
+                <button class="btn btn-sm lumi-btn-outline rounded-pill" type="button" data-pick-image>Chọn ảnh</button>
+                <button class="btn btn-sm text-danger" type="button" data-clear-image>Gỡ ảnh</button>
+                <button class="btn btn-sm lumi-btn-outline rounded-pill" type="button" data-undo-image hidden>Hoàn tác</button>
+                <label class="small"><input class="form-check-input me-1" type="radio" name="cover" data-variant-cover /> Ảnh đại diện</label>
+                <label class="small"><input class="form-check-input me-1" type="checkbox" data-variant-active checked /> Đang bán</label>
+                <button class="btn btn-sm text-danger ms-auto" type="button" data-remove-variant>Bỏ dòng</button>
+            </div>
+        </div>
+    </div>
+</template>

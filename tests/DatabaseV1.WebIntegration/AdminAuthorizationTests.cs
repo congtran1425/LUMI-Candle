@@ -62,7 +62,7 @@ public sealed class AdminAuthorizationTests
             HandleCookies = true
         });
         foreach (var route in new[] { "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
-                     "/Admin/Products/Data", "/Admin/Orders/Data" })
+                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data" })
         {
             using var response = await anonymousClient.GetAsync(route);
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
@@ -86,7 +86,7 @@ public sealed class AdminAuthorizationTests
         Assert.Equal(HttpStatusCode.OK, (await customerClient.GetAsync("/Home/Profile")).StatusCode);
 
         foreach (var route in new[] { "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
-                     "/Admin/Products/Data", "/Admin/Orders/Data" })
+                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data" })
         {
             using var response = await customerClient.GetAsync(route);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -108,6 +108,12 @@ public sealed class AdminAuthorizationTests
             JsonContent.Create(new { sku = "DENIED-ADMIN-WRITE", name = "Denied", categoryId = 1, scentGroupId = 1,
                 variants = new[] { new { name = "Denied variant", price = "10000", stock = 1 } } }));
         Assert.Equal(HttpStatusCode.Forbidden, customerDeniedProductWrite.StatusCode);
+        using var deniedImageUpload = await PostWithToken(customerClient, "/Admin/Products/Images", customerAdminToken,
+            new MultipartFormDataContent { { new ByteArrayContent([1]), "image", "candle.png" } });
+        Assert.Equal(HttpStatusCode.Forbidden, deniedImageUpload.StatusCode);
+        using var deniedImageDelete = await PostWithToken(customerClient, $"/Admin/Products/Images/{Guid.NewGuid()}",
+            customerAdminToken, method: HttpMethod.Delete);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedImageDelete.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await customerClient.GetAsync("/Admin/Dashboard")).StatusCode);
 
         using var adminClient = factory.CreateClient(new WebApplicationFactoryClientOptions
@@ -144,11 +150,12 @@ public sealed class AdminAuthorizationTests
                 name = "Provisioned Admin Candle",
                 categoryId = 1,
                 scentGroupId = 1,
-                variants = new[] { new { name = "Admin protected variant", price = "89000", stock = 3 } }
+                variants = new[] { new { name = "Admin protected variant", imagePath = "/images/products/defaults/CANDLE-LAV-001.png", price = "89000", stock = 3 } }
             }));
         Assert.Equal(HttpStatusCode.OK, createProduct.StatusCode);
         var created = (await createProduct.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
         var variant = Assert.Single(created.Variants);
+        Assert.Contains("id=\"product-edit\"", await adminClient.GetStringAsync($"/Admin/Products/{created.Id}"));
 
         using var updateProduct = await PostWithToken(adminClient, $"/Admin/Products/Data/{created.Id}", productToken,
             JsonContent.Create(new
