@@ -286,7 +286,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         {
             var catalog = scope.ServiceProvider.GetRequiredService<ICatalogService>();
             var product = await catalog.CreateProductAsync(new NewProduct(
-                1, 1, sku, "Web integration candle", "Customer/Admin flow test product", "Top", "Heart", "Base", null,
+                1, 1, sku, "Web integration candle", "Customer/Admin flow test product", "Top", "Heart", "Base", "/images/products/defaults/CANDLE-LAV-001.png",
                 [new NewVariant("Web E2E variant", unitPrice, initialStock)]));
             productId = product.ProductId;
             variantId = product.Variants.Single().VariantId;
@@ -427,6 +427,70 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     }
 
     [Fact]
+    public async Task Admin_cards_open_product_details_and_keep_stopped_products_accessible_only_to_admin()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        const string list = "/Admin/Products";
+        var token = ReadAntiforgeryToken(await client.GetStringAsync(list));
+        var input = new
+        {
+            sku = $"CARDS-{Guid.NewGuid():N}", name = "Test candle", categoryId = 1, scentGroupId = 1,
+            description = "Nến thơm thử nghiệm", notes = new { top = "Cam", heart = "Hoa hồng", @base = "Gỗ đàn hương" },
+            variants = new[]
+            {
+                new { name = "Large", imagePath = "/images/products/defaults/CANDLE-LAV-001.png", price = "132000", stock = 7, isActive = true },
+                new { name = "Small", imagePath = "/images/products/defaults/CANDLE-LAV-001.png", price = "91000", stock = 2, isActive = true },
+                new { name = "Old", imagePath = "/images/products/defaults/CANDLE-LAV-001.png", price = "10000", stock = 1, isActive = false }
+            }
+        };
+        using var create = await PostWithToken(client, $"{list}/Data", token, JsonContent.Create(input));
+        create.EnsureSuccessStatusCode();
+        var product = (await create.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
+        var link = $"{list}/{product.Id}";
+        var cards = WebUtility.HtmlDecode(await client.GetStringAsync(list));
+        Assert.Contains($"href=\"{link}\"", cards);
+        Assert.Contains("Từ 91.000đ", cards);
+        Assert.DoesNotContain("<table", cards);
+
+        var detail = WebUtility.HtmlDecode(await client.GetStringAsync(link));
+        Assert.Contains(input.description, detail);
+        Assert.Contains(input.notes.heart, detail);
+        Assert.Contains("Tồn kho: 2", detail);
+        Assert.Contains("id=\"product-edit\"", detail);
+        Assert.DoesNotContain("id=\"detail-add\"", detail);
+        Assert.DoesNotContain("/Home/Cart", detail);
+        foreach (var variant in product.Variants)
+            Assert.Contains($"data-variant-id=\"{variant.Id}\"", detail);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{list}/-1")).StatusCode);
+
+        var update = new
+        {
+            input.sku, input.name, input.categoryId, input.scentGroupId, input.description, product.UpdatedAt,
+            notes = new { top = "Quýt", heart = "Oải hương", @base = "Vani" },
+            variants = new[] { new { name = "Mini", imagePath = "/images/products/defaults/CANDLE-LAV-001.png",
+                isCover = true, price = "79000", stock = 4 } }
+        };
+        using var edit = await PostWithToken(client, $"{list}/Data/{product.Id}", token, JsonContent.Create(update), HttpMethod.Put);
+        edit.EnsureSuccessStatusCode();
+        var updated = (await edit.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
+        var publicLink = $"/Home/ProductDetail/{product.Id}";
+        foreach (var url in new[] { link, publicLink })
+        {
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync(url));
+            Assert.Contains("79.000đ", html);
+            Assert.Contains(update.notes.heart, html);
+        }
+
+        using var stop = await PostWithToken(client, $"{list}/Data/{product.Id}/Stop", token,
+            JsonContent.Create(new { updated.UpdatedAt }));
+        stop.EnsureSuccessStatusCode();
+        Assert.Contains($"href=\"{link}\"", await client.GetStringAsync(list));
+        Assert.Contains("id=\"product-edit\"", await client.GetStringAsync(link));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(publicLink)).StatusCode);
+    }
+
+    [Fact]
     public async Task Admin_product_api_updates_the_storefront_and_rejects_stale_inventory()
     {
         using var factory = CreateDatabaseFactory();
@@ -445,7 +509,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var create = new
         {
             sku, name = originalName, categoryId = 1, scentGroupId = 1,
-            variants = new[] { new { name = "Original variant", price = "72000", stock = 5 } }
+            variants = new[] { new { name = "Original variant", imagePath = "/images/products/defaults/CANDLE-LAV-001.png", price = "72000", stock = 5 } }
         };
         using var unauthorizedWrite = await client.PostAsJsonAsync(url, create);
         Assert.Equal(HttpStatusCode.BadRequest, unauthorizedWrite.StatusCode);
@@ -457,7 +521,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Contains(sku, await client.GetStringAsync("/Home/Products"), StringComparison.Ordinal);
         var publicDetail = await client.GetStringAsync($"/Home/ProductDetail/{created.Id}");
         Assert.Contains($"data-variant-id=\"{savedVariant.Id}\"", publicDetail, StringComparison.Ordinal);
-        Assert.Contains("/images/lumi/logo.jpg", publicDetail, StringComparison.Ordinal);
+        Assert.Contains("/images/products/defaults/CANDLE-LAV-001.png", publicDetail, StringComparison.Ordinal);
 
         using var duplicate = await PostWithToken(client, url, adminToken, JsonContent.Create(create));
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);

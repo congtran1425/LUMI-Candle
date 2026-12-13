@@ -13,11 +13,13 @@ public sealed record CustomerProduct(
     IReadOnlyList<CustomerVariant> Variants)
 {
     public string? CatalogImagePath { get; init; }
-    public string ImagePath => CatalogImagePath ?? $"~/images/lumi/{Sku}.png";
+    public string ImagePath => CatalogImagePath ?? $"~/images/products/defaults/{Sku}.png";
+    public string ScentText => ScentGroup == ScentLabel ? ScentGroup : $"{ScentGroup} · {ScentLabel}";
     public decimal BasePrice => Variants.Min(variant => variant.Price);
 }
 
-public sealed record CustomerVariant(string Name, decimal Price, int Id = 0, int Stock = int.MaxValue, bool IsActive = true);
+public sealed record CustomerVariant(string Name, decimal Price, int Id = 0, int Stock = int.MaxValue,
+    bool IsActive = true, string? ImagePath = null, bool IsCover = false);
 
 public static class CustomerCatalog
 {

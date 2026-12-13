@@ -23,6 +23,27 @@ test('transfers the exact legacy variant and merges it with the same SQL variant
     assert.deepEqual(resolveCart(quote.cart, [lavender]), quote);
 });
 
+test('refreshes an old cart image on replacement and removal without changing checkout items', () => {
+    const cart = [{ ...legacy, image: '/images/lumi/CANDLE-LAV-001.png' }];
+    const uploaded = '/media/products/' + 'a'.repeat(32) + '.webp';
+    const updated = resolveCart(cart, [{ ...lavender, image: uploaded }]);
+    assert.equal(updated.cart[0].image, uploaded);
+    const removed = resolveCart(updated.cart, [{ ...lavender, image: '/images/lumi/logo.jpg' }]);
+    assert.equal(removed.cart[0].image, '/images/lumi/logo.jpg');
+    assert.deepEqual(removed.items, updated.items);
+});
+
+test('cart keeps the selected variant photo when the product cover differs', () => {
+    const image = '/media/products/' + 'a'.repeat(32) + '.webp';
+    const cover = '/images/products/defaults/CANDLE-LAV-001.png';
+    const catalog = [{ ...lavender, image: cover,
+        variants: [{ ...lavender.variants[0], image }, lavender.variants[1]] }];
+    const quote = resolveCart([{ ...legacy, image: cover }, { ...legacy, variantId: 2 }], catalog);
+    assert.equal(quote.cart[0].image, image);
+    assert.equal(quote.cart[1].image, cover);
+    assert.deepEqual(quote.items.map(item => item.variantId), [1, 2]);
+});
+
 test('preserves an unavailable legacy variant for explicit selection', () => {
     const wood250g = { ...legacy, variant: '250g - Bấc gỗ' };
     const quote = resolveCart([legacy, wood250g], [lavender]);

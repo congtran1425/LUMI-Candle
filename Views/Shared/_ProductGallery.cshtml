@@ -1,0 +1,17 @@
+@model ProductGallery
+<div class="catalog-detail-image customer-panel customer-panel-raised customer-sticky">
+    <img id="catalog-main-image" src="@Url.Content(Model.CoverPath)" alt="@Model.Name"
+         width="576" height="720" fetchpriority="high" />
+    @if (Model.Photos.Count > 0)
+    {
+        <div class="product-thumbnails" role="group" aria-label="Ảnh theo phân loại">
+            @foreach (var photo in Model.Photos)
+            {
+                <button type="button" class="product-thumbnail" title="@photo.Name" aria-pressed="@(photo.Selected ? "true" : "false")">
+                    <img src="@Url.Content(photo.ImagePath ?? Model.CoverPath)" alt="" width="88" height="88" />
+                    <span>@photo.Name</span>
+                </button>
+            }
+        </div>
+    }
+</div>
