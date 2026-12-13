@@ -1,0 +1,46 @@
+@model IReadOnlyList<AdminRelaxArticleRow>
+@{
+    ViewData["Title"] = "Bài viết";
+}
+
+<div class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-3">
+    <p class="small text-body-secondary mb-0">@Model.Count bài viết trong Góc thư giãn</p>
+    <a class="btn lumi-btn-primary rounded-pill px-4" asp-action="Create">
+        <i class="fa-solid fa-plus me-1" aria-hidden="true"></i> Thêm bài viết
+    </a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <p class="card admin-card p-4">Chưa có bài viết. Chọn “Thêm bài viết” để bắt đầu.</p>
+}
+else
+{
+    <ul class="card admin-card list-group list-group-flush" aria-label="Danh sách bài viết">
+        @foreach (var article in Model)
+        {
+            var published = article.PublishedAt.HasValue;
+            <li class="list-group-item bg-transparent d-flex align-items-md-center justify-content-between gap-3 flex-column flex-md-row px-3 px-lg-4 py-3">
+                <div class="text-break">
+                    <a class="fw-semibold" asp-action="Edit" asp-route-id="@article.Id">@article.Title</a>
+                    @if (!string.IsNullOrEmpty(article.Category))
+                    {
+                        <p class="small text-body-secondary mb-0 mt-1">@article.Category</p>
+                    }
+                </div>
+                <div class="d-flex align-items-center flex-wrap gap-2 gap-lg-3">
+                    <span class="admin-status" data-status="@(published ? "active" : "pending")">
+                        @(published ? "Đã xuất bản" : "Bản nháp")
+                    </span>
+                    @if (published)
+                    {
+                        <a class="btn btn-sm lumi-btn-outline rounded-pill" asp-route="relax-article" asp-route-slug="@article.Slug"
+                           aria-label="Đọc bài @article.Title">Xem bài</a>
+                    }
+                    <a class="btn btn-sm lumi-btn-outline rounded-pill" asp-action="Edit" asp-route-id="@article.Id"
+                       aria-label="Chỉnh sửa bài @article.Title">Chỉnh sửa</a>
+                </div>
+            </li>
+        }
+    </ul>
+}
