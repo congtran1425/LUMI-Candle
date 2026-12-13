@@ -478,10 +478,17 @@ namespace LUMI_Candle.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<string>("ImagePath")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
+
+                    b.Property<bool>("IsCover")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -524,7 +531,9 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 1,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-LAV-001.png",
                             IsActive = true,
+                            IsCover = true,
                             Name = "150g - Bấc cotton",
                             Price = 189000m,
                             ProductId = 1,
@@ -534,7 +543,9 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 2,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-LAV-001.png",
                             IsActive = true,
+                            IsCover = false,
                             Name = "150g - Bấc gỗ",
                             Price = 209000m,
                             ProductId = 1,
@@ -544,7 +555,9 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 3,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-VAN-002.png",
                             IsActive = true,
+                            IsCover = true,
                             Name = "150g - Hũ trắng sữa",
                             Price = 179000m,
                             ProductId = 2,
@@ -554,7 +567,9 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 4,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-VAN-002.png",
                             IsActive = true,
+                            IsCover = false,
                             Name = "250g - Hũ trắng sữa",
                             Price = 259000m,
                             ProductId = 2,
@@ -564,7 +579,9 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 5,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-ROS-003.png",
                             IsActive = true,
+                            IsCover = true,
                             Name = "180g - Hũ gốm",
                             Price = 219000m,
                             ProductId = 3,
@@ -574,7 +591,9 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 6,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-CIT-004.png",
                             IsActive = true,
+                            IsCover = true,
                             Name = "150g - Bấc cotton",
                             Price = 169000m,
                             ProductId = 4,
@@ -584,7 +603,9 @@ namespace LUMI_Candle.Migrations
                         {
                             VariantId = 7,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            ImagePath = "/images/products/defaults/CANDLE-GFT-010.png",
                             IsActive = true,
+                            IsCover = true,
                             Name = "Hộp quà cơ bản",
                             Price = 399000m,
                             ProductId = 5,

@@ -1,0 +1,61 @@
+@model AdminProductsPage
+@{
+    var product = Model.Product!;
+    var variants = product.Variants.OrderByDescending(v => v.IsActive).ThenBy(AdminProductsPage.Price).ToArray();
+    var selected = variants.FirstOrDefault(v => v.IsCover) ?? variants.FirstOrDefault();
+    var gallery = new ProductGallery(product.Name, AdminProductsPage.ImageUrl(product),
+        variants.Select(v => new VariantPhoto(v.Name, v.ImagePath is null ? "~/images/lumi/logo.jpg" : "~" + v.ImagePath,
+            v == selected)).ToArray());
+    var category = Model.Catalog.Categories.Single(c => c.Id == product.CategoryId);
+    string Note(string? value) => string.IsNullOrWhiteSpace(value) ? "Chưa cập nhật" : value;
+}
+
+<nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+    <a asp-action="Products">Quản lý sản phẩm</a><span aria-hidden="true">/</span>
+    <span aria-current="page">@product.Name</span>
+</nav>
+<div class="catalog-detail" id="catalog-detail" data-product-id="@product.Id">
+    <partial name="_ProductGallery" model="gallery" />
+    <div>
+        <div class="catalog-detail-meta">
+            <span class="catalog-tag">@Model.Scents[product.ScentGroupId]</span>
+            <span class="catalog-sku">@category.Name · SKU @product.Sku</span>
+            @if (!product.IsActive || !variants.Any(v => v.IsActive))
+            {
+                <span class="product-state">Ngừng bán</span>
+            }
+        </div>
+        <h1 class="customer-title">@product.Name</h1>
+        @if (selected is not null)
+        {
+            <p id="detail-price" class="catalog-detail-price" aria-live="polite">@CustomerCatalog.FormatPrice(AdminProductsPage.Price(selected))</p>
+            <p id="detail-stock" class="customer-note" aria-live="polite">Tồn kho: @selected.Stock</p>
+        }
+        <p class="customer-intro mb-4">@Note(product.Description)</p>
+        <section class="catalog-notes" aria-labelledby="catalog-notes-title">
+            <h2 id="catalog-notes-title">Cấu trúc tầng hương đặc trưng</h2>
+            <ul class="list-unstyled mb-0">
+                <li><strong>Hương đầu (Top)</strong> · @Note(product.Notes.Top)</li>
+                <li><strong>Hương giữa (Heart)</strong> · @Note(product.Notes.Heart)</li>
+                <li><strong>Hương cuối (Base)</strong> · @Note(product.Notes.Base)</li>
+            </ul>
+        </section>
+        <fieldset>
+            <legend class="catalog-option-label">Chọn phân loại</legend>
+            <div id="catalog-variants" class="catalog-variants">
+                @foreach (var variant in variants)
+                {
+                    <button type="button" class="customer-chip" data-variant-id="@variant.Id"
+                            data-price="@variant.Price" data-stock="@variant.Stock"
+                            aria-pressed="@(variant == selected ? "true" : "false")">
+                        @variant.Name@(!variant.IsActive ? " · Ngừng bán" : variant.Stock == 0 ? " · Hết hàng" : "")
+                    </button>
+                }
+            </div>
+        </fieldset>
+        <button type="button" id="product-edit" class="customer-button w-100"
+                data-bs-toggle="modal" data-bs-target="#product-modal">
+            <i class="fa-solid fa-pen" aria-hidden="true"></i> Chỉnh sửa
+        </button>
+    </div>
+</div>

@@ -33,6 +33,17 @@ test('refreshes an old cart image on replacement and removal without changing ch
     assert.deepEqual(removed.items, updated.items);
 });
 
+test('cart keeps the selected variant photo when the product cover differs', () => {
+    const image = '/media/products/' + 'a'.repeat(32) + '.webp';
+    const cover = '/images/products/defaults/CANDLE-LAV-001.png';
+    const catalog = [{ ...lavender, image: cover,
+        variants: [{ ...lavender.variants[0], image }, lavender.variants[1]] }];
+    const quote = resolveCart([{ ...legacy, image: cover }, { ...legacy, variantId: 2 }], catalog);
+    assert.equal(quote.cart[0].image, image);
+    assert.equal(quote.cart[1].image, cover);
+    assert.deepEqual(quote.items.map(item => item.variantId), [1, 2]);
+});
+
 test('preserves an unavailable legacy variant for explicit selection', () => {
     const wood250g = { ...legacy, variant: '250g - Bấc gỗ' };
     const quote = resolveCart([legacy, wood250g], [lavender]);

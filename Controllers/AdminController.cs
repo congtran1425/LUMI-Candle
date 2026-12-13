@@ -22,6 +22,7 @@ public sealed class AdminController(
     IAdminOrderQueryService orderQueries,
     IOrderService orderService,
     ICatalogService catalog,
+    ProductImageLibrary library,
     AdminDashboardQueryService dashboard,
     ILogger<AdminController> logger,
     CustomerCommunicationStore communications,
@@ -102,23 +103,60 @@ public sealed class AdminController(
         View(await communications.GetInboxAsync(cancellationToken));
 
     [HttpGet("Products")]
-    public IActionResult Products() => View();
+    public async Task<IActionResult> Products(CancellationToken cancellationToken) =>
+        View(new AdminProductsPage(await catalog.GetAdminCatalogAsync(cancellationToken)));
+
+    [HttpGet("Products/{id:int}")]
+    public async Task<IActionResult> ProductDetail(int id, CancellationToken cancellationToken)
+    {
+        var data = await catalog.GetAdminCatalogAsync(cancellationToken, id);
+        return data.Products.SingleOrDefault() is { } product
+            ? View("Products", new AdminProductsPage(data, product))
+            : NotFound();
+    }
 
     [HttpGet("Products/Data")]
     public async Task<IActionResult> ProductsData(CancellationToken cancellationToken) =>
         Ok(await catalog.GetAdminCatalogAsync(cancellationToken));
 
+    [HttpGet("Products/Images")]
+    public Task<IActionResult> ProductImages(CancellationToken cancellationToken) =>
+        ProductOperationAsync(() => library.ListAsync(cancellationToken));
+
+    [HttpPost("Products/Images")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ProductImageStore.MaxBytes + 256 * 1024)]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> UploadProductImage([FromForm] IFormFile? image, CancellationToken cancellationToken) =>
+        ProductOperationAsync(async () =>
+        {
+            if (Request.Form.Files.Count != 1 || image is null)
+                throw new ArgumentException("Vui lòng chọn đúng một ảnh sản phẩm.");
+            var path = await library.SaveAsync(image, cancellationToken);
+            return new { path };
+        });
+
+    [HttpDelete("Products/Images/{key:guid}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteProductImage(Guid key, CancellationToken cancellationToken)
+    {
+        var result = await ProductOperationAsync(() => library.DeleteAsync(key, cancellationToken));
+        return result is OkObjectResult { Value: false }
+            ? Conflict(new { message = "Ảnh đang được sử dụng. Hãy thay hoặc gỡ ảnh trên các biến thể trước." })
+            : result;
+    }
+
     [HttpPost("Products/Data")]
     [Consumes("application/json")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> CreateProduct([FromBody] SaveAdminProductRequest request, CancellationToken cancellationToken) =>
-        WriteProductAsync(() => catalog.CreateAdminProductAsync(request, cancellationToken));
+        ProductOperationAsync(() => catalog.CreateAdminProductAsync(request, cancellationToken));
 
     [HttpPut("Products/Data/{id:int}")]
     [Consumes("application/json")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> UpdateProduct(int id, [FromBody] SaveAdminProductRequest request, CancellationToken cancellationToken) =>
-        WriteProductAsync(() => catalog.UpdateAdminProductAsync(id, request, cancellationToken));
+        ProductOperationAsync(() => catalog.UpdateAdminProductAsync(id, request, cancellationToken));
 
     [HttpPost("Products/Data")]
     [HttpPut("Products/Data/{id:int}")]
@@ -131,7 +169,7 @@ public sealed class AdminController(
         if (Request.Form.Files.Count != 1 || request.Image is null || request.RemoveImage)
             ModelState.AddModelError(nameof(request.Image), "Vui lòng chọn đúng một ảnh sản phẩm.");
 
-        return WriteProductAsync(() => id.HasValue
+        return ProductOperationAsync(() => id.HasValue
             ? catalog.UpdateAdminProductAsync(id.Value, request, cancellationToken)
             : catalog.CreateAdminProductAsync(request, cancellationToken));
     }
@@ -139,16 +177,16 @@ public sealed class AdminController(
     [HttpPost("Products/Data/{id:int}/Stop")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> StopProduct(int id, [FromBody] StopAdminProductRequest request, CancellationToken cancellationToken) =>
-        WriteProductAsync(() => catalog.StopSellingAsync(id, request.UpdatedAt, cancellationToken));
+        ProductOperationAsync(() => catalog.StopSellingAsync(id, request.UpdatedAt, cancellationToken));
 
-    private async Task<IActionResult> WriteProductAsync(Func<Task<AdminCatalogProduct>> write)
+    private async Task<IActionResult> ProductOperationAsync<T>(Func<Task<T>> operation)
     {
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
         try
         {
-            return Ok(await write());
+            return Ok(await operation());
         }
         catch (KeyNotFoundException exception)
         {
@@ -170,6 +208,10 @@ public sealed class AdminController(
                 code = "catalog_changed",
                 message = "Sản phẩm hoặc biến thể vừa thay đổi. Hãy tải dữ liệu mới trước khi lưu lại."
             });
+        }
+        catch (SqlException exception) when (exception.Number == 51011)
+        {
+            return Conflict(new { message = "Thư viện ảnh đang bận. Vui lòng thử lại." });
         }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
         {

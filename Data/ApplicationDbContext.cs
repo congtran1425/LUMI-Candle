@@ -118,6 +118,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         });
         entity.HasKey(x => x.VariantId);
         entity.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        entity.Property(x => x.ImagePath).HasMaxLength(512);
         entity.HasIndex(x => new { x.ProductId, x.Name }).IsUnique();
         entity.Property(x => x.Price).HasPrecision(18, 0);
         entity.Property(x => x.IsActive).HasDefaultValue(true);
@@ -224,12 +225,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             new Product { ProductId = 4, CategoryId = 1, ScentGroupId = 4, SKU = "CANDLE-CIT-004", Name = "Sunny Yuzu & Bergamot", Description = "Nến thơm thanh mát từ yuzu", TopNotes = "Yuzu, chanh vàng", HeartNotes = "Cam Bergamot", BaseNotes = "Trà xanh", ImagePath = "/images/products/defaults/CANDLE-CIT-004.png", IsActive = true, CreatedAt = timestamp },
             new Product { ProductId = 5, CategoryId = 2, ScentGroupId = 5, SKU = "CANDLE-GFT-010", Name = "Discovery Mini Gift Set", Description = "Bộ quà tặng bốn mùi hương", TopNotes = "Hỗn hợp hương", HeartNotes = "Sáp đậu nành", BaseNotes = "Hương thơm dịu nhẹ", ImagePath = "/images/products/defaults/CANDLE-GFT-010.png", IsActive = true, CreatedAt = timestamp });
         modelBuilder.Entity<ProductVariant>().HasData(
-            new ProductVariant { VariantId = 1, ProductId = 1, Name = "150g - Bấc cotton", Price = 189000, Stock = 20, IsActive = true, CreatedAt = timestamp },
-            new ProductVariant { VariantId = 2, ProductId = 1, Name = "150g - Bấc gỗ", Price = 209000, Stock = 15, IsActive = true, CreatedAt = timestamp },
-            new ProductVariant { VariantId = 3, ProductId = 2, Name = "150g - Hũ trắng sữa", Price = 179000, Stock = 20, IsActive = true, CreatedAt = timestamp },
-            new ProductVariant { VariantId = 4, ProductId = 2, Name = "250g - Hũ trắng sữa", Price = 259000, Stock = 12, IsActive = true, CreatedAt = timestamp },
-            new ProductVariant { VariantId = 5, ProductId = 3, Name = "180g - Hũ gốm", Price = 219000, Stock = 10, IsActive = true, CreatedAt = timestamp },
-            new ProductVariant { VariantId = 6, ProductId = 4, Name = "150g - Bấc cotton", Price = 169000, Stock = 18, IsActive = true, CreatedAt = timestamp },
-            new ProductVariant { VariantId = 7, ProductId = 5, Name = "Hộp quà cơ bản", Price = 399000, Stock = 8, IsActive = true, CreatedAt = timestamp });
+            new ProductVariant { VariantId = 1, ProductId = 1, ImagePath = "/images/products/defaults/CANDLE-LAV-001.png", IsCover = true, Name = "150g - Bấc cotton", Price = 189000, Stock = 20, IsActive = true, CreatedAt = timestamp },
+            new ProductVariant { VariantId = 2, ProductId = 1, ImagePath = "/images/products/defaults/CANDLE-LAV-001.png", IsCover = false, Name = "150g - Bấc gỗ", Price = 209000, Stock = 15, IsActive = true, CreatedAt = timestamp },
+            new ProductVariant { VariantId = 3, ProductId = 2, ImagePath = "/images/products/defaults/CANDLE-VAN-002.png", IsCover = true, Name = "150g - Hũ trắng sữa", Price = 179000, Stock = 20, IsActive = true, CreatedAt = timestamp },
+            new ProductVariant { VariantId = 4, ProductId = 2, ImagePath = "/images/products/defaults/CANDLE-VAN-002.png", IsCover = false, Name = "250g - Hũ trắng sữa", Price = 259000, Stock = 12, IsActive = true, CreatedAt = timestamp },
+            new ProductVariant { VariantId = 5, ProductId = 3, ImagePath = "/images/products/defaults/CANDLE-ROS-003.png", IsCover = true, Name = "180g - Hũ gốm", Price = 219000, Stock = 10, IsActive = true, CreatedAt = timestamp },
+            new ProductVariant { VariantId = 6, ProductId = 4, ImagePath = "/images/products/defaults/CANDLE-CIT-004.png", IsCover = true, Name = "150g - Bấc cotton", Price = 169000, Stock = 18, IsActive = true, CreatedAt = timestamp },
+            new ProductVariant { VariantId = 7, ProductId = 5, ImagePath = "/images/products/defaults/CANDLE-GFT-010.png", IsCover = true, Name = "Hộp quà cơ bản", Price = 399000, Stock = 8, IsActive = true, CreatedAt = timestamp });
     }
 }

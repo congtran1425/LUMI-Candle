@@ -250,6 +250,7 @@ namespace LUMI_Candle.Controllers
                 {
                     variant.Id,
                     variant.Name,
+                    Image = Url.Content(variant.ImagePath ?? product.ImagePath),
                     Price = variant.Price.ToString("0", CultureInfo.InvariantCulture),
                     variant.Stock
                 })

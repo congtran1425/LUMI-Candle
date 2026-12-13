@@ -3,7 +3,7 @@ export { formatPrice } from '../store-api.js';
 const storageKey = 'lumi-customer-v1';
 const legacyCartKey = 'candle_cart';
 const appPath = new URL('../../', import.meta.url).pathname;
-const productImage = /^(?:media\/products\/[a-f0-9]{32}\.webp|images\/products\/defaults\/CANDLE-[A-Z]+-\d{3}\.png|images\/lumi\/logo\.jpg)$/;
+const productImage = /^(?:media\/products\/[a-f0-9]{32}\.webp|images\/products\/defaults\/(?:[A-Za-z0-9._~-]|%(?!2[Ff]|5[Cc])[a-fA-F0-9]{2})+\.(?:png|jpe?g|webp)|images\/lumi\/logo\.jpg)$/i;
 const skuPattern = /^CANDLE-[A-Z]+-\d{3}$/;
 const cartChanged = 'lumi-cart-changed';
 let cartChanges = Promise.resolve();

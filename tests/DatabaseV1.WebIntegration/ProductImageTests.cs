@@ -12,7 +12,7 @@ namespace LUMI_Candle.WebIntegrationTests;
 public sealed partial class CustomerAdminDatabaseFlowTests
 {
     [Fact]
-    public async Task Admin_manages_one_product_photo_without_losing_it_on_failed_writes()
+    public async Task Legacy_upload_remains_available_in_library_after_a_variant_changes_its_photo()
     {
         var directory = Directory.CreateTempSubdirectory("lumi-image-test-");
         try
@@ -37,6 +37,9 @@ public sealed partial class CustomerAdminDatabaseFlowTests
                     { new StringContent("Photo test"), "name" },
                     { new StringContent("1"), "categoryId" },
                     { new StringContent("1"), "scentGroupId" },
+                    { new StringContent("Bergamot"), "notes.top" },
+                    { new StringContent("Lavender"), "notes.heart" },
+                    { new StringContent("Amber"), "notes.base" },
                     { new ByteArrayContent(bytes), "image", filename }
                 };
                 if (product is null)
@@ -89,11 +92,12 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             var updated = (await replaced.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
             Assert.NotNull(updated.ImagePath);
             Assert.NotEqual(product.ImagePath, updated.ImagePath);
-            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(product.ImagePath)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(product.ImagePath)).StatusCode);
             Assert.Contains(updated.ImagePath, await client.GetStringAsync("/Home/Products"));
             using var stale = await PostWithToken(client, editUrl, token, Photo(png, product), HttpMethod.Put);
             Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-            Assert.Equal(Path.GetFileName(updated.ImagePath), Assert.Single(directory.GetFiles()).Name);
+            Assert.Equal(2, directory.GetFiles().Length);
+            Assert.True(File.Exists(Path.Combine(directory.FullName, Path.GetFileName(updated.ImagePath))));
 
             var edit = Photo(png, updated);
             var variant = Assert.Single(updated.Variants);
@@ -117,12 +121,109 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             kept.EnsureSuccessStatusCode();
             var renamed = (await kept.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
             Assert.Equal(updated.ImagePath, renamed.ImagePath);
+            Assert.Equal("Bergamot", renamed.Notes.Top);
+            Assert.Equal("Lavender", renamed.Notes.Heart);
+            Assert.Equal("Amber", renamed.Notes.Base);
+            Assert.Contains(updated.ImagePath, await client.GetStringAsync($"/Admin/Products/{updated.Id}"));
             using var removed = await PostWithToken(client, editUrl, token, Edit(renamed, true), HttpMethod.Put);
-            removed.EnsureSuccessStatusCode();
-            Assert.Null((await removed.Content.ReadFromJsonAsync<AdminCatalogProduct>())!.ImagePath);
-            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(updated.ImagePath)).StatusCode);
-            Assert.DoesNotContain(updated.ImagePath!, await client.GetStringAsync(detailUrl));
-            Assert.Empty(directory.GetFiles());
+            Assert.Equal(HttpStatusCode.BadRequest, removed.StatusCode);
+            Assert.Contains(updated.ImagePath, await client.GetStringAsync(detailUrl));
+            Assert.Equal(3, directory.GetFiles().Length);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Variant_library_requires_real_product_images_and_protects_shared_files()
+    {
+        var directory = Directory.CreateTempSubdirectory("lumi-variant-test-");
+        try
+        {
+            using var original = CreateDatabaseFactory();
+            using var factory = original.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration(
+                (_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ProductImages:Directory"] = directory.FullName
+                })));
+            using var client = factory.CreateClient();
+            const string library = "/Admin/Products/Images";
+            const string products = "/Admin/Products/Data";
+            const string bundled = "/images/products/defaults/CANDLE-LAV-001.png";
+            var token = ReadAntiforgeryToken(await client.GetStringAsync("/Admin/Products"));
+            var root = factory.Services.GetRequiredService<IWebHostEnvironment>().WebRootPath;
+            var png = await File.ReadAllBytesAsync(Path.Combine(root, bundled.TrimStart('/')));
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "unrelated.webp"), "keep");
+            using var response = await PostWithToken(client, library, token, new MultipartFormDataContent
+            {
+                { new ByteArrayContent(png), "image", "flower.png" }
+            });
+            response.EnsureSuccessStatusCode();
+            var entries = (await client.GetFromJsonAsync<ProductImageEntry[]>(library))!;
+            Assert.Contains(entries, e => e.Path == bundled && e.UploadId is null);
+            Assert.DoesNotContain(entries, e => e.Path.Contains("/lumi/") || e.Path.Contains("unrelated"));
+            var upload = Assert.Single(entries, e => e.UploadId.HasValue);
+            Assert.False(upload.InUse);
+            var delete = $"{library}/{upload.UploadId}";
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.DeleteAsync(delete)).StatusCode);
+
+            var sku = $"GALLERY-{Guid.NewGuid():N}";
+            JsonContent Create(string? photo, bool twoCovers = false) => JsonContent.Create(new
+            {
+                sku, name = "Gallery", categoryId = 1, scentGroupId = 1,
+                variants = new[]
+                {
+                    new { name = "A", price = "80000", stock = 1, imagePath = photo, isCover = twoCovers },
+                    new { name = "B", price = "90000", stock = 8, imagePath = (string?)upload.Path, isCover = true }
+                }
+            });
+            foreach (var invalid in new string?[] { null, "/images/lumi/logo.jpg", "/media/products/missing.webp" })
+            {
+                using var rejected = await PostWithToken(client, products, token, Create(invalid));
+                Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            }
+            using var duplicate = await PostWithToken(client, products, token, Create(bundled, true));
+            Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+            using var create = await PostWithToken(client, products, token, Create(upload.Path));
+            create.EnsureSuccessStatusCode();
+            var product = (await create.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
+            var editUrl = $"{products}/{product.Id}";
+            var detailUrl = $"/Home/ProductDetail/{product.Id}";
+            Assert.Equal("B", Assert.Single(product.Variants, v => v.IsCover).Name);
+            Assert.All(product.Variants, v => Assert.Equal(upload.Path, v.ImagePath));
+            Assert.Contains("90.000", await client.GetStringAsync(detailUrl));
+            Assert.True((await client.GetFromJsonAsync<ProductImageEntry[]>(library))!.Single(e => e.UploadId.HasValue).InUse);
+            using var stillShared = await PostWithToken(client, delete, token, method: HttpMethod.Delete);
+            Assert.Equal(HttpStatusCode.Conflict, stillShared.StatusCode);
+
+            JsonContent Edit(AdminCatalogProduct current, bool remove = false) => JsonContent.Create(new
+            {
+                sku, current.Name, current.CategoryId, current.ScentGroupId, current.UpdatedAt,
+                variants = current.Variants.Select(v => new
+                {
+                    v.Id, v.Name, v.Price, v.RowVersion, isActive = v.Name == "A", isCover = v.Name == "A",
+                    imagePath = v.Name == "A" ? bundled : null, removeImage = v.Name == "B" && remove
+                })
+            });
+            using var swap = await PostWithToken(client, editUrl, token, Edit(product), HttpMethod.Put);
+            swap.EnsureSuccessStatusCode();
+            var updated = (await swap.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
+            Assert.Equal(bundled, updated.ImagePath);
+            Assert.DoesNotContain(upload.Path, await client.GetStringAsync(detailUrl));
+            Assert.Contains(upload.Path, await client.GetStringAsync($"/Admin/Products/{product.Id}"));
+            using var stillReferenced = await PostWithToken(client, delete, token, method: HttpMethod.Delete);
+            Assert.Equal(HttpStatusCode.Conflict, stillReferenced.StatusCode);
+            using var stale = await PostWithToken(client, editUrl, token, Edit(product, true), HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+            using var detach = await PostWithToken(client, editUrl, token, Edit(updated, true), HttpMethod.Put);
+            detach.EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(upload.Path)).StatusCode);
+            using var deleted = await PostWithToken(client, delete, token, method: HttpMethod.Delete);
+            deleted.EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(upload.Path)).StatusCode);
+            Assert.Equal("unrelated.webp", Assert.Single(directory.GetFiles()).Name);
         }
         finally
         {

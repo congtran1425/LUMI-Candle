@@ -1,6 +1,9 @@
 @model CustomerProduct
 @{
     ViewData["Title"] = Model.Name;
+    var selected = Model.Variants.FirstOrDefault(v => v.IsCover) ?? Model.Variants[0];
+    var gallery = new ProductGallery(Model.Name, Model.ImagePath,
+        Model.Variants.Select(v => new VariantPhoto(v.Name, v.ImagePath, v == selected)).ToArray());
 }
 
 @section Styles {
@@ -18,19 +21,17 @@
 
         <div class="catalog-detail" id="catalog-detail" data-product-id="@Model.Id"
              data-product-sku="@Model.Sku" data-product-name="@Model.Name">
-            <div class="catalog-detail-image customer-panel customer-panel-raised customer-sticky">
-                <img src="@Url.Content(Model.ImagePath)" alt="@Model.Name" width="576" height="576" fetchpriority="high" />
-            </div>
+            <partial name="_ProductGallery" model="gallery" />
             <div>
                 <div class="catalog-detail-meta">
-                    <span class="catalog-tag">@Model.ScentGroup · @Model.ScentLabel</span>
+                    <span class="catalog-tag">@Model.ScentText</span>
                     <span class="catalog-sku">SKU @Model.Sku</span>
                 </div>
                 <h1 class="customer-title">@Model.Name</h1>
-                <p id="detail-price" class="catalog-detail-price" aria-live="polite">@CustomerCatalog.FormatPrice(Model.Variants[0].Price)</p>
-                @if (Model.Variants[0].Id > 0)
+                <p id="detail-price" class="catalog-detail-price" aria-live="polite">@CustomerCatalog.FormatPrice(selected.Price)</p>
+                @if (selected.Id > 0)
                 {
-                    <p id="detail-stock" class="customer-note" aria-live="polite">Tồn kho: @Model.Variants[0].Stock</p>
+                    <p id="detail-stock" class="customer-note" aria-live="polite">Tồn kho: @selected.Stock</p>
                 }
                 <p class="customer-intro mb-4">@Model.Description</p>
 
@@ -46,12 +47,13 @@
                 <fieldset id="catalog-options" disabled>
                     <legend class="catalog-option-label">Chọn phân loại</legend>
                     <div id="catalog-variants" class="catalog-variants">
-                        @for (var index = 0; index < Model.Variants.Count; index++)
+                        @foreach (var variant in Model.Variants)
                         {
-                            var variant = Model.Variants[index];
                             <button type="button" class="customer-chip" data-variant-id="@variant.Id" data-variant="@variant.Name"
                                     data-price="@variant.Price.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" data-stock="@variant.Stock"
-                                    aria-pressed="@(index == 0 ? "true" : "false")" disabled="@(!variant.IsActive || variant.Stock == 0)">@variant.Name</button>
+                                    aria-pressed="@(variant == selected ? "true" : "false")" disabled="@(!variant.IsActive)">
+                                @variant.Name@(variant.Stock == 0 ? " · Hết hàng" : "")
+                            </button>
                         }
                     </div>
                     <span id="detail-quantity-label" class="catalog-option-label">Số lượng</span>

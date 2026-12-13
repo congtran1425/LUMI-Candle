@@ -3,30 +3,79 @@ using SkiaSharp;
 
 namespace LUMI_Candle.Services;
 
-public sealed class ProductImageStore(string directory, ILogger<ProductImageStore> logger)
+public sealed class ProductImageStore(string directory, string? bundledDirectory = null)
 {
     public const int MaxBytes = 5 * 1024 * 1024;
     private const int MaxSide = 1600;
     private const string UploadPrefix = "/media/products/";
     private const string Defaults = "/images/products/defaults/";
     private const string Legacy = "/images/lumi/";
-    private static readonly HashSet<string> BundledFiles = CustomerCatalog.Products
-        .Select(product => $"{product.Sku}.png").ToHashSet(StringComparer.Ordinal);
+    private volatile Dictionary<string, string> bundled = BundledFiles(bundledDirectory);
+
+    // Only direct children of the product asset folder can be picked from wwwroot.
+    private static Dictionary<string, string> BundledFiles(string? folder)
+    {
+        if (folder is null)
+            return CustomerCatalog.Products.Select(product => $"{product.Sku}.png").ToDictionary(Uri.EscapeDataString);
+        if (!Directory.Exists(folder)) return [];
+        return new DirectoryInfo(folder).EnumerateFiles()
+            .Where(file => !file.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
+                file.Extension.ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp")
+            .Select(file => file.Name)
+            .ToDictionary(Uri.EscapeDataString, StringComparer.Ordinal);
+    }
+
+    public IEnumerable<(string Path, string Name, Guid? UploadId)> ListImages()
+    {
+        bundled = BundledFiles(bundledDirectory);
+        foreach (var (file, name) in bundled.OrderBy(entry => entry.Value, StringComparer.Ordinal))
+            yield return (Defaults + file, name, null);
+
+        if (!Directory.Exists(directory)) yield break;
+        foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*.webp").OrderByDescending(x => x.LastWriteTimeUtc))
+        {
+            var path = UploadPrefix + file.Name;
+            if (TryUpload(path, out var key) && IsRegularFile(file.FullName))
+                yield return (path, file.Name, key);
+        }
+    }
+
+    // Files copied to the product folder after publish are absent from the static asset manifest.
+    public IResult OpenBundled(string fileName)
+    {
+        if (bundledDirectory is null || !bundled.TryGetValue(Uri.EscapeDataString(fileName), out var name))
+            return Results.NotFound();
+        var path = Path.Combine(bundledDirectory, name);
+        if (!IsRegularFile(path)) return Results.NotFound();
+        var contentType = Path.GetExtension(name).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "image/jpeg"
+        };
+        return Results.File(path, contentType);
+    }
+
+    private static bool IsRegularFile(string path) =>
+        File.Exists(path) && !new FileInfo(path).Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     public string? Resolve(string? path)
     {
         if (string.IsNullOrEmpty(path)) return null;
         if (TryUpload(path, out var key))
-            return File.Exists(FilePath(key)) ? path : null;
+            return IsRegularFile(FilePath(key)) ? path : null;
 
         // The previous seed URLs may still be present while the database is being upgraded.
         var filename = path.StartsWith(Defaults, StringComparison.Ordinal) ? path[Defaults.Length..]
             : path.StartsWith(Legacy, StringComparison.Ordinal) ? path[Legacy.Length..] : null;
-        return filename is not null && BundledFiles.Contains(filename) ? Defaults + filename : null;
+        return filename is not null && bundled.TryGetValue(filename, out var name)
+            && (bundledDirectory is null || IsRegularFile(Path.Combine(bundledDirectory, name)))
+            ? Defaults + filename : null;
     }
 
     public IResult Open(Guid key)
     {
+        if (!IsRegularFile(FilePath(key))) return Results.NotFound();
         try
         {
             var stream = new FileStream(FilePath(key), FileMode.Open, FileAccess.Read,
@@ -65,18 +114,20 @@ public sealed class ProductImageStore(string directory, ILogger<ProductImageStor
         cancellationToken.ThrowIfCancellationRequested();
         using var encoded = Encode(bitmap, codec.EncodedOrigin);
         var key = Guid.NewGuid();
-        var url = $"{UploadPrefix}{key:N}.webp";
+        var url = UploadUrl(key);
         Directory.CreateDirectory(directory);
-        var output = new FileStream(FilePath(key), FileMode.CreateNew, FileAccess.Write, FileShare.None,
+        var tempPath = FilePath(key) + ".tmp";
+        var output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
             81920, FileOptions.Asynchronous);
         try
         {
             await using (output)
                 await output.WriteAsync(encoded.ToArray(), cancellationToken);
+            File.Move(tempPath, FilePath(key));
         }
         catch
         {
-            DeleteUpload(url);
+            File.Delete(tempPath);
             throw;
         }
         return url;
@@ -109,29 +160,23 @@ public sealed class ProductImageStore(string directory, ILogger<ProductImageStor
         return result.Encode(SKEncodedImageFormat.Webp, 90);
     }
 
-    public static bool IsUpload(string? path) => TryUpload(path, out _);
+    public static string UploadUrl(Guid key) => $"{UploadPrefix}{key:N}.webp";
 
-    public void DeleteUpload(string? path)
+    public void Delete(Guid key)
     {
-        if (!TryUpload(path, out var key)) return;
-        try
-        {
-            File.Delete(FilePath(key));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "Could not remove unused product image {Key}", key);
-        }
+        if (!IsRegularFile(FilePath(key))) throw new KeyNotFoundException("Không tìm thấy ảnh đã tải lên.");
+        File.Delete(FilePath(key));
     }
 
     private string FilePath(Guid key) => Path.Combine(directory, $"{key:N}.webp");
 
-    private static bool TryUpload(string? path, out Guid key)
+    internal static bool TryUpload(string? path, out Guid key)
     {
         key = default;
         return path is not null && path.Length == UploadPrefix.Length + 32 + 5
             && path.StartsWith(UploadPrefix, StringComparison.Ordinal)
             && path.EndsWith(".webp", StringComparison.Ordinal)
-            && Guid.TryParseExact(path.AsSpan(UploadPrefix.Length, 32), "N", out key);
+            && Guid.TryParseExact(path.AsSpan(UploadPrefix.Length, 32), "N", out key)
+            && path == UploadUrl(key);
     }
 }

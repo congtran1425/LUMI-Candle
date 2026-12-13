@@ -77,7 +77,7 @@ export function cartLineForVariant(line, product, variant) {
         id: product.id,
         variantId: variant.id,
         sku: product.sku,
-        image: product.image ?? line.image,
+        image: variant.image ?? product.image ?? line.image,
         name: product.name,
         variant: variant.name,
         price: variant.price,

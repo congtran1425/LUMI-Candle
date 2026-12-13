@@ -1,184 +1,92 @@
+@model AdminProductsPage
 @{
-    ViewData["Title"] = "Quản lý sản phẩm";
-    var stats = new (string Label, string Id, string Icon)[]
-    {
-        ("Tổng sản phẩm", "products-total", "fa-box-open"),
-        ("Đang bán", "products-active", "fa-tags"),
-        ("Nhóm hương", "products-categories", "fa-layer-group")
-    };
+    var product = Model.Product;
+    ViewData["Title"] = product?.Name ?? "Quản lý sản phẩm";
 }
 
-<partial name="_Stats" model="stats" />
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/catalog.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin-products.css" asp-append-version="true" />
+}
 
-<section class="card admin-card rounded-3" aria-labelledby="products-title">
-    <div class="card-body p-3 p-md-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h2 id="products-title" class="admin-section-title mb-0">Danh sách sản phẩm</h2>
-            <button id="product-add" class="btn lumi-btn-primary rounded-3" type="button"
-                    data-bs-toggle="modal" data-bs-target="#product-modal" disabled>
-                <i class="fa-solid fa-plus me-1" aria-hidden="true"></i> Thêm sản phẩm
-            </button>
-        </div>
-        <div class="row g-2 mb-3">
-            <div class="col-12 col-sm">
-                <label class="visually-hidden" for="product-search">Tìm mã hoặc tên sản phẩm</label>
-                <input class="form-control" id="product-search" type="search" placeholder="Tìm mã hoặc tên sản phẩm…" />
+<div class="lumi-customer-page admin-products">
+    @if (product is null)
+    {
+        <header class="product-heading">
+            <h1 class="admin-title">Quản lý sản phẩm</h1>
+            <div class="product-actions d-flex gap-2">
+                <button type="button" class="customer-button customer-button-outline product-filter-toggle"
+                        data-bs-toggle="collapse" data-bs-target="#product-tools" aria-expanded="false"
+                        aria-controls="product-tools" aria-label="Tìm và lọc sản phẩm" title="Tìm và lọc sản phẩm">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                </button>
+                <button type="button" id="product-library-open" class="customer-button customer-button-outline"
+                        data-bs-toggle="modal" data-bs-target="#product-modal" title="Thư viện ảnh" aria-label="Thư viện ảnh">
+                    <i class="fa-regular fa-images" aria-hidden="true"></i> <span class="d-none d-md-inline">Thư viện ảnh</span>
+                </button>
+                <button type="button" id="product-add" class="customer-button"
+                        data-bs-toggle="modal" data-bs-target="#product-modal">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm sản phẩm
+                </button>
             </div>
-            <div class="col-12 col-sm-5 col-lg-4">
-                <label class="visually-hidden" for="product-filter">Lọc theo nhóm hương</label>
-                <select class="form-select" id="product-filter">
+        </header>
+        <div id="product-tools" class="collapse">
+            <div class="catalog-toolbar pb-4">
+                <input id="product-search" type="search" class="form-control customer-control catalog-search"
+                       aria-label="Tìm theo mã hoặc tên sản phẩm" placeholder="Tìm theo mã hoặc tên sản phẩm" />
+                <select id="product-filter" class="form-select customer-control" aria-label="Lọc theo nhóm hương">
                     <option value="">Tất cả nhóm hương</option>
+                    @foreach (var group in Model.Catalog.ScentGroups)
+                    {
+                        <option value="@group.Id">@group.Name</option>
+                    }
                 </select>
             </div>
         </div>
-        <p id="product-feedback" class="admin-feedback small" role="status"></p>
-        <p class="d-sm-none small text-body-secondary mb-2">Vuốt ngang bảng để xem thêm cột.</p>
-        <div class="table-responsive" role="region" aria-label="Bảng sản phẩm" tabindex="0">
-            <table class="table table-hover align-middle admin-table mb-0">
-                <thead>
-                    <tr>
-                        <th scope="col">Mã sản phẩm</th>
-                        <th scope="col">Tên sản phẩm</th>
-                        <th scope="col">Nhóm hương</th>
-                        <th scope="col" class="text-end">Giá bán</th>
-                        <th scope="col" class="text-end">Tồn kho</th>
-                        <th scope="col">Trạng thái</th>
-                        <th scope="col">Thao tác</th>
-                    </tr>
-                </thead>
-                <tbody id="product-table-body"></tbody>
-            </table>
-        </div>
-        <p id="product-count" class="small text-body-secondary mt-3 mb-0" role="status"></p>
-    </div>
-</section>
-
-<div id="product-modal" class="modal fade" tabindex="-1" aria-labelledby="product-modal-title" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <form id="product-form" class="modal-content" data-url="@Url.Action("ProductsData")" data-root="@Url.Content("~/")">
-            @Html.AntiForgeryToken()
-            <div class="modal-header">
-                <h2 id="product-modal-title" class="admin-section-title mb-0">Thêm sản phẩm</h2>
-                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Đóng"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row g-3">
-                    <div class="col-12">
-                        <div class="product-photo-editor d-flex align-items-center gap-3">
-                            <div class="product-photo-preview flex-shrink-0">
-                                <span id="product-photo-empty" class="small">Chưa có ảnh</span>
-                                <img id="product-photo-preview" alt="Ảnh sản phẩm" hidden />
+        @if (Model.Catalog.Products.Count == 0)
+        {
+            <p class="customer-panel text-center">Chưa có sản phẩm nào. Chọn “Thêm sản phẩm” để tạo sản phẩm đầu tiên.</p>
+        }
+        else
+        {
+            <div id="catalog-grid" class="catalog-grid">
+                @foreach (var item in Model.Catalog.Products)
+                {
+                    var active = item.Variants.Where(v => v.IsActive).ToArray();
+                    var priced = active.Length > 0 ? active : item.Variants;
+                    var stopped = !item.IsActive || active.Length == 0;
+                    var price = priced.Count == 0 ? "Chưa có giá" : "Từ " + CustomerCatalog.FormatPrice(priced.Min(AdminProductsPage.Price));
+                    <article class="catalog-card" data-product-id="@item.Id" data-scent-id="@item.ScentGroupId"
+                             data-search="@item.Sku @item.Name">
+                        <a class="catalog-card-link" asp-action="ProductDetail" asp-route-id="@item.Id">
+                            <div class="catalog-image">
+                                <img src="@Url.Content(AdminProductsPage.ImageUrl(item))" alt="" loading="lazy" width="400" height="500" />
+                                @if (stopped || !active.Any(v => v.Stock > 0))
+                                {
+                                    <span class="product-state">@(stopped ? "Ngừng bán" : "Hết hàng")</span>
+                                }
                             </div>
-                            <div>
-                                <div class="small fw-semibold">Ảnh sản phẩm</div>
-                                <div id="product-photo-hint" class="small text-body-secondary mb-2">JPG, PNG hoặc WebP, tối đa 5&nbsp;MB.</div>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <input id="product-photo" class="visually-hidden" type="file" name="image"
-                                           accept=".jpg,.jpeg,.png,.webp" aria-describedby="product-photo-hint product-photo-status" />
-                                    <label for="product-photo" class="btn lumi-btn-outline btn-sm rounded-3">Chọn ảnh</label>
-                                    <button id="product-photo-remove" type="button" class="btn btn-sm text-danger" hidden>Gỡ ảnh</button>
-                                    <button id="product-photo-undo" type="button" class="btn btn-sm lumi-btn-outline rounded-3" hidden>Hoàn tác</button>
-                                </div>
-                                <div id="product-photo-status" role="status" class="small"></div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-sm-4">
-                        <label class="form-label small fw-semibold mb-1" for="product-sku">SKU</label>
-                        <input class="form-control" id="product-sku" name="sku" type="text" maxlength="50" required />
-                    </div>
-                    <div class="col-sm-8">
-                        <label class="form-label small fw-semibold mb-1" for="product-name">Tên sản phẩm</label>
-                        <input class="form-control" id="product-name" name="name" type="text" maxlength="150" required />
-                    </div>
-                    <div class="col-sm-6">
-                        <label class="form-label small fw-semibold mb-1" for="product-category">Danh mục</label>
-                        <select class="form-select" id="product-category" name="categoryId" required>
-                            <option value="">Chọn danh mục</option>
-                        </select>
-                    </div>
-                    <div class="col-sm-6">
-                        <label class="form-label small fw-semibold mb-1" for="product-scent">Nhóm hương</label>
-                        <select class="form-select" id="product-scent" name="scentGroupId" required>
-                            <option value="">Chọn nhóm hương</option>
-                        </select>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-semibold mb-1" for="product-description">Mô tả</label>
-                        <textarea class="form-control" id="product-description" name="description" rows="2"></textarea>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-semibold mb-1" for="product-status">Trạng thái</label>
-                        <select class="form-select" id="product-status" name="status">
-                            <option value="active">Đang bán</option>
-                            <option value="inactive">Ngừng bán</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
-                    <h3 class="h6 mb-0">Biến thể</h3>
-                    <button id="product-add-variant" class="btn lumi-btn-outline btn-sm rounded-3" type="button">Thêm biến thể</button>
-                </div>
-                <div id="product-variants" class="d-grid gap-2"></div>
-                <p id="product-form-feedback" class="admin-feedback small text-danger" role="status"></p>
-                <button id="product-reload" class="btn btn-outline-secondary btn-sm" type="button" hidden>
-                    Tải dữ liệu mới
-                </button>
+                            <p class="catalog-scent">@Model.Scents[item.ScentGroupId]</p>
+                            <h2 class="catalog-name">@item.Name</h2>
+                            <p class="catalog-price">@price</p>
+                        </a>
+                    </article>
+                }
             </div>
-            <div class="modal-footer">
-                <button class="btn lumi-btn-outline rounded-3" type="button" data-bs-dismiss="modal">Hủy</button>
-                <button class="btn lumi-btn-primary rounded-3" type="submit" disabled>Lưu sản phẩm</button>
-            </div>
-        </form>
-    </div>
+            <p id="product-empty" class="customer-panel text-center" role="status" hidden>Không tìm thấy sản phẩm phù hợp.</p>
+        }
+    }
+    else
+    {
+        <partial name="_ProductDetail" model="Model" />
+    }
+    <p id="product-feedback" class="catalog-toast" role="status"></p>
 </div>
 
-<template id="product-row-template">
-    <tr>
-        <th scope="row" class="admin-code"></th>
-        <td class="admin-table-name fw-semibold">
-            <div class="d-flex align-items-center gap-2">
-                <img class="product-thumbnail rounded-3" width="44" height="44" loading="lazy" alt="" hidden />
-                <span></span>
-            </div>
-        </td>
-        <td></td>
-        <td class="text-nowrap text-end"></td>
-        <td class="text-end"></td>
-        <td><span class="badge admin-status rounded-pill"></span></td>
-        <td>
-            <div class="d-flex flex-nowrap gap-1">
-                <button class="btn btn-link btn-sm link-offset-2" type="button"
-                        data-bs-toggle="modal" data-bs-target="#product-modal">Sửa</button>
-                <button class="btn btn-link btn-sm text-danger text-nowrap link-offset-2" type="button" data-stop-product>Ngừng bán</button>
-            </div>
-        </td>
-    </tr>
-</template>
-
-<template id="product-variant-template">
-    <div class="border rounded-3 p-2" data-variant-row>
-        <div class="row g-2">
-            <label class="col-sm-6 small fw-semibold">
-                Tên biến thể
-                <input class="form-control form-control-sm" data-variant-name maxlength="100" required />
-            </label>
-            <label class="col-sm-3 small fw-semibold">
-                Giá (VNĐ)
-                <input class="form-control form-control-sm" data-variant-price type="number" min="0" step="1" required />
-            </label>
-            <label class="col-sm-3 small fw-semibold">
-                Tồn kho
-                <input class="form-control form-control-sm" data-variant-stock type="number" min="0" max="2147483647" step="1" required />
-            </label>
-        </div>
-        <div class="d-flex align-items-center justify-content-between mt-2">
-            <label class="small"><input class="form-check-input me-1" type="checkbox" data-variant-active checked /> Đang bán</label>
-            <button class="btn btn-link btn-sm text-danger" type="button" data-remove-variant>Bỏ dòng</button>
-        </div>
-    </div>
-</template>
+<partial name="_ProductEditor" model="Model" />
 
 @section Scripts {
+    <script id="product-current" type="application/json">@Json.Serialize(product)</script>
     <script type="module" src="~/js/admin/products.js" asp-append-version="true"></script>
 }

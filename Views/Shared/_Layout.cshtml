@@ -1,6 +1,7 @@
 @using LUMI_Candle.Models.Identity
 @{
     var isHomePage = ViewData["IsHomePage"] is true;
+    var isProductsPage = ViewData["IsProductsPage"] is true;
     var isAboutPage = ViewData["IsAboutPage"] is true;
     var isContactPage = ViewData["IsContactPage"] is true;
     var navbarClass = isHomePage ? "lumi-navbar-over-hero" : "";
@@ -65,7 +66,9 @@
                                asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" asp-controller="Home" asp-action="Products">Sản phẩm</a>
+                            <a class="nav-link @(isProductsPage ? "active" : "")"
+                               aria-current="@(isProductsPage ? "page" : null)"
+                               asp-controller="Home" asp-action="Products">Sản phẩm</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(isAboutPage ? "active" : "")"
