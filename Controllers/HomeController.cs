@@ -1,5 +1,6 @@
 using LUMI_Candle.Models;
 using LUMI_Candle.Services;
+using LUMI_Candle.Services.Blog;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Models.Database;
 using LUMI_Candle.Data;
@@ -23,6 +24,8 @@ namespace LUMI_Candle.Controllers
         UserManager<CustomerUser> userManager,
         SignInManager<CustomerUser> signInManager,
         ApplicationDbContext dbContext,
+        BlogArticleService blogArticles,
+        TimeProvider clock,
         IPasswordResetEmailSender passwordResetEmailSender,
         ILogger<HomeController> logger) : Controller
     {
@@ -109,35 +112,21 @@ namespace LUMI_Candle.Controllers
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Relax(CancellationToken cancellationToken)
         {
-            var articles = await dbContext.RelaxArticles.AsNoTracking()
-                .Where(article => article.PublishedAt != null)
+            var articles = await blogArticles.PublicArticles(clock.GetUtcNow())
+                .Where(article => article.BlogCategory == null || article.BlogCategory.IsVisible)
                 .OrderByDescending(article => article.IsFeatured)
                 .ThenByDescending(article => article.PublishedAt)
                 .ThenBy(article => article.Id)
-                .Select(article => new RelaxArticle(article.Title, article.Slug, article.Category, article.Excerpt,
-                    Array.Empty<string>(), article.CoverPath, article.ReadMinutes, article.IsFeatured))
+                .Select(article => new RelaxArticle(article.Title, article.Slug,
+                    article.BlogCategory == null ? article.Category : article.BlogCategory.Name, article.Excerpt,
+                    article.CoverPath, article.ReadMinutes, article.IsFeatured,
+                    article.BlogCategory == null ? int.MaxValue : article.BlogCategory.SortOrder,
+                    article.BlogCategory == null ? "sand" : article.BlogCategory.ColorKey))
                 .ToListAsync(cancellationToken);
 
             ViewData["Title"] = "Góc thư giãn";
             ViewData["IsRelaxPage"] = true;
             return View(RelaxPageModel.Create(articles));
-        }
-
-        [HttpGet("Home/Relax/{slug}", Name = "relax-article")]
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> ReadRelaxArticle(string slug, CancellationToken cancellationToken)
-        {
-            var entry = await dbContext.RelaxArticles.AsNoTracking()
-                .SingleOrDefaultAsync(article => article.Slug == slug && article.PublishedAt != null, cancellationToken);
-            if (entry is null)
-                Response.StatusCode = StatusCodes.Status404NotFound;
-
-            var article = entry is null ? null : new RelaxArticle(entry.Title, entry.Slug, entry.Category, entry.Excerpt,
-                entry.Body.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
-                entry.CoverPath, entry.ReadMinutes, entry.IsFeatured);
-            ViewData["Title"] = entry?.Title ?? "Không tìm thấy bài viết";
-            ViewData["IsRelaxPage"] = true;
-            return View("RelaxArticle", article);
         }
 
         [HttpGet]
@@ -296,7 +285,8 @@ namespace LUMI_Candle.Controllers
                     submission.ShippingAddress,
                     submission.Items.Select(item => new CheckoutOrderLine(item.VariantId, item.Quantity, item.ExpectedUnitPrice)).ToArray(),
                     submission.Note,
-                    submission.ReplayOnly), cancellationToken);
+                    submission.ReplayOnly,
+                    User.IsInRole(CustomerAccountDefaults.Role) ? userManager.GetUserId(User) : null), cancellationToken);
 
                 return Ok(new
                 {

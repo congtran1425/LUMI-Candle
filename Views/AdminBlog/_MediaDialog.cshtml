@@ -1,0 +1,11 @@
+<dialog class="blog-dialog" data-media-dialog aria-labelledby="blog-media-dialog-title">
+    <header><h2 id="blog-media-dialog-title">Thư viện ảnh</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+    <div class="blog-media-drop" data-library-drop>
+        <label for="blog-media-file">Tải ảnh lên hoặc kéo thả vào đây</label>
+        <input type="file" id="blog-media-file" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+        <small>JPG, PNG hoặc WebP, tối đa 5 MB</small>
+        <progress data-media-progress max="100" hidden aria-label="Tiến trình tải ảnh"></progress>
+    </div>
+    <p class="blog-notice" data-media-message role="status"></p>
+    <div class="blog-media-library" data-media-list></div>
+</dialog>

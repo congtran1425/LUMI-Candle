@@ -39,7 +39,8 @@ public sealed record RelaxArticle(
     string Slug,
     string Category,
     string Excerpt,
-    IReadOnlyList<string> Content,
     string ImageUrl,
     int ReadMinutes,
-    bool IsFeatured);
+    bool IsFeatured,
+    int CategoryOrder = 0,
+    string CategoryColor = "sand");

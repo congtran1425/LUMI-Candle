@@ -16,7 +16,8 @@ public sealed record CheckoutOrderRequest(
     string ShippingAddress,
     IReadOnlyCollection<CheckoutOrderLine> Items,
     string? Note = null,
-    bool ReplayOnly = false);
+    bool ReplayOnly = false,
+    string? CustomerUserId = null);
 
 public interface IOrderService
 {
@@ -80,6 +81,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         {
             OrderCode = $"LUMI-{request.CheckoutRequestId:N}".ToUpperInvariant(),
             CheckoutRequestId = request.CheckoutRequestId,
+            CustomerUserId = request.CustomerUserId,
             RecipientName = request.RecipientName.Trim(),
             Phone = request.Phone.Trim(),
             ShippingAddress = request.ShippingAddress.Trim(),
@@ -297,7 +299,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         var sameItems = existing.Items.Count == quantities.Count && existing.Items.All(item =>
             quantities.TryGetValue(item.VariantId, out var quantity) && item.Quantity == quantity &&
             expectedPrices[item.VariantId].All(price => price == item.UnitPrice));
-        if (!sameItems || existing.RecipientName != request.RecipientName.Trim() || existing.Phone != request.Phone.Trim() ||
+        if (!sameItems || existing.CustomerUserId != request.CustomerUserId || existing.RecipientName != request.RecipientName.Trim() || existing.Phone != request.Phone.Trim() ||
             existing.ShippingAddress != request.ShippingAddress.Trim() || existing.Note != NormalizeNote(request.Note))
         {
             throw new OrderRequestConflictException("CheckoutRequestId was already used with different order content.");

@@ -129,29 +129,10 @@ public sealed class ProductImageStore(string directory, string? bundledDirectory
 
     public async Task<string> SaveAsync(IFormFile file, CancellationToken cancellationToken)
     {
-        if (file.Length is <= 0 or > MaxBytes)
-            throw new ArgumentException("Hãy chọn ảnh có dung lượng tối đa 5 MB và không để tệp trống.");
-
         cancellationToken.ThrowIfCancellationRequested();
-        using var input = file.OpenReadStream();
-        using var codec = SKCodec.Create(input);
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (codec is null || (codec.EncodedFormat, extension) is not (
-            (SKEncodedImageFormat.Jpeg, ".jpg" or ".jpeg") or
-            (SKEncodedImageFormat.Png, ".png") or
-            (SKEncodedImageFormat.Webp, ".webp")))
-            throw new ArgumentException("Ảnh phải là tệp JPG, PNG hoặc WebP có phần mở rộng phù hợp.");
-
-        var (w, h) = (codec.Info.Width, codec.Info.Height);
-        if (w is <= 0 or > 8192 || h is <= 0 or > 8192 || (long)w * h > 16_000_000 || codec.FrameCount > 1)
-            throw new ArgumentException("Chọn ảnh tĩnh tối đa 16 triệu điểm ảnh, mỗi cạnh không quá 8192 px.");
-
-        using var bitmap = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
-        if (codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success)
-            throw new ArgumentException("Không đọc được nội dung ảnh. Vui lòng chọn tệp khác.");
-
+        using var bitmap = Decode(file, out var origin);
         cancellationToken.ThrowIfCancellationRequested();
-        using var encoded = Encode(bitmap, codec.EncodedOrigin);
+        using var encoded = Encode(bitmap, origin);
         var key = Guid.NewGuid();
         var url = UploadUrl(key);
         Directory.CreateDirectory(directory);
@@ -172,8 +153,37 @@ public sealed class ProductImageStore(string directory, string? bundledDirectory
         return url;
     }
 
+    internal static SKBitmap Decode(IFormFile file, out SKEncodedOrigin origin)
+    {
+        if (file.Length is <= 0 or > MaxBytes)
+            throw new ArgumentException("Hãy chọn ảnh có dung lượng tối đa 5 MB và không để tệp trống.");
+
+        using var input = file.OpenReadStream();
+        using var codec = SKCodec.Create(input);
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (codec is null || (codec.EncodedFormat, extension) is not (
+            (SKEncodedImageFormat.Jpeg, ".jpg" or ".jpeg") or
+            (SKEncodedImageFormat.Png, ".png") or
+            (SKEncodedImageFormat.Webp, ".webp")))
+            throw new ArgumentException("Ảnh phải là tệp JPG, PNG hoặc WebP có phần mở rộng phù hợp.");
+
+        var (w, h) = (codec.Info.Width, codec.Info.Height);
+        if (w is <= 0 or > 8192 || h is <= 0 or > 8192 || (long)w * h > 16_000_000 || codec.FrameCount > 1)
+            throw new ArgumentException("Chọn ảnh tĩnh tối đa 16 triệu điểm ảnh, mỗi cạnh không quá 8192 px.");
+
+        var bitmap = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
+        if (codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success)
+        {
+            bitmap.Dispose();
+            throw new ArgumentException("Không đọc được nội dung ảnh. Vui lòng chọn tệp khác.");
+        }
+
+        origin = codec.EncodedOrigin;
+        return bitmap;
+    }
+
     // Apply camera orientation before re-encoding pixels without the original file metadata.
-    private static SKData Encode(SKBitmap source, SKEncodedOrigin origin)
+    internal static SKData Encode(SKBitmap source, SKEncodedOrigin origin)
     {
         var scale = Math.Min(1f, (float)MaxSide / Math.Max(source.Width, source.Height));
         var w = Math.Max(1, (int)Math.Round(source.Width * scale));

@@ -14,6 +14,7 @@
     <EmbeddedResource Remove="tests/**" />
     <Content Remove="App_Data/**" />
     <None Remove="App_Data/**" />
+    <PackageReference Include="HtmlSanitizer" Version="11.0.88" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0"
                       Condition="$([MSBuild]::IsOSPlatform('Linux')) Or $(RuntimeIdentifier.StartsWith('linux'))" />
