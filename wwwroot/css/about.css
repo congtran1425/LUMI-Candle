@@ -259,27 +259,26 @@
     padding: 11px 24px;
     min-height: 46px;
     border-radius: 999px;
-    background-color: var(--accent-gold);
-    border: 1px solid var(--accent-gold);
-    color: #2b190f;
+    background-color: var(--lumi-button-primary);
+    border: 1px solid var(--lumi-button-primary);
+    color: var(--lumi-button-text);
     font-size: 0.78rem;
     font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    letter-spacing: 0.02em;
     text-decoration: none;
     transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
 
 .lumi-about-page .about-collection-link:hover {
-    background-color: transparent;
-    color: var(--text-light);
-    border-color: var(--text-light);
+    background-color: var(--lumi-button-hover);
+    color: var(--lumi-button-text);
+    border-color: var(--lumi-button-hover);
 }
 
 .lumi-about-page .about-collection-link:active {
-    background-color: var(--wine-dark);
-    border-color: var(--wine-dark);
-    color: var(--text-light);
+    background-color: var(--lumi-button-hover);
+    border-color: var(--lumi-button-hover);
+    color: var(--lumi-button-text);
 }
 
 .lumi-about-page .about-collection-link:focus-visible {

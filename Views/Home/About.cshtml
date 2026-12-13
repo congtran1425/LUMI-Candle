@@ -1,12 +1,12 @@
 @{
-    ViewData["Title"] = "Giới thiệu";
+    ViewData["Title"] = "Câu chuyện Lumi";
     ViewData["IsAboutPage"] = true;
 
     var process = new (string Title, string Description)[]
     {
-        ("Select", "Finest natural ingredients."),
-        ("Pour", "Hand-poured in small batches."),
-        ("Illuminate", "Designed to cast a gentle light.")
+        ("Chọn lọc", "Ưu tiên nguyên liệu tự nhiên, phù hợp cho những phút giây thư thái."),
+        ("Chế tác", "Từng mẻ nến được rót thủ công với sự chăm chút trong mỗi công đoạn."),
+        ("Thắp sáng", "Mang đến ánh sáng dịu êm cho không gian và tâm trạng của bạn.")
     };
 }
 
@@ -15,40 +15,40 @@
     <link rel="stylesheet" href="~/css/about.css" asp-append-version="true" />
 }
 
-<div class="lumi-customer-page lumi-about-page" lang="en">
+<div class="lumi-customer-page lumi-about-page" lang="vi">
     <section class="hero-section" aria-labelledby="about-title">
         <div class="hero-media">
             <img src="~/images/lumi/about/banner.png" alt="" width="1493" height="640"
                  fetchpriority="high" asp-append-version="true" />
         </div>
         <div class="hero-content customer-width">
-            <h1 class="hero-title" id="about-title">Crafting Light.<br />Igniting Calm.</h1>
-            <p class="hero-slogan">The Story of LUMI-CANDLE.</p>
+            <h1 class="hero-title" id="about-title">Thắp sáng không gian.<br />Nuôi dưỡng bình yên.</h1>
+            <p class="hero-slogan">Câu chuyện về những khoảnh khắc dịu dàng bên LUMI.</p>
         </div>
     </section>
 
     <section class="essence-section customer-width" aria-labelledby="essence-title">
         <div class="essence-layout">
             <div class="essence-media">
-                <img src="~/images/lumi/about/essence.png" alt="Various LUMI candles on a shelf"
+                <img src="~/images/lumi/about/essence.png" alt="Những ngọn nến LUMI được trưng bày trên kệ"
                      width="1152" height="864" loading="lazy" asp-append-version="true" />
             </div>
             <div class="essence-content">
-                <h2 id="essence-title">Our Essence</h2>
-                <p>Born from a desire to bring warmth and tranquility into everyday spaces, LUMI-CANDLE is a journey of scent and self-discovery.</p>
-                <p>We believe in mindful moments, handcrafted quality, and the power of a simple flame to transform a room and a mood.</p>
+                <h2 id="essence-title">Tinh thần LUMI</h2>
+                <p>LUMI bắt đầu từ mong muốn mang hơi ấm và sự an yên vào những không gian thường ngày. Mỗi mùi hương là một lời mời bạn chậm lại và lắng nghe chính mình.</p>
+                <p>Chúng tôi trân trọng những phút giây sống chậm, chất lượng được tạo nên bằng đôi tay và ánh nến dịu dàng có thể làm nên khác biệt cho căn phòng lẫn tâm trạng.</p>
                 <ul class="ps-0">
-                    <li>Mindfully Sourced Ingredients</li>
-                    <li>Artisanal Craftsmanship</li>
-                    <li>Sustainable Practices</li>
-                    <li>The Pursuit of Inner Peace</li>
+                    <li>Nguyên liệu được chọn lọc kỹ lưỡng</li>
+                    <li>Chế tác thủ công đầy tâm huyết</li>
+                    <li>Hướng đến lựa chọn bền vững</li>
+                    <li>Nuôi dưỡng sự bình yên bên trong</li>
                 </ul>
             </div>
         </div>
     </section>
 
     <section class="process-section customer-width" aria-labelledby="process-title">
-        <h2 id="process-title">Our Process</h2>
+        <h2 id="process-title">Từ nguyên liệu đến ánh nến</h2>
         <div class="process-container">
             @foreach (var step in process)
             {
@@ -67,11 +67,11 @@
     <section class="makers-section customer-width" aria-labelledby="makers-title">
         <div class="makers-layout">
             <div class="makers-content">
-                <h2 id="makers-title">Meet the Makers</h2>
-                <p>A dedicated team bringing light to your life.</p>
+                <h2 id="makers-title">Những người làm nên LUMI</h2>
+                <p>Đội ngũ LUMI gửi gắm sự tận tâm trong từng sản phẩm, để mỗi ngọn nến thắp lên một khoảng lặng ấm áp trong ngày của bạn.</p>
             </div>
             <div class="makers-media">
-                <img src="~/images/lumi/about/team.jpg" alt="The LUMI-CANDLE team"
+                <img src="~/images/lumi/about/team.jpg" alt="Đội ngũ chế tác LUMI-CANDLE"
                      width="736" height="736" loading="lazy" asp-append-version="true" />
             </div>
         </div>
@@ -80,13 +80,13 @@
     <section class="cta-section" aria-labelledby="about-collection-title">
         <div class="cta-layout customer-width">
             <div class="cta-content">
-                <h2 id="about-collection-title">Begin Your Journey<br />with LUMI.</h2>
-                <a class="about-collection-link" asp-controller="Home" asp-action="Products">
-                    Discover Our Collection
+                <h2 id="about-collection-title">Bắt đầu hành trình<br />bình yên cùng LUMI.</h2>
+                <a class="btn lumi-btn-primary about-collection-link" asp-controller="Home" asp-action="Products">
+                    Khám phá bộ sưu tập
                 </a>
             </div>
             <div class="cta-media">
-                <img src="~/images/lumi/about/candle.jpg" alt="A lit LUMI candle"
+                <img src="~/images/lumi/about/candle.jpg" alt="Ngọn nến LUMI đang tỏa sáng"
                      width="1024" height="1024" loading="lazy" asp-append-version="true" />
             </div>
         </div>

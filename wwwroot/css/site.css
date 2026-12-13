@@ -1,7 +1,10 @@
-﻿:root {
+:root {
     --lumi-ink: #583120;
     --lumi-brown: #784630;
     --lumi-brown-dark: #633522;
+    --lumi-button-primary: #784630;
+    --lumi-button-hover: #633522;
+    --lumi-button-text: #fff3e6;
     --lumi-cream: #fae8d5;
     --lumi-light: #fff3e6;
     --lumi-gold: #c58d60;
@@ -108,21 +111,21 @@
 .lumi-btn-outline {
     --bs-btn-font-size: .8125rem;
     --bs-btn-focus-shadow-rgb: 120, 70, 48;
-    --bs-btn-hover-color: var(--lumi-light);
-    --bs-btn-hover-bg: var(--lumi-brown-dark);
-    --bs-btn-hover-border-color: var(--lumi-brown-dark);
-    --bs-btn-active-color: var(--lumi-light);
-    --bs-btn-active-bg: var(--lumi-brown-dark);
-    --bs-btn-active-border-color: var(--lumi-brown-dark);
+    --bs-btn-hover-color: var(--lumi-button-text);
+    --bs-btn-hover-bg: var(--lumi-button-hover);
+    --bs-btn-hover-border-color: var(--lumi-button-hover);
+    --bs-btn-active-color: var(--lumi-button-text);
+    --bs-btn-active-bg: var(--lumi-button-hover);
+    --bs-btn-active-border-color: var(--lumi-button-hover);
 }
 
 .lumi-btn-primary {
-    --bs-btn-color: var(--lumi-light);
-    --bs-btn-bg: var(--lumi-brown);
-    --bs-btn-border-color: var(--lumi-brown);
-    --bs-btn-disabled-color: var(--lumi-light);
-    --bs-btn-disabled-bg: var(--lumi-brown);
-    --bs-btn-disabled-border-color: var(--lumi-brown);
+    --bs-btn-color: var(--lumi-button-text);
+    --bs-btn-bg: var(--lumi-button-primary);
+    --bs-btn-border-color: var(--lumi-button-primary);
+    --bs-btn-disabled-color: var(--lumi-button-text);
+    --bs-btn-disabled-bg: var(--lumi-button-primary);
+    --bs-btn-disabled-border-color: var(--lumi-button-primary);
 }
 
 .lumi-btn-outline {

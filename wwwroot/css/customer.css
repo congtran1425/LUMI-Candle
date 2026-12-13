@@ -207,8 +207,8 @@
     padding: .625rem 1.25rem;
     border: 1px solid var(--wine-dark);
     border-radius: 999px;
-    background: var(--wine-dark);
-    color: var(--text-light);
+    background: var(--lumi-button-primary);
+    color: var(--lumi-button-text);
     font-size: .86rem;
     font-weight: 600;
     text-align: center;
@@ -217,9 +217,9 @@
 }
 
 .customer-button:hover {
-    border-color: var(--wine-mid);
-    background: var(--wine-mid);
-    color: var(--text-light);
+    border-color: var(--lumi-button-hover);
+    background: var(--lumi-button-hover);
+    color: var(--lumi-button-text);
 }
 
 .customer-button:disabled {
@@ -247,8 +247,8 @@
 
 .customer-chip[aria-pressed="true"] {
     border-color: var(--wine-dark);
-    background: var(--wine-dark);
-    color: var(--text-light);
+    background: var(--lumi-button-primary);
+    color: var(--lumi-button-text);
 }
 
 .customer-feedback:not(:empty) {
