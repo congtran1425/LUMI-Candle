@@ -26,13 +26,14 @@
 }
 
 .story-split {
+    --story-inset: clamp(1.5rem, 4vw, 4rem);
     display: grid;
     grid-template-columns: 45% 55%;
     background: var(--lumi-cream);
 }
 
 .story-copy {
-    padding: var(--story-space) clamp(1.5rem, 4vw, 4rem) var(--story-space) var(--story-gutter);
+    padding: var(--story-space) var(--story-inset) var(--story-space) var(--story-gutter);
     align-self: center;
 }
 
@@ -75,21 +76,20 @@
     height: 0;
     min-height: 100%;
     object-position: 72% 55%;
-    mask-image: linear-gradient(to right, transparent, black 14%);
+    mask-image: linear-gradient(var(--story-fade, to right), transparent, black 14%);
 }
 
 .story-scents {
-    display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    align-items: center;
-    gap: var(--story-space);
-    padding: var(--story-space) var(--story-gutter);
+    --story-fade: to left;
+    grid-template-columns: 55% 45%;
+}
+
+.story-scents .story-copy {
+    padding-inline: var(--story-inset) var(--story-gutter);
 }
 
 .story-scents .story-photo {
-    aspect-ratio: 3 / 2;
-    height: auto;
-    object-position: center 62%;
+    object-position: 38% 50%;
 }
 
 .story-scents h2::after,
@@ -201,7 +201,6 @@
     }
 
     .story-split,
-    .story-scents,
     .story-steps {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -222,13 +221,8 @@
         mask-image: none;
     }
 
-    .story-scents {
-        gap: 1.5rem;
-    }
-
     .story-scents .story-photo {
         grid-row: 2;
-        aspect-ratio: 2 / 1;
     }
 
     .story-scents h2::after,
