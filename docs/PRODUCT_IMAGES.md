@@ -28,6 +28,8 @@ Thư viện chỉ liệt kê ảnh trực tiếp trong hai thư mục sản ph�
 
 ## Cập nhật dữ liệu
 
+Migration `ExpandCandleCatalog` bổ sung 5 mẫu nến sau `VariantProductImages`. Xem [danh mục, giá và ảnh theo từng biến thể](PRODUCT_CATALOG.md) để kiểm tra dữ liệu sau nâng cấp.
+
 Sao lưu SQL Server và thư mục ảnh. Chạy tại thư mục gốc rồi khởi động lại ứng dụng.
 
 ```powershell

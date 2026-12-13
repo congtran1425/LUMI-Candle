@@ -175,11 +175,22 @@
 .lumi-wishlist {
     --bs-btn-padding-y: .25rem;
     --bs-btn-padding-x: .5rem;
-    --bs-btn-disabled-color: #fff3e6;
+    --bs-btn-color: var(--lumi-ink);
+    --bs-btn-bg: rgb(255 243 230 / 82%);
+    --bs-btn-hover-color: var(--lumi-button-text);
+    --bs-btn-hover-bg: var(--lumi-button-hover);
+    --bs-btn-active-color: var(--lumi-button-text);
+    --bs-btn-active-bg: var(--lumi-button-active);
+    --bs-btn-disabled-color: var(--lumi-button-text);
     --bs-btn-disabled-bg: rgb(61 31 16 / 52%);
     --bs-btn-disabled-opacity: 1;
     top: .625rem;
     right: .625rem;
+}
+
+.lumi-wishlist[aria-pressed="true"] {
+    --bs-btn-color: var(--lumi-button-text);
+    --bs-btn-bg: var(--lumi-button-primary);
 }
 
 .lumi-product-price {
@@ -196,15 +207,20 @@
     transform: translateY(-50%);
     width: 2.5rem;
     height: 2.5rem;
-    border: 1px solid rgb(120 70 48 / 56%);
-    background: #fff0df;
+    border: 1px solid var(--lumi-button-line);
+    background: var(--lumi-light);
     color: var(--lumi-ink);
     opacity: 1;
 }
 
 .lumi-carousel-control:is(:hover, :focus-visible) {
-    background: var(--lumi-brown);
-    color: var(--lumi-light);
+    background: var(--lumi-button-hover);
+    color: var(--lumi-button-text);
+}
+
+.lumi-carousel-control:active {
+    background: var(--lumi-button-active);
+    color: var(--lumi-button-text);
 }
 
 .lumi-carousel .carousel-indicators [data-bs-target] {

@@ -1,4 +1,5 @@
 using LUMI_Candle.Models;
+using LUMI_Candle.Models.Database;
 using SkiaSharp;
 
 namespace LUMI_Candle.Services;
@@ -71,6 +72,44 @@ public sealed class ProductImageStore(string directory, string? bundledDirectory
         return filename is not null && bundled.TryGetValue(filename, out var name)
             && (bundledDirectory is null || IsRegularFile(Path.Combine(bundledDirectory, name)))
             ? Defaults + filename : null;
+    }
+
+    // The catalog stored by ExpandCandleCatalog stays valid without a data migration.
+    // Only untouched seed rows get the studio preview. An explicit choice of the original
+    // file in Admin must survive a later read just like any uploaded photo.
+    public string? ResolveVariant(string sku, ProductVariant variant) =>
+        ResolveVariant(sku, variant.Name, variant.ImagePath, variant.UpdatedAt);
+
+    public string? ResolveVariant(string sku, string name, string? path, DateTime? updatedAt)
+    {
+        if (updatedAt is not null || path is null) return Resolve(path);
+        var (original, studio) = (sku, name) switch
+        {
+            ("CANDLE-LAV-001", "150g - Bấc cotton") => ("-150g-cotton.webp", "150g-cotton"),
+            ("CANDLE-LAV-001", "150g - Bấc gỗ") => ("-150g-wood.webp", "150g-wood"),
+            ("CANDLE-VAN-002", "150g - Hũ trắng sữa") => (".png", "150g-milk"),
+            ("CANDLE-VAN-002", "250g - Hũ trắng sữa") => ("-250g.webp", "250g-milk"),
+            ("CANDLE-COF-005", "150g - Hũ thủy tinh nâu") => (".png", "150g"),
+            ("CANDLE-COF-005", "250g - Hũ thủy tinh nâu") => ("-250g.webp", "250g"),
+            ("CANDLE-SAN-006", "200g - Bấc gỗ") => (".png", "200g-wood"),
+            ("CANDLE-SAN-006", "300g - Bấc gỗ") => ("-300g.webp", "300g-wood"),
+            ("CANDLE-BLD-007", "160g - Hũ mờ pastel") => (".png", "160g"),
+            ("CANDLE-BLD-007", "260g - Hũ mờ pastel") => ("-260g.webp", "260g"),
+            ("CANDLE-BLD-008", "100g - Hũ thiếc du lịch") => (".png", "100g-tin"),
+            ("CANDLE-BLD-008", "200g - Hũ thủy tinh") => ("-200g.webp", "200g-glass"),
+            ("CANDLE-BLD-009", "220g - Hũ Terrazzo") => (".png", "220g-terrazzo"),
+            ("CANDLE-BLD-009", "320g - Hũ Terrazzo") => ("-320g.webp", "320g-terrazzo"),
+            _ => (null, null)
+        };
+        if (studio is not null && path == Defaults + sku + original)
+            return Resolve($"{Defaults}{sku}-{studio}-studio.webp") ?? Resolve(path);
+        return Resolve(path);
+    }
+
+    public string? ResolveCover(Product product)
+    {
+        var cover = product.Variants.FirstOrDefault(v => v.IsCover && v.ImagePath == product.ImagePath);
+        return cover is null ? Resolve(product.ImagePath) : ResolveVariant(product.SKU, cover);
     }
 
     public IResult Open(Guid key)
