@@ -20,13 +20,30 @@ export function button(label, handler, className = 'btn btn-sm lumi-btn-outline'
     return action;
 }
 
-export function iconButton(icon, label, handler) {
+export function glyph(classes) {
+    const icon = el('i', classes);
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+}
+
+export function iconButton(icon, label, handler, family = 'fa-solid') {
     const action = button('', handler, 'blog-icon');
     action.title = label;
     action.setAttribute('aria-label', label);
-    const glyph = el('i', 'fa-solid ' + icon);
-    glyph.setAttribute('aria-hidden', 'true');
-    action.append(glyph);
+    action.append(glyph(family + ' ' + icon));
+    return action;
+}
+
+export function iconLink(icon, label, href, newTab = false) {
+    const action = el('a', 'blog-icon');
+    action.href = href;
+    action.title = label;
+    action.setAttribute('aria-label', label);
+    action.append(glyph(icon));
+    if (newTab) {
+        action.target = '_blank';
+        action.rel = 'noopener';
+    }
     return action;
 }
 
@@ -97,14 +114,36 @@ export function setCounts(root, stats, counts) {
     }
 }
 
-export function pagination(container, data, onPage) {
+export function pagination(container, data, onPage, noun = 'kết quả') {
     const pages = Math.max(1, Math.ceil(data.count / data.pageSize));
-    const previous = button('Trước', () => onPage(data.page - 1));
-    const next = button('Sau', () => onPage(data.page + 1));
+    const previous = iconButton('fa-chevron-left', 'Trang trước', () => onPage(data.page - 1));
+    const next = iconButton('fa-chevron-right', 'Trang sau', () => onPage(data.page + 1));
     previous.disabled = data.page <= 1;
     next.disabled = data.page >= pages;
-    container.replaceChildren(el('span', '', wholeNumber.format(data.count) + ' kết quả'), previous,
-        el('span', '', data.page + ' / ' + pages), next);
+
+    const numbers = [...new Set([1, data.page - 1, data.page, data.page + 1, pages])]
+        .filter(page => page > 0 && page <= pages).sort((a, b) => a - b);
+    const controls = el('div', 'blog-page-controls');
+    controls.append(previous);
+    let last = 0;
+    for (const page of numbers) {
+        if (page > last + 1) controls.append(el('span', 'blog-page-gap', '…'));
+        const number = button(String(page), () => onPage(page), 'blog-icon');
+        number.setAttribute('aria-label', 'Trang ' + page);
+        if (page === data.page) {
+            number.setAttribute('aria-current', 'page');
+            number.disabled = true;
+        }
+        controls.append(number);
+        last = page;
+    }
+    controls.append(next);
+
+    const first = (data.page - 1) * data.pageSize + 1;
+    const end = Math.min(first + data.pageSize - 1, data.count);
+    const summary = data.count === 0 ? '0 ' + noun :
+        'Hiển thị ' + first + '–' + end + ' trong ' + wholeNumber.format(data.count) + ' ' + noun;
+    container.replaceChildren(el('span', '', summary), controls);
 }
 
 export function wireDropHandle(handle, list, index, onMove) {

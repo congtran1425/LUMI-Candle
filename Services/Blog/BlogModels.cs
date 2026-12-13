@@ -34,6 +34,7 @@ public sealed record BlogArticleInput(
 public sealed record BlogCategoryInput(string? Name, string? Slug, string? Description, string? ColorKey,
     string? CoverImagePath, bool IsVisible = true);
 public sealed record BlogArticleStatusInput(string Status, DateTimeOffset? PublishedAt, string? RowVersion);
+public sealed record BlogQuickEditInput(string? Title, string? Slug, int? CategoryId, string? AuthorName, string? RowVersion);
 public sealed record BlogBulkInput(int[]? Ids, string Action, int? CategoryId);
 public sealed record BlogCategoryRemoveInput(int? MoveToCategoryId);
 public sealed record BlogCategoryOrderInput(int[]? Ids);

@@ -13,13 +13,16 @@ const articleFilter = query('[data-article-filter]');
 const search = query('[data-search]');
 let keywords = [];
 let latest = 0;
+const fromArticle = new URLSearchParams(window.location.search).get('articleId');
+let initialArticle = /^[1-9]\d*$/.test(fromArticle ?? '') && Number(fromArticle) <= 2147483647 ? fromArticle : '';
 
 connectDialogs(root);
 
 async function load(page = 1) {
     const request = ++latest;
     const params = new URLSearchParams({ status: filter.status, q: search.value, page });
-    if (articleFilter.value) params.set('articleId', articleFilter.value);
+    const articleId = initialArticle || articleFilter.value;
+    if (articleId) params.set('articleId', articleId);
     try {
         const data = await blog.get('/Comments/Data?' + params);
         if (request !== latest) return;
@@ -27,6 +30,12 @@ async function load(page = 1) {
         selected.clear();
         setCounts(root, { ...data.stats, removed: data.stats.hidden + data.stats.spam }, data.stats);
         optionList(articleFilter, data.articles, 'Tất cả bài viết');
+        if (initialArticle) {
+            const exists = [...articleFilter.options].some(option => option.value === initialArticle);
+            initialArticle = '';
+            if (!exists) return load();
+            articleFilter.value = articleId;
+        }
         query('[data-comments]').replaceChildren(...(data.rows.length ? data.rows.map(card) : [el('p', 'blog-empty', 'Chưa có bình luận trong mục này.')]));
         pagination(query('[data-pages]'), data, load);
         updateSelection();

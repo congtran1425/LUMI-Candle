@@ -48,6 +48,13 @@ public sealed class AdminBlogController(ApplicationDbContext db, BlogArticleServ
     public async Task<IActionResult> SaveArticle(int? id, [FromBody] BlogArticleInput input, CancellationToken token) =>
         Ok(await articles.GetAsync(await articles.SaveAsync(id, input, AdminId, token), token));
 
+    [HttpPut("Articles/Data/{id:int}/QuickEdit")]
+    public async Task<IActionResult> QuickEdit(int id, [FromBody] BlogQuickEditInput input, CancellationToken token)
+    {
+        await articles.QuickEditAsync(id, input, token);
+        return Ok(new { saved = true });
+    }
+
     [HttpPost("Articles/Data/{id:int}/Status")]
     public async Task<IActionResult> ArticleStatus(int id, [FromBody] BlogArticleStatusInput input, CancellationToken token)
     {

@@ -106,11 +106,30 @@ public sealed partial class AdminAuthorizationTests
             page.IndexOf("id=\"thap-nen\"", StringComparison.Ordinal));
 
         var liveVersion = publish.GetProperty("input").GetProperty("rowVersion").GetString();
-        await ExpectJson(await PostWithToken(client, articlePath, token, JsonContent.Create(request with
+        var stage = await ExpectJson(await PostWithToken(client, articlePath, token, JsonContent.Create(request with
         {
             Slug = editedSlug, Title = "QA Bản tự lưu", RowVersion = liveVersion, Autosave = true
         }), HttpMethod.Put), HttpStatusCode.OK);
         Assert.Contains(title, await client.GetStringAsync(publicNew), StringComparison.Ordinal);
+
+        var quickSlug = editedSlug + "-sua-nhanh";
+        var quickTitle = title + " đã sửa";
+        var quickPath = articlePath + "/QuickEdit";
+        var quick = new BlogQuickEditInput(quickTitle, quickSlug, categoryId, "Tác giả QA", liveVersion);
+        using var staleQuick = await PostWithToken(client, quickPath, token, JsonContent.Create(quick), HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.Conflict, staleQuick.StatusCode);
+        await ExpectJson(await PostWithToken(client, quickPath, token, JsonContent.Create(quick with
+        {
+            RowVersion = stage.GetProperty("input").GetProperty("rowVersion").GetString()
+        }), HttpMethod.Put), HttpStatusCode.OK);
+        using var redirected = await client.GetAsync(publicNew);
+        Assert.Equal(HttpStatusCode.Redirect, redirected.StatusCode);
+        publicNew = "/Home/Relax/" + quickSlug;
+        Assert.Contains(quickTitle, WebUtility.HtmlDecode(await client.GetStringAsync(publicNew)), StringComparison.Ordinal);
+        var working = await client.GetFromJsonAsync<JsonElement>(articlePath);
+        Assert.Equal("QA Bản tự lưu", working.GetProperty("input").GetProperty("title").GetString());
+        Assert.Equal(quickSlug, working.GetProperty("input").GetProperty("slug").GetString());
+        Assert.Equal("heading", working.GetProperty("input").GetProperty("content")[0].GetProperty("type").GetString());
         var preview = await ExpectJson(await PostWithToken(client, adminPath + "/Articles/" + id + "/Preview", token), HttpStatusCode.OK);
         Assert.Contains("QA B", WebUtility.HtmlDecode(await client.GetStringAsync(preview.GetProperty("url").GetString()!)), StringComparison.Ordinal);
 

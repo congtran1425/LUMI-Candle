@@ -79,6 +79,7 @@ function makeRow(item, index) {
     const visibility = inputCheck('Hiển thị ' + item.name, visible => update(() =>
         blog.send('/Categories/Data/' + item.id, { ...item, isVisible: visible }, 'PUT'), 'Đã cập nhật hiển thị.'));
     visibility.checked = item.isVisible;
+    visibility.classList.remove('form-check-input');
     visibility.setAttribute('role', 'switch');
     const actions = el('div', 'blog-actions blog-row-actions');
     actions.append(iconButton('fa-pen', 'Sửa ' + item.name, () => edit(item)),

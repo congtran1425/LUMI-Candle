@@ -1,7 +1,11 @@
-import { api, button, connectDialogs, debounce, el, iconButton, localImage, notice, pill, slugify,
-    states, timeText, wholeNumber, wireDropHandle } from './blog-ui.js';
+import { api, button, connectDialogs, debounce, el, glyph, iconButton, localImage, notice, pill, slugify,
+    states, wholeNumber, wireDropHandle } from './blog-ui.js';
 import { createMediaPicker, watchImageDrop } from './blog-media.js';
-import { blockTypes, inlineText, newBlock, renderBlock, validLink } from './blog-editor-blocks.js';
+import { blockCaption, blockTypes, inlineText, newBlock, renderBlock, validLink } from './blog-editor-blocks.js';
+import { dragHandle, dropAt, moveAcrossBoundary, rowBoundary } from './blog-block-drag.js';
+import { createBlockInserter } from './blog-block-inserter.js';
+import { createCoverCrop } from './blog-cover-crop.js';
+import { anchoredPanel, menuNavigation } from './blog-popover.js';
 import { formatPrice } from '../store-api.js';
 
 const root = document.querySelector('[data-blog-editor]');
@@ -10,7 +14,17 @@ const form = query('[data-editor-form]');
 const blog = api(root, form);
 const picker = createMediaPicker(root, blog);
 const blocksHost = query('[data-blocks]');
-const blockDialog = query('[data-block-dialog]');
+const outline = query('[data-outline]');
+const outlineList = query('[data-outline-list]');
+const moveDialog = query('[data-move-dialog]');
+const unpublishDialog = query('[data-unpublish-dialog]');
+const linkDialog = query('[data-link-dialog]');
+const coverCrop = createCoverCrop(query('[data-crop-dialog]'), blog, src => setCover(src));
+const blockMenu = anchoredPanel(root, 'blog-block-actions', 'blog-action-menu');
+const inserter = createBlockInserter(root, blockTypes, (index, type, replace) => insert(index, type, {}, replace), pickImage);
+blockMenu.panel.setAttribute('role', 'menu');
+blockMenu.panel.setAttribute('aria-label', 'Thao tác với khối');
+menuNavigation(blockMenu.panel, blockMenu.close);
 const productDialog = query('[data-product-dialog]');
 const previewDialog = query('[data-preview-dialog]');
 const categoryDialog = query('[data-quick-category]');
@@ -30,7 +44,8 @@ let blocks = [];
 let related = [];
 const products = new Map();
 let activeIndex = -1;
-let insertAt = 0;
+let moveSource = -1;
+let linkSelection = null;
 let ready = false;
 let conflicting = false;
 let slugManual = id !== null;
@@ -46,6 +61,10 @@ let productRequest = 0;
 let richSelection = null;
 
 connectDialogs(root);
+const topBar = query('.blog-editor-top');
+const stickyOffset = new ResizeObserver(() =>
+    root.style.setProperty('--blog-editor-sticky-offset', (topBar.offsetHeight + 14) + 'px'));
+stickyOffset.observe(topBar);
 
 function categoryId() {
     return Number(form.elements.categoryId?.value) || null;
@@ -100,44 +119,101 @@ function changed(record = true) {
 
 function structure(run) {
     checkpoint();
+    blockMenu.close();
+    inserter.close();
     run();
     render();
     changed(false);
     checkpoint();
 }
 
+function blockAt(index) {
+    return blocksHost.querySelector('[data-block-index="' + index + '"]');
+}
+
 function focusBlock(index, control) {
-    const target = blocksHost.querySelector('[data-block-index="' + index + '"]');
+    const target = blockAt(index);
     if (!target) return;
+    select(index);
     const next = (control && target.querySelector('[data-move="' + control + '"]:not(:disabled)')) ||
-        target.querySelector('input, select, textarea, [contenteditable], button:not(:disabled)');
-    next?.focus({ preventScroll: true });
+        target.querySelector('[data-primary-field], [data-sub-add]:not(:disabled)') || target;
+    next.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'nearest' });
 }
 
-function insert(index, type, data = {}) {
-    if (blocks.length >= maxBlocks) {
-        showError('Mỗi bài được dùng tối đa ' + maxBlocks + ' khối.');
-        return;
-    }
-    structure(() => blocks.splice(index, 0, newBlock(type, data)));
-    focusBlock(index);
+function focusItem(index, offset, selector = '[data-primary-field]') {
+    const target = blockAt(index);
+    if (!target) return;
+    select(index);
+    const row = target.querySelector('[data-sub-row="' + offset + '"]');
+    const next = row?.querySelector(selector) || target.querySelector('[data-sub-add]') || target;
+    next?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
 }
 
-function move(from, to, control) {
-    if (from < 0 || to < 0 || from >= blocks.length || to >= blocks.length) return;
-    structure(() => blocks.splice(to, 0, ...blocks.splice(from, 1)));
-    focusBlock(to, control);
+function insert(index, type, data = {}, replace = false) {
+    const previous = blocks[index];
+    const replacesBlank = replace && previous?.type === 'paragraph' && !inlineText(previous.data.html).trim();
+    if (!replacesBlank && blocks.length >= maxBlocks) {
+        showError('Mỗi bài được dùng tối đa ' + maxBlocks + ' khối.', null, true);
+        return;
+    }
+    structure(() => blocks.splice(index, Number(replacesBlank), newBlock(type, data)));
+    focusBlock(index);
+    announce('Đã thêm ' + blockTypes.find(kind => kind.type === type).label.toLocaleLowerCase('vi') + ' vào vị trí ' + (index + 1) + '.');
+    return true;
+}
+
+function splitBlock(index, before, after) {
+    if (blocks.length >= maxBlocks) return showError('Mỗi bài được dùng tối đa ' + maxBlocks + ' khối.');
+    const { align } = blocks[index].data;
+    structure(() => {
+        blocks[index].data.html = before;
+        blocks.splice(index + 1, 0, newBlock('paragraph', { html: after, align }));
+    });
+    focusBlock(index + 1);
+}
+
+function announce(message) {
+    query('[data-editor-announcement]').textContent = message;
+}
+
+function move(from, to, control, useOutline = false) {
+    if (from < 0 || to < 0 || from >= blocks.length || to >= blocks.length || from === to) return;
+    structure(() => moveAcrossBoundary(blocks, from, to > from ? to + 1 : to));
+    if (useOutline) {
+        select(to);
+        const row = outlineList.querySelector('[data-outline-index="' + to + '"]');
+        (row?.querySelector('[data-outline-move="' + control + '"]:not(:disabled)') ||
+            row?.querySelector('[data-outline-pick]'))?.focus({ preventScroll: true });
+    } else {
+        focusBlock(to, control);
+    }
+    announce('Đã chuyển khối từ vị trí ' + (from + 1) + ' đến ' + (to + 1) + '.');
+}
+
+function dropBlock(from, boundary) {
+    move(from, boundary > from ? boundary - 1 : boundary);
 }
 
 function select(index) {
+    if (activeIndex !== index) richSelection = null;
     activeIndex = index;
     for (const item of blocksHost.querySelectorAll('[data-block-index]')) {
         item.classList.toggle('is-selected', Number(item.dataset.blockIndex) === index);
     }
+    for (const item of outlineList.querySelectorAll('[data-outline-index]')) {
+        item.querySelector('[data-outline-pick]').setAttribute('aria-current', String(Number(item.dataset.outlineIndex) === index));
+    }
     const selectType = query('[data-block-type]');
-    if ([...selectType.options].some(option => option.value === blocks[index]?.type)) {
-        selectType.value = blocks[index].type;
+    const type = blocks[index]?.type;
+    selectType.value = [...selectType.options].some(option => option.value === type) ? type : '';
+    const rich = type === 'paragraph' || type === 'list' || index < 0;
+    for (const control of root.querySelectorAll('[data-format]')) control.disabled = !rich;
+    syncFormatting();
+    for (const control of root.querySelectorAll('[data-align]')) {
+        const active = type === 'paragraph' && (blocks[index].data.align || 'left') === control.dataset.align;
+        control.setAttribute('aria-pressed', String(active));
     }
 }
 
@@ -157,27 +233,102 @@ const blockActions = {
         if (blocks.length) focusBlock(Math.min(index, blocks.length - 1));
         else blocksHost.querySelector('button')?.focus();
     },
-    select, change: changed, structure, media: picker,
-    menu: index => showBlocks(index),
-    products: callback => showProducts(callback),
-    productName: key => products.get(key)?.name
+    select, change: changed, structure, media: picker, drop: dropBlock, openMenu: openBlockMenu,
+    insertMenu: inserter.open, split: splitBlock, focus: focusBlock, focusItem, limit: showError,
+    focusImage: (index, offset) => offset === null
+        ? blockAt(index)?.querySelector('[data-image-alt]')?.focus()
+        : focusItem(index, offset, '[data-image-alt]'),
+    products: showProducts,
+    product: key => products.get(key)
 };
 
 function renderBlocks() {
+    blocksHost.classList.remove('is-reordering');
     blocksHost.replaceChildren();
     richSelection = null;
     activeIndex = Math.min(activeIndex, blocks.length - 1);
     function gap(index) {
-        const control = button('+ Thêm khối', () => showBlocks(index), 'blog-insert');
+        const slot = el('div', 'blog-insert-slot');
+        const tail = index === blocks.length;
+        if (tail) slot.classList.add('is-last');
+        const control = button('', () => inserter.open(index, control), 'blog-insert');
+        control.setAttribute('aria-haspopup', 'dialog');
+        control.setAttribute('aria-expanded', 'false');
         control.setAttribute('aria-label', 'Thêm khối ở vị trí ' + (index + 1));
-        watchImageDrop(control, file => picker.open(src => insert(index, 'image', { src }), file));
-        return control;
+        control.title = 'Thêm khối';
+        control.append(glyph('fa-solid fa-plus'));
+        if (tail) control.append(el('span', '', 'Thêm khối'));
+        watchImageDrop(slot, file => pickImage(index, false, file));
+        dropAt(slot, 'article-block', () => ({ index, after: false }), dropBlock);
+        slot.append(control);
+        return slot;
     }
     blocks.forEach((block, index) => {
-        blocksHost.append(gap(index), renderBlock(block, index, blocks.length, blockActions));
+        blocksHost.append(gap(index), renderBlock(block, index, blocks.length, blockActions, blocksHost));
     });
     blocksHost.append(gap(blocks.length));
-    if (activeIndex >= 0) select(activeIndex);
+    renderOutline();
+    select(activeIndex);
+}
+
+function renderOutline() {
+    outlineList.classList.remove('is-reordering');
+    outlineList.replaceChildren();
+    for (const [index, block] of blocks.entries()) {
+        const kind = blockTypes.find(item => item.type === block.type);
+        const row = el('li', block.type === 'heading' && block.data.level === 3 ? 'is-subheading' : '');
+        row.dataset.outlineIndex = index;
+        const grip = el('span', 'blog-grip');
+        grip.append(glyph('fa-solid fa-grip-vertical'));
+        grip.title = 'Kéo để đổi thứ tự khối';
+        const jump = button('', () => focusBlock(index), 'blog-outline-jump');
+        jump.dataset.outlinePick = '';
+        jump.append(glyph('fa-solid ' + kind.icon), el('span', 'blog-outline-label', blockCaption(block) || kind.label));
+        const up = iconButton('fa-chevron-up', 'Đưa khối ' + (index + 1) + ' lên trong danh sách',
+            () => move(index, index - 1, 'up', true));
+        const down = iconButton('fa-chevron-down', 'Đưa khối ' + (index + 1) + ' xuống trong danh sách',
+            () => move(index, index + 1, 'down', true));
+        up.dataset.outlineMove = 'up';
+        down.dataset.outlineMove = 'down';
+        up.disabled = index === 0;
+        down.disabled = index + 1 === blocks.length;
+        row.append(grip, jump, up, down);
+        outlineList.append(row);
+        dragHandle(grip, row, 'article-block', index, outlineList);
+        dropAt(row, 'article-block', rowBoundary(row, index), dropBlock);
+    }
+    if (!blocks.length) outlineList.append(el('li', 'blog-empty', 'Bài viết chưa có khối.'));
+}
+
+function openBlockMenu(index, trigger) {
+    if (blockMenu.isOpen(trigger)) { blockMenu.close(true); return; }
+    function action(icon, text, handler, danger = false) {
+        const item = button('', () => {
+            blockMenu.close(true);
+            handler();
+        }, 'blog-menu-item' + (danger ? ' is-danger' : ''));
+        item.setAttribute('role', 'menuitem');
+        item.tabIndex = -1;
+        item.append(glyph('fa-solid ' + icon), el('span', '', text));
+        return item;
+    }
+    const position = action('fa-arrows-up-down', 'Chuyển đến vị trí…', () => {
+        moveSource = index;
+        const input = query('[data-move-form]').elements.position;
+        input.max = blocks.length;
+        input.value = index + 1;
+        query('[data-current-block]').textContent = 'Khối ' + (index + 1) + ' trong ' + blocks.length + ' khối.';
+        moveDialog.showModal();
+        input.select();
+    });
+    position.disabled = blocks.length < 2;
+    blockMenu.panel.replaceChildren(
+        action('fa-arrow-up', 'Chèn khối phía trên', () => inserter.open(index, trigger)),
+        action('fa-arrow-down', 'Chèn khối phía dưới', () => inserter.open(index + 1, trigger)),
+        position,
+        action('fa-copy', 'Nhân bản khối', () => blockActions.duplicate(index)),
+        action('fa-trash-can', 'Xóa khối', () => blockActions.remove(index), true));
+    blockMenu.open(trigger, '[role="menuitem"]:not(:disabled)');
 }
 
 function markCover() {
@@ -188,36 +339,10 @@ function markCover() {
     image.hidden = !cover;
     query('[data-cover-alt]').hidden = !cover;
     query('[data-cover-clear]').hidden = !cover;
-    query('[data-cover-pick]').lastChild.textContent = cover ? ' Đổi ảnh bìa' : ' Chọn ảnh bìa';
-}
-
-function showBlocks(index, widgetsOnly = false) {
-    insertAt = index;
-    const search = query('[data-block-search]');
-    search.value = '';
-    const filtered = () => renderMenu(widgetsOnly && !search.value);
-    search.oninput = filtered;
-    filtered();
-    blockDialog.showModal();
-    search.focus();
-}
-
-function renderMenu(widgetsOnly) {
-    const term = slugify(query('[data-block-search]').value);
-    const place = query('[data-block-menu]');
-    place.replaceChildren();
-    for (const group of ['Cơ bản', 'Widget LUMI']) {
-        if (widgetsOnly && group === 'Cơ bản') continue;
-        const choices = blockTypes.filter(item => item.group === group && slugify(item.label).includes(term));
-        if (!choices.length) continue;
-        const list = el('div', 'blog-block-menu');
-        for (const item of choices) list.append(button(item.label, () => {
-            blockDialog.close();
-            insert(insertAt, item.type);
-        }));
-        place.append(el('h3', 'blog-label', group), list);
-    }
-    if (!place.childElementCount) place.append(el('p', 'blog-empty', 'Không tìm thấy loại khối.'));
+    query('[data-cover-crop]').hidden = !cover;
+    query('[data-cover-hint]').hidden = Boolean(cover);
+    query('[data-cover-drop]').classList.toggle('has-cover', Boolean(cover));
+    query('[data-cover-pick] span').textContent = cover ? 'Đổi ảnh bìa' : 'Chọn ảnh bìa';
 }
 
 function renderCategories(value) {
@@ -324,7 +449,7 @@ function refreshMeta() {
         li.append(button(item.text, () => focusBlock(item.index), 'blog-toc-link'));
         return li;
     }));
-    if (!headingPreview.length) toc.append(el('li', '', 'Thêm tiêu đề H2 hoặc H3 để tạo mục lục.'));
+    if (!headingPreview.length) toc.append(el('li', 'blog-toc-placeholder', 'Thêm tiêu đề H2 hoặc H3 để tạo mục lục.'));
     const phrases = blocks.flatMap(({ type, data }) => {
         switch (type) {
             case 'paragraph': return [inlineText(data.html)];
@@ -337,6 +462,12 @@ function refreshMeta() {
             default: return [];
         }
     });
+    for (const row of outlineList.querySelectorAll('[data-outline-index]')) {
+        const block = blocks[Number(row.dataset.outlineIndex)];
+        const label = blockTypes.find(item => item.type === block.type).label;
+        row.querySelector('.blog-outline-label').textContent = blockCaption(block) || label;
+        row.classList.toggle('is-subheading', block.type === 'heading' && block.data.level === 3);
+    }
     const words = (phrases.join(' ').match(/[\p{L}\p{N}]+/gu) ?? []).length;
     query('[data-word-count]').textContent = wholeNumber.format(words) + ' từ · ' + Math.max(1, Math.ceil(words / 200)) + ' phút đọc';
     for (const [key, length] of [['seoTitle', 60], ['seoDescription', 160]]) {
@@ -375,7 +506,10 @@ function syncPublish() {
     const date = selectedDate();
     const scheduled = date && Date.parse(date) > Date.now();
     query('[data-publish] span').textContent = scheduled ? 'Lên lịch' : state === 'published' ? 'Cập nhật bài viết' : 'Xuất bản';
-    query('[data-save="draft"]').textContent = ['published', 'scheduled'].includes(state) ? 'Chuyển về nháp' : 'Lưu nháp';
+    const sidebar = query('[data-sidebar-state]');
+    sidebar.textContent = states[state];
+    sidebar.dataset.status = state;
+    query('[data-unpublish]').hidden = !['published', 'scheduled'].includes(state);
 }
 
 function dataFor(intent) {
@@ -383,7 +517,7 @@ function dataFor(intent) {
     return {
         ...fields(), categoryId: categoryId(), coverImagePath: cover, content: blocks, products: related,
         status: intent === 'publish' && date && Date.parse(date) > Date.now() ? 'scheduled' : intent === 'publish' ? 'published' : 'draft',
-        publishedAt: date, rowVersion, autosave: intent === 'auto'
+        publishedAt: date, rowVersion, autosave: intent === 'auto' || intent === 'working-draft'
     };
 }
 
@@ -415,12 +549,12 @@ function initForm(data) {
     for (const key of booleanFields) form.elements[key].checked = input[key];
     for (const product of data.products) products.set(product.productId, product);
     renderCategories(input.categoryId);
-    if (data.hasWorkingDraft) notice(query('[data-saved]'), 'Đã mở bản chỉnh sửa tự lưu.');
+    if (data.hasWorkingDraft) notice(query('[data-saved]'), 'Đã mở bản nháp chỉnh sửa');
 }
 
 async function save(intent, force = false) {
     if (!ready || conflicting || state === 'trashed') return false;
-    if (saving) {
+    while (saving) {
         await saving;
         if (!force || conflicting) return false;
     }
@@ -429,7 +563,7 @@ async function save(intent, force = false) {
     const current = dataFor(intent);
     const previousId = id;
     const isAuto = intent === 'auto';
-    const publicationFields = [form.elements.title, form.elements.coverAlt];
+    const isStaged = intent === 'working-draft';
     if (intent === 'publish') {
         const missing = [
             !current.title.trim() && 'tiêu đề',
@@ -440,8 +574,11 @@ async function save(intent, force = false) {
         ].filter(Boolean);
         if (missing.length) {
             showError('Hãy bổ sung ' + missing.join(', ') + '.', null, true);
-            if (!current.title.trim()) publicationFields[0].focus();
-            else if (cover && !current.coverAlt.trim()) publicationFields[1].focus();
+            if (!current.title.trim()) form.elements.title.focus();
+            else if (!current.categoryId) query('[name="categoryId"]')?.focus();
+            else if (!cover) query('[data-cover-pick]').focus();
+            else if (!current.coverAlt.trim()) form.elements.coverAlt.focus();
+            else blocksHost.querySelector('button')?.focus();
             return false;
         }
     }
@@ -458,12 +595,13 @@ async function save(intent, force = false) {
             savedRevision = now;
             if (revision === now) {
                 if (!isAuto || !form.elements.slug.value || !slugManual) form.elements.slug.value = saved.input.slug;
-                if (!isAuto) form.elements.publishAt.value = liveDateField;
+                if (!isAuto && !isStaged && intent === 'publish') form.elements.publishAt.value = liveDateField;
+                if (intent === 'unpublish') form.elements.publishAt.value = '';
             }
             if (id !== previousId) {
                 window.history.replaceState(null, '', blog.base + '/Articles/' + id + '/Edit');
-                query('h1').textContent = 'Soạn bài viết';
-                document.title = 'Soạn bài viết | Quản trị LUMI Candle';
+                query('h1').textContent = 'Sửa bài viết';
+                document.title = 'Sửa bài viết | Quản trị LUMI Candle';
                 const newLink = document.querySelector('[data-blog-nav-page="New"]');
                 const listLink = document.querySelector('[data-blog-nav-page="Articles"]');
                 newLink?.classList.remove('active');
@@ -471,7 +609,9 @@ async function save(intent, force = false) {
                 listLink?.classList.add('active');
                 listLink?.setAttribute('aria-current', 'page');
             }
-            notice(query('[data-saved]'), (isAuto ? 'Đã tự lưu lúc ' : 'Đã lưu lúc ') + dayFormatter.format(new Date()));
+            const message = isStaged ? 'Đã lưu bản nháp chỉnh sửa' :
+                (isAuto ? 'Đã tự lưu lúc ' : 'Đã lưu lúc ') + dayFormatter.format(new Date());
+            notice(query('[data-saved]'), message);
             showError('');
             refreshMeta();
             return true;
@@ -523,46 +663,111 @@ async function checkSlug() {
     }
 }
 
-function chooseCover(file = null) {
+function setCover(src) {
+    const chosen = localImage(src);
+    if (!chosen) return showError('Không mở được ảnh bìa.');
+    checkpoint();
+    cover = chosen;
+    markCover();
+    changed(false);
+    checkpoint();
+}
+
+function pickImage(index, replace = false, file = null) {
     picker.open(src => {
-        checkpoint();
-        cover = src;
-        markCover();
-        changed(false);
-        checkpoint();
-        form.elements.coverAlt.focus();
+        if (!insert(index, 'image', { src }, replace)) return;
+        requestAnimationFrame(() => blockActions.focusImage(index, null));
     }, file);
 }
 
-function format(action) {
-    if (!richSelection) return;
-    const { range, host } = richSelection;
-    if (!host.isConnected) return;
-    host.focus();
+function chooseCover(file = null) {
+    picker.open(src => {
+        setCover(src);
+        requestAnimationFrame(() => form.elements.coverAlt.focus());
+    }, file);
+}
+
+function containingElement(node) {
+    return node instanceof Element ? node : node?.parentElement;
+}
+
+function restoreSelection({ range, host }) {
+    if (!host.isConnected) return null;
+    host.focus({ preventScroll: true });
     const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-    if (action === 'link') {
-        const value = window.prompt('Địa chỉ liên kết', 'https://')?.trim();
-        if (!value) return;
-        if (!validLink(value)) { showError('Địa chỉ liên kết không hợp lệ.'); return; }
-        if (selection.isCollapsed) {
-            const anchor = el('a', '', value);
-            anchor.setAttribute('href', value);
-            selection.getRangeAt(0).insertNode(anchor);
-            selection.collapseToEnd();
-        } else {
-            document.execCommand('createLink', false, value);
-        }
-    } else document.execCommand(action);
-    host.dispatchEvent(new Event('input', { bubbles: true }));
+    return selection;
 }
 
+function format(action) {
+    if (!richSelection) {
+        const host = blockAt(activeIndex < 0 ? 0 : activeIndex)?.querySelector('.blog-rich-text');
+        if (!host) return;
+        const range = document.createRange();
+        range.selectNodeContents(host);
+        range.collapse(false);
+        richSelection = { range, host };
+    }
+    const current = richSelection;
+    if (!restoreSelection(current)) return;
+    if (action === 'link') {
+        const anchor = containingElement(current.range.commonAncestorContainer)?.closest('a');
+        linkSelection = { ...current, anchor: current.host.contains(anchor) ? anchor : null };
+        query('[data-link-form]').elements.href.value = linkSelection.anchor?.getAttribute('href') || '';
+        query('[data-remove-link]').hidden = !linkSelection.anchor;
+        notice(query('[data-link-notice]'), '');
+        linkDialog.showModal();
+        return;
+    }
+    document.execCommand(action);
+    current.host.dispatchEvent(new Event('input', { bubbles: true }));
+    syncFormatting();
+}
+
+function syncFormatting() {
+    for (const control of root.querySelectorAll('[data-format]:not([data-format="link"])')) {
+        control.setAttribute('aria-pressed', String(Boolean(richSelection) && document.queryCommandState(control.dataset.format)));
+    }
+}
+
+query('[data-link-form]').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!linkSelection) return;
+    const value = event.currentTarget.elements.href.value.trim();
+    if (!validLink(value)) {
+        notice(query('[data-link-notice]'), 'Nhập một địa chỉ liên kết hợp lệ.', true);
+        return;
+    }
+    const current = linkSelection;
+    linkDialog.close();
+    const selection = restoreSelection(current);
+    if (!selection) return;
+    if (current.anchor?.isConnected) current.anchor.setAttribute('href', value);
+    else if (selection.isCollapsed) {
+        const anchor = el('a', '', value);
+        anchor.setAttribute('href', value);
+        selection.getRangeAt(0).insertNode(anchor);
+        selection.collapseToEnd();
+    } else {
+        document.execCommand('createLink', false, value);
+    }
+    current.host.dispatchEvent(new Event('input', { bubbles: true }));
+});
+query('[data-remove-link]').addEventListener('click', () => {
+    const current = linkSelection;
+    linkDialog.close();
+    if (!current?.anchor?.isConnected || !restoreSelection(current)) return;
+    current.anchor.replaceWith(...current.anchor.childNodes);
+    current.host.dispatchEvent(new Event('input', { bubbles: true }));
+});
+linkDialog.addEventListener('close', () => { linkSelection = null; });
 document.addEventListener('selectionchange', () => {
     const selection = window.getSelection();
-    const host = selection.anchorNode?.parentElement?.closest('.blog-rich-text');
+    const host = containingElement(selection.anchorNode)?.closest('.blog-rich-text');
     if (host && selection.rangeCount && host.contains(selection.focusNode)) {
         richSelection = { host, range: selection.getRangeAt(0).cloneRange() };
+        syncFormatting();
     }
 });
 
@@ -570,52 +775,88 @@ root.querySelectorAll('[data-format]').forEach(control => {
     control.addEventListener('pointerdown', event => event.preventDefault());
     control.addEventListener('click', () => format(control.dataset.format));
 });
-root.querySelectorAll('[data-add-type]').forEach(control => control.addEventListener('click', () => {
-    const type = control.dataset.addType;
-    const active = blocks[activeIndex];
-    if (type === 'heading' && active?.type === 'heading') {
-        const index = activeIndex;
-        structure(() => { active.data.level = Number(control.dataset.level); });
-        focusBlock(index);
-    } else {
-        const data = control.dataset.level ? { level: Number(control.dataset.level) } : control.dataset.style ? { style: control.dataset.style } : {};
-        insert(placeAfterActive(), type, data);
+function applyBlockType(type, options = {}) {
+    const index = activeIndex;
+    const active = blocks[index];
+    if (!active || !['paragraph', 'heading', 'list', 'quote'].includes(active.type)) {
+        insert(placeAfterActive(), type, options);
+        return;
     }
+    if (active.type === type) {
+        if (!Object.keys(options).length) return;
+        structure(() => Object.assign(active.data, options));
+        focusBlock(index);
+        return;
+    }
+    const { data } = active;
+    const html = data.html ?? data.items?.join('<br>') ?? el('span', '', data.text).innerHTML;
+    const plain = data.text ?? inlineText(html);
+    let replacement;
+    if (type === 'paragraph') replacement = { html };
+    else if (type === 'list') replacement = { items: data.items ?? [html] };
+    else replacement = { text: plain };
+    const size = type === 'heading' ? [plain.length, 220] :
+        type === 'quote' ? [plain.length, 1500] :
+        type === 'list' ? [html.length, 2000] : [html.length, 16000];
+    if (size[0] > size[1]) {
+        showError('Nội dung đang dài hơn giới hạn của loại khối này. Hãy rút ngắn hoặc tạo một khối khác.');
+        select(index);
+        return;
+    }
+    structure(() => { blocks[index] = newBlock(type, { ...replacement, ...options }); });
+    focusBlock(index);
+}
+
+root.querySelectorAll('[data-add-type]').forEach(control => control.addEventListener('click', () => {
+    const { addType, level, style } = control.dataset;
+    if (addType === 'image') {
+        pickImage(placeAfterActive());
+        return;
+    }
+    const options = level ? { level: Number(level) } : style ? { style } : {};
+    applyBlockType(addType, options);
 }));
 query('[data-block-type]').addEventListener('change', event => {
-    const type = event.target.value;
-    const active = blocks[activeIndex];
-    if (!active || active.type === type) {
-        if (!active) insert(blocks.length, type);
-        return;
-    }
-    if (!['paragraph', 'heading', 'list', 'quote'].includes(active.type)) {
-        insert(placeAfterActive(), type);
-        return;
-    }
-    const index = activeIndex;
-    const data = active.data;
-    const plain = data.text ?? (active.type === 'list' ? data.items.map(inlineText).join(' ') : inlineText(data.html));
-    const text = el('span', '', plain);
-    const next = type === 'paragraph' ? { html: text.innerHTML } : type === 'list' ? { items: [text.innerHTML] } :
-        { text: plain.slice(0, type === 'heading' ? 220 : 1500) };
-    structure(() => { blocks[index] = newBlock(type, next); });
-    focusBlock(index);
+    if (event.target.value) applyBlockType(event.target.value);
 });
 root.querySelectorAll('[data-align]').forEach(control => control.addEventListener('click', () => {
     const block = blocks[activeIndex];
     if (block?.type !== 'paragraph') return;
     block.data.align = control.dataset.align;
-    blocksHost.querySelector('[data-block-index="' + activeIndex + '"] .blog-rich-text').dataset.align = block.data.align;
+    blockAt(activeIndex).querySelector('.blog-rich-text').dataset.align = block.data.align;
+    select(activeIndex);
     changed();
 }));
-query('[data-widgets]').addEventListener('click', () => showBlocks(placeAfterActive(), true));
+query('[data-widgets]').addEventListener('click', event => inserter.open(placeAfterActive(), event.currentTarget, { onlyWidgets: true }));
+query('[data-insert-global]').addEventListener('click', event => inserter.open(placeAfterActive(), event.currentTarget));
+query('[data-cover-crop]').addEventListener('click', () => coverCrop.open(cover));
+query('[data-outline-toggle]').addEventListener('click', () => {
+    outline.hidden = !outline.hidden;
+    query('[data-outline-toggle]').setAttribute('aria-expanded', String(!outline.hidden));
+    if (!outline.hidden) {
+        if (window.matchMedia('(max-width: 70rem)').matches) outline.scrollIntoView({ block: 'nearest' });
+        (outlineList.querySelector('[aria-current="true"]') || outlineList.querySelector('[data-outline-pick]') ||
+            query('[data-outline-close]')).focus({ preventScroll: true });
+    }
+});
+query('[data-outline-close]').addEventListener('click', () => {
+    outline.hidden = true;
+    query('[data-outline-toggle]').setAttribute('aria-expanded', 'false');
+    query('[data-outline-toggle]').focus();
+});
+query('[data-move-form]').addEventListener('submit', event => {
+    event.preventDefault();
+    const destination = Number(event.currentTarget.elements.position.value) - 1;
+    if (!Number.isInteger(destination) || destination < 0 || destination >= blocks.length) return;
+    moveDialog.close();
+    move(moveSource, destination);
+});
 query('[data-cover-pick]').addEventListener('click', () => chooseCover());
 query('[data-cover-clear]').addEventListener('click', () => {
     structure(() => { cover = ''; form.elements.coverAlt.value = ''; });
 });
 watchImageDrop(query('[data-cover-drop]'), chooseCover);
-watchImageDrop(blocksHost, file => picker.open(src => insert(placeAfterActive(), 'image', { src }), file));
+watchImageDrop(blocksHost, file => pickImage(placeAfterActive(), false, file));
 query('[data-undo]').addEventListener('click', () => { checkpoint(); restore(historyPosition - 1); });
 query('[data-redo]').addEventListener('click', () => restore(historyPosition + 1));
 query('[data-reload]').addEventListener('click', () => {
@@ -628,10 +869,19 @@ query('[data-preview-tab]').addEventListener('click', () => preview('tab'));
 root.querySelectorAll('[data-preview-mode]').forEach(control => control.addEventListener('click', () => preview(control.dataset.previewMode)));
 previewDialog.addEventListener('close', () => query('[data-preview-frame]').removeAttribute('src'));
 query('[data-save="draft"]').addEventListener('click', () => {
-    if (['published', 'scheduled'].includes(state) && !window.confirm('Chuyển bài về nháp sẽ gỡ bài khỏi trang công khai. Tiếp tục?')) return;
-    save('draft', true);
+    save(['published', 'scheduled'].includes(state) ? 'working-draft' : 'draft', true);
+});
+query('[data-unpublish]').addEventListener('click', () => {
+    unpublishDialog.returnValue = '';
+    unpublishDialog.showModal();
+});
+unpublishDialog.addEventListener('close', () => {
+    if (unpublishDialog.returnValue === 'unpublish') save('unpublish', true);
 });
 form.addEventListener('submit', event => { event.preventDefault(); save('publish', true); });
+form.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing && event.target.matches('input[type="text"], input:not([type])')) event.preventDefault();
+});
 const slugCheck = debounce(checkSlug);
 form.addEventListener('input', event => {
     if (!event.target.name) return;

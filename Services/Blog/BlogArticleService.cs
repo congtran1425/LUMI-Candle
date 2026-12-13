@@ -50,7 +50,7 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
             article.Id, article.Title, article.Slug, article.Excerpt, article.CoverPath, article.AuthorName,
             article.BlogCategoryId, category = article.BlogCategory == null ? article.Category : article.BlogCategory.Name,
             color = article.BlogCategory == null ? "sand" : article.BlogCategory.ColorKey,
-            article.IsFeatured, article.PublishedAt, article.UpdatedAt,
+            article.IsFeatured, article.PublishedAt, article.UpdatedAt, article.RowVersion,
             state = article.Status == BlogArticleState.Trashed ? "trashed" :
                 article.PublishedAt == null ? "draft" : article.PublishedAt > now ? "scheduled" : "published",
             views = db.BlogArticleViews.Where(v => v.ArticleId == article.Id).Sum(v => (long?)v.Count) ?? 0,
@@ -177,6 +177,48 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
         BlogSlug.IsValid(slug) && !ReservedSlugs.Contains(slug) &&
         !await db.RelaxArticles.AnyAsync(x => x.Slug == slug && x.Id != excludeId, token) &&
         !await db.BlogArticleSlugAliases.AnyAsync(x => x.Slug == slug && x.ArticleId != excludeId, token);
+
+    public async Task QuickEditAsync(int id, BlogQuickEditInput input, CancellationToken token)
+    {
+        var title = BlogInput.Text(input.Title, RelaxArticleEntry.TitleLimit, "Tiêu đề");
+        var author = BlogInput.Optional(BlogInput.Text(input.AuthorName, 100, "Tác giả")) ?? "Đội ngũ Lumi";
+        var requested = BlogInput.Text(input.Slug, RelaxArticleEntry.SlugLimit, "Đường dẫn");
+        if (title.Length == 0) throw BlogRequestException.Invalid("Hãy nhập tiêu đề bài viết.");
+
+        await using var transaction = await BlogTransaction.BeginAsync(db, "LumiBlogArticles", token);
+        var article = await TrackedAsync(id, token);
+        if (article.TrashedAt is not null) throw BlogRequestException.Invalid("Hãy khôi phục bài trước khi sửa.");
+        RequireVersion(article, input.RowVersion);
+
+        var category = input.CategoryId is int categoryId ? await db.BlogCategories.FindAsync([categoryId], token) : null;
+        if (category is null && (input.CategoryId is not null || article.PublishedAt is not null))
+            throw BlogRequestException.Invalid("Hãy chọn danh mục bài viết.");
+        var slug = await ChooseSlugAsync(requested, title, id, false, token);
+        await SaveSlugAliasAsync(article, slug, token);
+
+        // Keep edits the writer made in the working draft. Carry over only fields
+        // that still match the saved article.
+        if (article.WorkingDraftJson is { } json &&
+            JsonSerializer.Deserialize<BlogArticleInput>(json, BlogContentValidator.Json) is { } working)
+        {
+            article.WorkingDraftJson = JsonSerializer.Serialize(working with
+            {
+                Title = working.Title == article.Title ? title : working.Title,
+                Slug = working.Slug == article.Slug ? slug : working.Slug,
+                CategoryId = working.CategoryId == article.BlogCategoryId ? category?.Id : working.CategoryId,
+                AuthorName = working.AuthorName == article.AuthorName ? author : working.AuthorName
+            }, BlogContentValidator.Json);
+        }
+
+        article.Title = title;
+        article.Slug = slug;
+        article.BlogCategoryId = category?.Id;
+        article.Category = category?.Name ?? "";
+        article.AuthorName = author;
+        article.UpdatedAt = clock.GetUtcNow();
+        await db.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+    }
 
     public async Task ChangeStatusAsync(int id, BlogArticleStatusInput input, CancellationToken token)
     {
