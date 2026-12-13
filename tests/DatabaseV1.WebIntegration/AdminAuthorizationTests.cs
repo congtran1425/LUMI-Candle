@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models;
+using LUMI_Candle.Models.Database;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Services;
 using Microsoft.AspNetCore.DataProtection;
@@ -61,8 +62,9 @@ public sealed class AdminAuthorizationTests
             AllowAutoRedirect = false,
             HandleCookies = true
         });
-        foreach (var route in new[] { "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
-                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data" })
+        foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
+                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data",
+                     "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit" })
         {
             using var response = await anonymousClient.GetAsync(route);
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
@@ -85,8 +87,9 @@ public sealed class AdminAuthorizationTests
         Assert.Equal(HttpStatusCode.Redirect, customerSignIn.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await customerClient.GetAsync("/Home/Profile")).StatusCode);
 
-        foreach (var route in new[] { "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
-                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data" })
+        foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
+                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data",
+                     "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit" })
         {
             using var response = await customerClient.GetAsync(route);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -132,13 +135,20 @@ public sealed class AdminAuthorizationTests
                 ["ReturnUrl"] = "https://evil.example"
             }));
         Assert.Equal(HttpStatusCode.Redirect, adminLogin.StatusCode);
-        Assert.Contains("/Admin/Dashboard", adminLogin.Headers.Location!.ToString(), StringComparison.Ordinal);
+        Assert.Contains("/Admin/Analytics", adminLogin.Headers.Location!.ToString(), StringComparison.Ordinal);
 
-        Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Dashboard")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Analytics")).StatusCode);
+        using var oldDashboard = await adminClient.GetAsync("/Admin/Dashboard");
+        Assert.Equal(HttpStatusCode.Redirect, oldDashboard.StatusCode);
+        Assert.Equal("/Admin/Analytics", oldDashboard.Headers.Location!.ToString());
         Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Dashboard/Data")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Support")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Products/Data")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Orders/Data")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/Admin/Articles")).StatusCode);
+        using var articleWriteWithoutToken = await adminClient.PostAsync("/Admin/Articles/Create",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["Title"] = "Bài kiểm thử", ["intent"] = "draft" }));
+        Assert.Equal(HttpStatusCode.BadRequest, articleWriteWithoutToken.StatusCode);
 
         var productPage = await adminClient.GetAsync("/Admin/Products");
         var productToken = ReadAntiforgeryToken(await productPage.Content.ReadAsStringAsync());
@@ -189,7 +199,7 @@ public sealed class AdminAuthorizationTests
             JsonContent.Create(new { shippingFee = 10000, note = "Admin authorization test" }));
         Assert.Equal(HttpStatusCode.NoContent, confirmOrder.StatusCode);
 
-        var dashboardPage = await adminClient.GetAsync("/Admin/Dashboard");
+        var dashboardPage = await adminClient.GetAsync("/Admin/Analytics");
         var logoutToken = ReadAntiforgeryToken(await dashboardPage.Content.ReadAsStringAsync());
         using var logout = await PostWithToken(adminClient, "/Admin/Logout", logoutToken);
         Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
@@ -197,9 +207,52 @@ public sealed class AdminAuthorizationTests
 
         using var demoFactory = CreateFactory("Development", requireAuthentication: false);
         using var demoClient = demoFactory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        Assert.Equal(HttpStatusCode.OK, (await demoClient.GetAsync("/Admin/Dashboard")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await demoClient.GetAsync("/Admin/Analytics")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await demoClient.GetAsync("/Admin/Login")).StatusCode);
 
+    }
+
+    [Fact]
+    public async Task Relax_article_routes_respect_publication_and_encode_article_text()
+    {
+        using var factory = CreateFactory("Production", requireAuthentication: true);
+        using var client = factory.CreateClient();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var article = new RelaxArticleEntry
+        {
+            Slug = $"qa-relax-{Guid.NewGuid():N}",
+            Title = "Bài viết kiểm thử",
+            Category = "Câu chuyện Lumi",
+            Excerpt = "Một thử nghiệm hiển thị bài viết.",
+            Body = "Đoạn đầu\n\nĐoạn <nến>.",
+            CoverPath = "~/images/lumi/relax/evening-reading.webp",
+            ReadMinutes = 1,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        db.RelaxArticles.Add(article);
+        await db.SaveChangesAsync();
+
+        var url = $"/Home/Relax/{article.Slug}";
+        Assert.DoesNotContain(url, await client.GetStringAsync("/Home/Relax"), StringComparison.Ordinal);
+        using var draft = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.NotFound, draft.StatusCode);
+
+        article.PublishedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        Assert.Contains(url, await client.GetStringAsync("/Home/Relax"), StringComparison.Ordinal);
+        using var published = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        Assert.True(published.Headers.CacheControl?.NoStore);
+        var html = await published.Content.ReadAsStringAsync();
+        Assert.Contains("&lt;n", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<nến>", html, StringComparison.Ordinal);
+
+        article.PublishedAt = null;
+        await db.SaveChangesAsync();
+        using var unpublished = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.NotFound, unpublished.StatusCode);
+        Assert.DoesNotContain(url, await client.GetStringAsync("/Home/Relax"), StringComparison.Ordinal);
     }
 
     private static WebApplicationFactory<global::Program> CreateFactory(string environment, bool requireAuthentication)

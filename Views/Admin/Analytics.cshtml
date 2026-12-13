@@ -1,0 +1,253 @@
+@using System.Globalization
+@using System.Text.Json
+@using LUMI_Candle.Models.Database
+@model AdminAnalyticsPage
+@{
+    ViewData["Title"] = "Thống kê bán hàng";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Number(decimal value) => value.ToString("N0", vi);
+    string Money(decimal value) => Number(value) + " ₫";
+    string DaysLabel(DateOnly start, DateOnly end) =>
+        start.ToString(start.Year == end.Year ? "dd/MM" : "dd/MM/yyyy") + " – " + end.ToString("dd/MM/yyyy");
+
+    var metrics = new (string Label, string Icon, decimal? Value, decimal? Before, bool IsMoney)[]
+    {
+        ("Doanh thu COD", "fa-wallet", Model.Current.Revenue, Model.Previous.Revenue, true),
+        ("Đơn hàng", "fa-bag-shopping", Model.Current.Orders, Model.Previous.Orders, false),
+        ("Đơn hoàn tất", "fa-circle-check", Model.Current.Completed, Model.Previous.Completed, false),
+        ("Giá trị đơn trung bình", "fa-receipt", Model.Current.AverageOrderValue, Model.Previous.AverageOrderValue, true)
+    };
+    var states = new (string Code, string Label, string Color)[]
+    {
+        (OrderStatuses.Completed, "Hoàn tất", "#53776b"),
+        (OrderStatuses.Shipping, "Đang giao", "#768da1"),
+        (OrderStatuses.Processing, "Đang xử lý", "#967593"),
+        (OrderStatuses.Pending, "Chờ xác nhận", "#c89049"),
+        (OrderStatuses.Cancelled, "Đã hủy", "#b97561")
+    };
+    var pieces = new List<string>();
+    var progress = 0m;
+    if (Model.Current.Orders > 0)
+    {
+        foreach (var state in states)
+        {
+            var count = Model.StatusCounts.GetValueOrDefault(state.Code);
+            if (count == 0) continue;
+            var next = progress + 100m * count / Model.Current.Orders;
+            pieces.Add($"{state.Color} {progress.ToString("F4", CultureInfo.InvariantCulture)}% {next.ToString("F4", CultureInfo.InvariantCulture)}%");
+            progress = next;
+        }
+    }
+    var ring = pieces.Count == 0 ? "#efe4d8" : $"conic-gradient({string.Join(", ", pieces)})";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-analytics.css" asp-append-version="true" />
+}
+
+<div class="analytics">
+    <header class="analytics-header">
+        <div>
+            <h1>Thống kê bán hàng</h1>
+            <p class="analytics-period-text">
+                <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                <span>@DaysLabel(Model.StartDate, Model.EndDate)</span>
+                <span class="analytics-period-compare">so với @DaysLabel(Model.StartDate.AddDays(-Model.PeriodDays), Model.StartDate.AddDays(-1))</span>
+            </p>
+        </div>
+        <nav class="analytics-segmented analytics-period" aria-label="Khoảng thời gian">
+            @foreach (var days in AdminAnalyticsPage.Periods)
+            {
+                <a asp-action="Analytics" asp-route-days="@days" aria-current="@(days == Model.PeriodDays ? "true" : null)">@days ngày</a>
+            }
+        </nav>
+    </header>
+
+    <section aria-label="Chỉ số bán hàng">
+        <div class="analytics-metrics">
+            @foreach (var metric in metrics)
+            {
+                var change = metric.Before is decimal before && before > 0 && metric.Value is decimal now
+                    ? Math.Round((now - before) / before * 100m, 1) : (decimal?)null;
+                var delta = change is decimal ratio ? ratio.ToString("+0.#;-0.#;0", vi) + "%" : null;
+                var noComparison = metric.Value is null ? "Chưa có đơn hoàn tất"
+                    : metric.Before is null ? "Kỳ trước chưa có đơn hoàn tất"
+                    : metric.IsMoney ? "Kỳ trước " + Money(metric.Before.Value)
+                    : "Kỳ trước " + Number(metric.Before.Value) + " đơn";
+                <div class="analytics-card analytics-metric">
+                    <div class="analytics-metric-heading">
+                        <h2>@metric.Label</h2>
+                        <span class="analytics-metric-icon" aria-hidden="true"><i class="fa-solid @metric.Icon"></i></span>
+                    </div>
+                    <p class="analytics-metric-value">
+                        @if (metric.Value is decimal amount)
+                        {
+                            <span>@Number(amount)</span>
+                            @if (metric.IsMoney)
+                            {
+                                <span class="analytics-currency">₫</span>
+                            }
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+                    </p>
+                    <p class="analytics-metric-comparison">
+                        @if (delta is not null)
+                        {
+                            <span class="analytics-change" data-direction="@(change > 0 ? "up" : change < 0 ? "down" : "flat")">@delta</span>
+                            <span>so với kỳ trước</span>
+                        }
+                        else
+                        {
+                            <span>@noComparison</span>
+                        }
+                    </p>
+                </div>
+            }
+        </div>
+        <p class="analytics-data-note">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+            Thống kê theo ngày đặt, giờ Việt Nam. Doanh thu và giá trị đơn trung bình tính trên tổng COD của đơn hoàn tất.
+        </p>
+    </section>
+
+    <div class="analytics-charts">
+        <section class="analytics-card analytics-panel" aria-labelledby="analytics-trend-title">
+            <div class="analytics-panel-heading">
+                <div>
+                    <h2 id="analytics-trend-title">Xu hướng bán hàng</h2>
+                    <p>Theo dõi từng ngày và đối chiếu với kỳ trước.</p>
+                </div>
+                <div class="analytics-segmented analytics-mode" role="group" aria-label="Chỉ số trên biểu đồ" data-analytics-modes hidden>
+                    <button type="button" data-analytics-mode="revenue" aria-pressed="true">Doanh thu</button>
+                    <button type="button" data-analytics-mode="orders" aria-pressed="false">Đơn hàng</button>
+                </div>
+            </div>
+            <div class="analytics-plot" data-analytics-plot hidden>
+                <div class="analytics-legend" aria-hidden="true">
+                    <span><i class="analytics-legend-current"></i> Kỳ này</span>
+                    <span><i class="analytics-legend-previous"></i> Kỳ trước</span>
+                </div>
+                <div class="analytics-chart-frame" role="group" aria-label="Biểu đồ doanh thu theo ngày"
+                     aria-describedby="analytics-chart-instructions" tabindex="0" data-analytics-frame>
+                    <canvas aria-hidden="true" data-analytics-canvas></canvas>
+                    <div class="analytics-chart-empty" aria-hidden="true" data-analytics-empty hidden></div>
+                    <div class="analytics-chart-tooltip" aria-hidden="true" data-analytics-tooltip hidden>
+                        <p><span data-current-date></span><strong data-current-value></strong></p>
+                        <p><span data-previous-date></span><strong data-previous-value></strong></p>
+                    </div>
+                </div>
+                <p class="visually-hidden" id="analytics-chart-instructions">Dùng phím mũi tên trái và phải để xem từng ngày.</p>
+                <p class="visually-hidden" role="status" data-analytics-announcement></p>
+            </div>
+            <details class="analytics-day-table">
+                <summary>Xem dữ liệu từng ngày</summary>
+                <div class="analytics-day-scroll" tabindex="0" role="region" aria-label="Dữ liệu bán hàng từng ngày">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Ngày kỳ này</th>
+                                <th scope="col">Đơn hàng</th>
+                                <th scope="col">Doanh thu</th>
+                                <th scope="col">Ngày kỳ trước</th>
+                                <th scope="col">Đơn hàng kỳ trước</th>
+                                <th scope="col">Doanh thu kỳ trước</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var day in Model.Trend)
+                            {
+                                <tr>
+                                    <th scope="row">@day.Date.ToString("dd/MM/yyyy")</th>
+                                    <td>@Number(day.Orders)</td>
+                                    <td>@Money(day.Revenue)</td>
+                                    <td>@day.PreviousDate.ToString("dd/MM/yyyy")</td>
+                                    <td>@Number(day.PreviousOrders)</td>
+                                    <td>@Money(day.PreviousRevenue)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+            <script type="application/json" id="analytics-trend-data">@Html.Raw(JsonSerializer.Serialize(Model.Trend, new JsonSerializerOptions(JsonSerializerDefaults.Web)))</script>
+        </section>
+
+        <section class="analytics-card analytics-panel analytics-status-panel" aria-labelledby="analytics-status-title">
+            <div class="analytics-panel-heading">
+                <div>
+                    <h2 id="analytics-status-title">Trạng thái đơn hàng</h2>
+                    <p>Cơ cấu @(Number(Model.Current.Orders)) đơn trong kỳ.</p>
+                </div>
+            </div>
+            <div class="analytics-donut" style="--analytics-ring: @ring" aria-hidden="true">
+                <div><strong>@Number(Model.Current.Orders)</strong><span>Tổng đơn</span></div>
+            </div>
+            <ul class="analytics-status-list">
+                @foreach (var state in states)
+                {
+                    var count = Model.StatusCounts.GetValueOrDefault(state.Code);
+                    <li data-status="@state.Code">
+                        <span><i style="--analytics-dot: @state.Color" aria-hidden="true"></i>@state.Label</span>
+                        <strong>@Number(count)</strong>
+                    </li>
+                }
+            </ul>
+            <a class="analytics-text-link" asp-action="Orders">Xem đơn hàng <span aria-hidden="true">→</span></a>
+        </section>
+    </div>
+
+    <section class="analytics-card analytics-panel" aria-labelledby="analytics-products-title">
+        <div class="analytics-panel-heading">
+            <div>
+                <h2 id="analytics-products-title">Sản phẩm bán chạy</h2>
+                <p>Xếp theo số lượng bán ra trong các đơn hoàn tất.</p>
+            </div>
+            <a class="analytics-text-link" asp-action="Products">Xem sản phẩm <span aria-hidden="true">→</span></a>
+        </div>
+        @if (Model.Products.Count == 0)
+        {
+            <div class="analytics-empty-products">
+                <i class="fa-solid fa-box-open" aria-hidden="true"></i>
+                <p>Chưa có sản phẩm bán ra từ đơn hoàn tất trong kỳ.</p>
+            </div>
+        }
+        else
+        {
+            <div class="analytics-product-grid analytics-product-head" aria-hidden="true">
+                <span>Sản phẩm</span><span>Số lượng bán</span><span>Tiền hàng</span>
+            </div>
+            <ul class="analytics-product-list">
+                @foreach (var product in Model.Products)
+                {
+                    var width = (100m * product.Units / Model.Products[0].Units).ToString("F2", CultureInfo.InvariantCulture) + "%";
+                    <li class="analytics-product-grid" data-analytics-product>
+                        <a class="analytics-product-name" asp-action="ProductDetail" asp-route-id="@product.Id">
+                            @if (product.Image is string image)
+                            {
+                                <img src="@image" width="48" height="48" loading="lazy" alt="" />
+                            }
+                            else
+                            {
+                                <span class="analytics-product-fallback" aria-hidden="true"><i class="fa-solid fa-box-open"></i></span>
+                            }
+                            <span><strong>@product.Name</strong><small>@product.Sku</small></span>
+                        </a>
+                        <span class="analytics-product-units">
+                            <span class="analytics-phone-label">Đã bán</span>
+                            <strong>@Number(product.Units)</strong>
+                            <span class="analytics-units-track" aria-hidden="true"><i style="width: @width"></i></span>
+                        </span>
+                        <span class="analytics-product-money"><span class="analytics-phone-label">Tiền hàng</span>@Money(product.Merchandise)</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/admin/analytics.js" asp-append-version="true" defer></script>
+}

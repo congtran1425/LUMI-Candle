@@ -1,14 +1,17 @@
 @inject AdminAccessOptions AdminAccess
 @{
     var action = ViewContext.RouteData.Values["action"] as string;
+    var controller = ViewContext.RouteData.Values["controller"] as string;
     var isLogin = action == "Login";
     var isCatalog = action is "Products" or "ProductDetail";
-    var navigation = new (string Action, string Label, string Icon)[]
+    var isAnalytics = controller == "Admin" && action == "Analytics";
+    var navigation = new (string Controller, string Action, string Label, string Icon)[]
     {
-        ("Dashboard", "Tổng quan", "fa-table-columns"),
-        ("Products", "Sản phẩm", "fa-box-open"),
-        ("Orders", "Đơn hàng", "fa-bag-shopping"),
-        ("Support", "Liên hệ và bản tin", "fa-envelope")
+        ("Admin", "Analytics", "Thống kê", "fa-chart-line"),
+        ("Admin", "Products", "Sản phẩm", "fa-box-open"),
+        ("Admin", "Orders", "Đơn hàng", "fa-bag-shopping"),
+        ("AdminArticles", "Index", "Bài viết", "fa-book-open"),
+        ("Admin", "Support", "Liên hệ và bản tin", "fa-envelope")
     };
 }
 <!DOCTYPE html>
@@ -39,7 +42,7 @@
         <div class="admin-shell">
             <aside class="admin-sidebar px-3 py-3 py-lg-4">
                 <a class="admin-brand d-inline-flex align-items-center gap-2 text-decoration-none"
-                   asp-controller="Admin" asp-action="Dashboard" aria-label="LUMI Candle — Tổng quan quản trị">
+                   asp-controller="Admin" asp-action="Analytics" aria-label="Thống kê LUMI Candle">
                     <img src="~/images/lumi/logo.jpg" alt="" width="36" height="36"
                          class="rounded-circle object-fit-cover" asp-append-version="true" />
                     <span class="lumi-wordmark">LUMI</span>
@@ -47,9 +50,10 @@
                 <nav class="admin-nav" aria-label="Điều hướng quản trị">
                     @foreach (var item in navigation)
                     {
-                        var isActive = action == item.Action || (isCatalog && item.Action == "Products");
+                        var isActive = controller == item.Controller &&
+                            (action == item.Action || (isCatalog && item.Action == "Products") || controller == "AdminArticles");
                         <a class="admin-nav-link @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)"
-                           asp-controller="Admin" asp-action="@item.Action">
+                           asp-controller="@item.Controller" asp-action="@item.Action">
                             <i class="fa-solid @item.Icon fa-fw" aria-hidden="true"></i>
                             <span>@item.Label</span>
                         </a>
@@ -74,7 +78,7 @@
             </aside>
 
             <main class="admin-content px-3 px-md-4 px-xl-5 py-4 py-xl-5">
-                @if (!isCatalog)
+                @if (!isCatalog && !isAnalytics)
                 {
                     <header class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-4">
                         <div>
@@ -90,7 +94,10 @@
                         }
                     </header>
                 }
-                <noscript><p class="alert alert-warning">Bật JavaScript để chỉnh sửa dữ liệu.</p></noscript>
+                @if (!isAnalytics)
+                {
+                    <noscript><p class="alert alert-warning">Bật JavaScript để chỉnh sửa dữ liệu.</p></noscript>
+                }
                 @RenderBody()
             </main>
         </div>

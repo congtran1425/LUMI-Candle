@@ -37,7 +37,7 @@ public sealed class AdminController(
         if (environment.IsDevelopment() && !adminAccess.RequireAuthentication &&
             action is (nameof(Login) or nameof(Logout)))
         {
-            context.Result = RedirectToAction(nameof(Dashboard));
+            context.Result = RedirectToAction(nameof(Analytics));
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class AdminController(
             return View(input);
         }
 
-        return Url.IsLocalUrl(input.ReturnUrl) ? LocalRedirect(input.ReturnUrl!) : RedirectToAction(nameof(Dashboard));
+        return Url.IsLocalUrl(input.ReturnUrl) ? LocalRedirect(input.ReturnUrl!) : RedirectToAction(nameof(Analytics));
     }
 
     [HttpPost("Logout")]
@@ -92,7 +92,11 @@ public sealed class AdminController(
 
     [HttpGet("")]
     [HttpGet("Dashboard")]
-    public IActionResult Dashboard() => View();
+    public IActionResult Dashboard(int? days) => RedirectToAction(nameof(Analytics), new { days });
+
+    [HttpGet("Analytics")]
+    public async Task<IActionResult> Analytics(int? days, CancellationToken cancellationToken) =>
+        View(await dashboard.GetAnalyticsAsync(days, cancellationToken));
 
     [HttpGet("Dashboard/Data")]
     public async Task<IActionResult> DashboardData(CancellationToken cancellationToken) =>

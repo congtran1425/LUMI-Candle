@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 
 namespace LUMI_Candle.Controllers
 {
@@ -106,11 +106,38 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult Relax()
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Relax(CancellationToken cancellationToken)
         {
+            var articles = await dbContext.RelaxArticles.AsNoTracking()
+                .Where(article => article.PublishedAt != null)
+                .OrderByDescending(article => article.IsFeatured)
+                .ThenByDescending(article => article.PublishedAt)
+                .ThenBy(article => article.Id)
+                .Select(article => new RelaxArticle(article.Title, article.Slug, article.Category, article.Excerpt,
+                    Array.Empty<string>(), article.CoverPath, article.ReadMinutes, article.IsFeatured))
+                .ToListAsync(cancellationToken);
+
             ViewData["Title"] = "Góc thư giãn";
             ViewData["IsRelaxPage"] = true;
-            return View(RelaxPageModel.Create());
+            return View(RelaxPageModel.Create(articles));
+        }
+
+        [HttpGet("Home/Relax/{slug}", Name = "relax-article")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> ReadRelaxArticle(string slug, CancellationToken cancellationToken)
+        {
+            var entry = await dbContext.RelaxArticles.AsNoTracking()
+                .SingleOrDefaultAsync(article => article.Slug == slug && article.PublishedAt != null, cancellationToken);
+            if (entry is null)
+                Response.StatusCode = StatusCodes.Status404NotFound;
+
+            var article = entry is null ? null : new RelaxArticle(entry.Title, entry.Slug, entry.Category, entry.Excerpt,
+                entry.Body.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+                entry.CoverPath, entry.ReadMinutes, entry.IsFeatured);
+            ViewData["Title"] = entry?.Title ?? "Không tìm thấy bài viết";
+            ViewData["IsRelaxPage"] = true;
+            return View("RelaxArticle", article);
         }
 
         [HttpGet]
@@ -126,7 +153,7 @@ namespace LUMI_Candle.Controllers
         public async Task<IActionResult> Search(string? q, CancellationToken cancellationToken)
         {
             var query = q?.Trim() ?? string.Empty;
-            var terms = NormalizeSearchText(query).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var terms = VietnameseText.WithoutDiacritics(query).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (terms.Length == 0)
                 return View(new CustomerSearchViewModel(query, [], false));
 
@@ -137,7 +164,7 @@ namespace LUMI_Candle.Controllers
 
         private static bool MatchesSearch(CustomerProduct product, string[] terms)
         {
-            var searchableText = NormalizeSearchText(string.Join(" ",
+            var searchableText = VietnameseText.WithoutDiacritics(string.Join(" ",
                 product.Name,
                 product.Sku,
                 product.ScentGroup,
@@ -153,22 +180,6 @@ namespace LUMI_Candle.Controllers
             // In a phrase such as "hoa hong", "hong" must not match the middle of "khong".
             var words = searchableText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             return terms.All(term => words.Any(word => word.StartsWith(term, StringComparison.Ordinal)));
-        }
-
-        private static string NormalizeSearchText(string value)
-        {
-            var decomposed = value.ToLowerInvariant().Normalize(NormalizationForm.FormD);
-            var normalized = new StringBuilder(decomposed.Length);
-
-            foreach (var character in decomposed)
-            {
-                if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
-                {
-                    normalized.Append(character == 'đ' ? 'd' : character);
-                }
-            }
-
-            return normalized.ToString().Normalize(NormalizationForm.FormC);
         }
 
         [HttpGet]

@@ -1,0 +1,124 @@
+@model AdminRelaxArticleInput
+@{
+    var isEdit = Model.ArticleId.HasValue;
+    ViewData["Title"] = isEdit ? "Chỉnh sửa bài viết" : "Thêm bài viết";
+}
+
+<div class="d-flex align-items-center gap-3 flex-wrap mb-3">
+    <a asp-action="Index"><span aria-hidden="true">←</span> Danh sách bài viết</a>
+    @if (isEdit)
+    {
+        <span class="admin-status" data-status="@(Model.IsPublished ? "active" : "pending")">
+            @(Model.IsPublished ? "Đã xuất bản" : "Bản nháp")
+        </span>
+        @if (Model.IsPublished)
+        {
+            <a asp-route="relax-article" asp-route-slug="@Model.CurrentSlug">Xem bài đã đăng</a>
+        }
+    }
+</div>
+
+@if (TempData["ArticleNotice"] is string notice)
+{
+    <p class="alert alert-success" role="status">@notice</p>
+}
+
+<form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@Model.ArticleId" method="post"
+      class="card admin-card p-3 p-md-4">
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    @if (Context.Response.StatusCode == StatusCodes.Status409Conflict)
+    {
+        <p><a asp-action="Edit" asp-route-id="@Model.ArticleId">Mở lại bản mới nhất</a></p>
+    }
+
+    @if (isEdit)
+    {
+        <input asp-for="Version" type="hidden" />
+    }
+
+    <div class="row g-3">
+        <div class="col-md-8">
+            <label asp-for="Title" class="form-label"></label>
+            <input asp-for="Title" class="form-control" required />
+            <span asp-validation-for="Title" class="small text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Category" class="form-label"></label>
+            <select asp-for="Category" class="form-select">
+                <option value="">Chọn chủ đề</option>
+                @foreach (var topic in AdminRelaxArticleInput.Topics)
+                {
+                    <option value="@topic">@topic</option>
+                }
+            </select>
+            <span asp-validation-for="Category" class="small text-danger"></span>
+        </div>
+        <div class="col-12">
+            @if (isEdit)
+            {
+                <p class="small text-body-secondary text-break mb-0">
+                    Đường dẫn bài <code>/Home/Relax/@Model.CurrentSlug</code>
+                </p>
+            }
+            else
+            {
+                <label asp-for="Slug" class="form-label"></label>
+                <input asp-for="Slug" class="form-control" aria-describedby="slug-help" placeholder="mot-buoi-toi-cham-lai" />
+                <div class="form-text" id="slug-help">Để trống để tạo từ tiêu đề. Đường dẫn được giữ khi sửa bài.</div>
+                <span asp-validation-for="Slug" class="small text-danger"></span>
+            }
+        </div>
+        <div class="col-12">
+            <label asp-for="Excerpt" class="form-label"></label>
+            <textarea asp-for="Excerpt" class="form-control" rows="2"></textarea>
+            <span asp-validation-for="Excerpt" class="small text-danger"></span>
+        </div>
+        <div class="col-12">
+            <label asp-for="Body" class="form-label"></label>
+            <textarea asp-for="Body" class="form-control" rows="10" aria-describedby="body-help"></textarea>
+            <div class="form-text" id="body-help">Xuống dòng để bắt đầu đoạn mới.</div>
+            <span asp-validation-for="Body" class="small text-danger"></span>
+        </div>
+        <fieldset class="col-12">
+            <legend class="form-label fs-6">Ảnh bìa</legend>
+            <div class="admin-article-covers">
+                @for (var i = 0; i < AdminRelaxArticleInput.Covers.Count; i++)
+                {
+                    var cover = AdminRelaxArticleInput.Covers[i];
+                    var id = $"article-cover-{i}";
+                    <div class="admin-article-cover">
+                        <input asp-for="CoverPath" class="form-check-input" type="radio" id="@id" value="@cover.Path" />
+                        <label for="@id">
+                            <img src="@cover.Path" alt="" asp-append-version="true" loading="lazy" />
+                            <span>@cover.Label</span>
+                        </label>
+                    </div>
+                }
+            </div>
+            <div class="form-check mt-2">
+                <input asp-for="CoverPath" class="form-check-input" type="radio" id="article-cover-none" value="" />
+                <label for="article-cover-none" class="form-check-label">Chưa chọn ảnh</label>
+            </div>
+            <span asp-validation-for="CoverPath" class="small text-danger"></span>
+        </fieldset>
+        <div class="col-12">
+            <div class="form-check">
+                <input asp-for="IsFeatured" class="form-check-input" />
+                <label asp-for="IsFeatured" class="form-check-label"></label>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 flex-wrap mt-4">
+        @if (Model.IsPublished)
+        {
+            <button class="btn lumi-btn-primary rounded-pill px-4" type="submit" name="intent" value="publish">Lưu thay đổi</button>
+            <button class="btn lumi-btn-outline rounded-pill px-4" type="submit" name="intent" value="draft">Chuyển về bản nháp</button>
+        }
+        else
+        {
+            <button class="btn lumi-btn-outline rounded-pill px-4" type="submit" name="intent" value="draft">Lưu bản nháp</button>
+            <button class="btn lumi-btn-primary rounded-pill px-4" type="submit" name="intent" value="publish">Xuất bản</button>
+        }
+    </div>
+</form>

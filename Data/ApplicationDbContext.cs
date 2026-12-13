@@ -18,6 +18,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<NewsletterSubscription> NewsletterSubscriptions => Set<NewsletterSubscription>();
     public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
+    public DbSet<RelaxArticleEntry> RelaxArticles => Set<RelaxArticleEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -32,7 +33,22 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         ConfigureStatusHistories(modelBuilder);
         ConfigureCustomerCommunications(modelBuilder);
         ConfigureCustomerProfiles(modelBuilder);
+        ConfigureRelaxArticles(modelBuilder);
         SeedCatalog(modelBuilder);
+    }
+
+    private static void ConfigureRelaxArticles(ModelBuilder modelBuilder)
+    {
+        var articles = modelBuilder.Entity<RelaxArticleEntry>();
+        articles.ToTable("RelaxArticles");
+        articles.Property(x => x.Title).HasMaxLength(RelaxArticleEntry.TitleLimit);
+        articles.Property(x => x.Slug).HasMaxLength(RelaxArticleEntry.SlugLimit);
+        articles.Property(x => x.Category).HasMaxLength(RelaxArticleEntry.CategoryLimit);
+        articles.Property(x => x.Excerpt).HasMaxLength(RelaxArticleEntry.ExcerptLimit);
+        articles.Property(x => x.CoverPath).HasMaxLength(RelaxArticleEntry.CoverLimit);
+        articles.Property(x => x.RowVersion).IsRowVersion();
+        articles.HasIndex(x => x.Slug).IsUnique();
+        articles.HasIndex(x => x.PublishedAt);
     }
 
     private static void ConfigureCustomerCommunications(ModelBuilder modelBuilder)
