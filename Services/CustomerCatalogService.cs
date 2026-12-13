@@ -45,10 +45,10 @@ public sealed class CustomerCatalogService(ApplicationDbContext db, ProductImage
                 variant.VariantId,
                 variant.Stock,
                 variant.IsActive,
-                images.Resolve(variant.ImagePath) is { } path ? "~" + path : null,
+                images.ResolveVariant(product.SKU, variant) is { } path ? "~" + path : null,
                 variant.IsCover))
             .ToArray())
         {
-            CatalogImagePath = "~" + (images.Resolve(product.ImagePath) ?? "/images/lumi/logo.jpg")
+            CatalogImagePath = "~" + (images.ResolveCover(product) ?? "/images/lumi/logo.jpg")
         };
 }

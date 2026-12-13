@@ -305,7 +305,7 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
             product.Description, product.IsActive, product.UpdatedAt,
             product.Variants.OrderBy(x => x.VariantId).Select(x => new AdminCatalogVariant(x.VariantId,
                 x.Name, x.Price.ToString("0", CultureInfo.InvariantCulture), x.Stock, x.IsActive, x.RowVersion,
-                images.Resolve(x.ImagePath), x.IsCover)).ToArray(),
-            images.Resolve(product.ImagePath),
+                images.ResolveVariant(product.SKU, x), x.IsCover)).ToArray(),
+            images.ResolveCover(product),
             new ProductNotes { Top = product.TopNotes, Heart = product.HeartNotes, Base = product.BaseNotes });
 }
