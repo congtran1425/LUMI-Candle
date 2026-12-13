@@ -1,332 +1,285 @@
 .lumi-about-page {
-    --bg-cream: #fae8d5;
-    --bg-cream-soft: #f4ddc8;
-    --bg-card: #fffaf4;
-    --wine-dark: #633522;
-    --wine-mid: #784630;
-    --terracotta: #784630;
-    --accent-gold: #c58d60;
-    --text-main: #39271f;
-    --text-muted: #705748;
-    --text-light: #fff8f0;
-    --border-soft: rgb(99 53 34 / 16%);
-    --border-strong: rgb(99 53 34 / 32%);
+    --story-gutter: max(5vw, (100vw - 82rem) / 2);
+    --story-space: clamp(2.25rem, 5vw, 5rem);
+    background: var(--lumi-light);
+    color: var(--lumi-ink);
+    line-height: 1.75;
 }
 
-.lumi-about-page .hero-section {
-    position: relative;
-    min-height: 540px;
-    padding: 96px 0 130px;
+.lumi-about-page :is(h1, h2, h3) {
+    font-family: var(--lumi-heading-font);
+    font-size: clamp(2.15rem, 3.45vw, 3.65rem);
+    font-weight: 600;
+    line-height: 1.08;
+    text-wrap: balance;
+}
+
+.lumi-about-page h1 {
+    margin-block: 1.4rem;
+    font-size: clamp(2.5rem, 4.8vw, 5rem);
+    line-height: 1;
+}
+
+.lumi-about-page p {
+    max-width: 54ch;
+    text-wrap: pretty;
+}
+
+.story-split {
+    display: grid;
+    grid-template-columns: 45% 55%;
+    background: var(--lumi-cream);
+}
+
+.story-copy {
+    padding: var(--story-space) clamp(1.5rem, 4vw, 4rem) var(--story-space) var(--story-gutter);
+    align-self: center;
+}
+
+.story-intro .story-copy {
+    padding-block: clamp(3.5rem, 7vw, 7rem);
+}
+
+.story-kicker {
     display: flex;
     align-items: center;
-    background-color: var(--wine-dark);
-    color: var(--text-light);
-    overflow: hidden;
-    clip-path: ellipse(135% 100% at 50% 0%);
+    gap: 1rem;
+    color: var(--lumi-brown);
+    font-size: .8rem;
+    font-weight: 600;
+    letter-spacing: .2em;
+    text-transform: uppercase;
 }
 
-.lumi-about-page .hero-media {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
+.story-kicker::after,
+.story-scents h2::after,
+.cta-section h2::after,
+.story-process h2::before,
+.story-process h2::after {
+    content: "";
+    display: block;
+    width: 4.5rem;
+    height: 1px;
+    background: var(--lumi-gold);
 }
 
-.lumi-about-page .hero-media img {
+.lumi-about-page .story-photo {
     width: 100%;
     height: 100%;
+    min-height: 0;
     object-fit: cover;
-    opacity: 0.65;
 }
 
-.lumi-about-page .hero-media::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        90deg,
-        rgb(43 27 19 / 82%) 0%,
-        rgb(73 43 29 / 58%) 55%,
-        rgb(99 53 34 / 20%) 100%
-    );
+.story-split .story-photo {
+    /* Let the copy set the height of the split, even with a square source image. */
+    height: 0;
+    min-height: 100%;
+    object-position: 72% 55%;
+    mask-image: linear-gradient(to right, transparent, black 14%);
 }
 
-.lumi-about-page .hero-content {
-    position: relative;
-    z-index: 2;
-}
-
-.lumi-about-page .hero-title {
-    font-family: var(--font-serif);
-    font-size: clamp(2.5rem, 4.8vw, 4rem);
-    font-weight: 500;
-    line-height: 1.08;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    margin-bottom: 14px;
-}
-
-.lumi-about-page .hero-slogan {
-    font-size: 1rem;
-    color: rgba(255, 248, 243, 0.88);
-    letter-spacing: 0.02em;
-}
-
-.lumi-about-page h2 {
-    font-family: var(--font-serif);
-    font-size: clamp(2.1rem, 3.4vw, 2.85rem);
-    font-weight: 500;
-    line-height: 1.15;
-    color: var(--wine-dark);
-    margin-bottom: 16px;
-}
-
-.lumi-about-page .essence-section {
-    padding-top: 84px;
-    padding-bottom: 72px;
-}
-
-.lumi-about-page .essence-layout {
+.story-scents {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    gap: 48px;
+    grid-template-columns: 1.1fr 1fr;
     align-items: center;
+    gap: var(--story-space);
+    padding: var(--story-space) var(--story-gutter);
 }
 
-.lumi-about-page .essence-media {
-    border-radius: 22px;
-    overflow: hidden;
-    background-color: var(--bg-cream-soft);
-    border: 1px solid var(--border-soft);
-    box-shadow: 0 14px 32px rgba(74, 28, 28, 0.06);
+.story-scents .story-photo {
+    aspect-ratio: 3 / 2;
+    height: auto;
+    object-position: center 62%;
 }
 
-.lumi-about-page .essence-media img {
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
+.story-scents h2::after,
+.cta-section h2::after {
+    margin-block: 1.35rem;
 }
 
-.lumi-about-page .essence-content p {
-    font-size: 0.94rem;
-    color: var(--text-muted);
-    margin-bottom: 14px;
-    line-height: 1.72;
+.story-scents p + p {
+    margin-top: 1rem;
 }
 
-.lumi-about-page .essence-content ul {
-    list-style: none;
-    margin-top: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+.story-process {
+    background: var(--lumi-cream);
+    padding: var(--story-space) var(--story-gutter);
 }
 
-.lumi-about-page .essence-content li {
-    position: relative;
-    padding-left: 18px;
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--text-main);
-}
-
-.lumi-about-page .essence-content li::before {
-    content: "•";
-    position: absolute;
-    left: 0;
-    color: var(--wine-dark);
-    font-weight: 700;
-}
-
-.lumi-about-page .process-section {
-    padding-top: 36px;
-    padding-bottom: 84px;
-}
-
-.lumi-about-page .process-section > h2 {
-    margin-bottom: 28px;
-}
-
-.lumi-about-page .process-container {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 24px;
-}
-
-.lumi-about-page .process-card {
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-soft);
-    border-radius: 20px;
-    padding: 26px 22px;
-    text-align: center;
-    box-shadow: 0 10px 24px rgba(74, 28, 28, 0.04);
-    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-}
-
-.lumi-about-page .process-card:hover {
-    transform: translateY(-4px);
-    border-color: var(--border-strong);
-    box-shadow: 0 14px 30px rgba(74, 28, 28, 0.08);
-}
-
-.lumi-about-page .process-icon {
-    width: 72px;
-    height: 72px;
-    margin: 0 auto 16px;
-    border-radius: 50%;
-    overflow: hidden;
-    background-color: var(--bg-cream-soft);
-    border: 1px solid var(--border-soft);
+.story-process h2 {
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 2rem;
 }
 
-.lumi-about-page .process-icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+.story-process h2::before,
+.story-process h2::after {
+    flex: 1;
 }
 
-.lumi-about-page .process-card h3 {
-    font-family: var(--font-serif);
-    font-size: 1.45rem;
-    font-weight: 600;
-    color: var(--wine-dark);
-    margin-bottom: 6px;
-}
-
-.lumi-about-page .process-card p {
-    font-size: 0.86rem;
-    color: var(--text-muted);
-}
-
-.lumi-about-page .makers-section {
-    padding-top: 24px;
-    padding-bottom: 92px;
-}
-
-.lumi-about-page .makers-layout {
+.story-steps {
     display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    gap: 44px;
-    align-items: center;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 0;
+    margin: 2.5rem 0 0;
+    list-style: none;
+    counter-reset: step;
 }
 
-.lumi-about-page .makers-content p {
-    font-size: 0.95rem;
-    color: var(--text-muted);
+.story-steps li {
+    padding-inline: 3vw;
 }
 
-.lumi-about-page .makers-media {
-    border-radius: 22px;
-    overflow: hidden;
-    background-color: var(--bg-cream-soft);
-    border: 1px solid var(--border-soft);
-    box-shadow: 0 14px 32px rgba(74, 28, 28, 0.06);
+.story-steps li + li {
+    border-left: 1px solid var(--lumi-gold);
 }
 
-.lumi-about-page .makers-media img {
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    object-fit: cover;
+.story-steps li:first-child {
+    padding-left: 0;
+}
+
+.story-steps li:last-child {
+    padding-right: 0;
+}
+
+.story-steps li::before {
+    counter-increment: step;
+    content: counter(step, decimal-leading-zero);
+    color: #9b542e;
+    font: italic 400 clamp(2.75rem, 4vw, 4rem)/1 var(--lumi-heading-font);
+}
+
+.story-steps h3 {
+    margin-block: .6rem;
+    font-size: clamp(1.7rem, 2.4vw, 2.5rem);
 }
 
 .lumi-about-page .cta-section {
-    position: relative;
-    background-color: var(--wine-dark);
-    color: var(--text-light);
-    padding: 72px 0 92px;
-    overflow: hidden;
-    clip-path: ellipse(135% 100% at 50% 100%);
+    background: var(--lumi-brown-dark);
+    color: var(--lumi-light);
 }
 
-.lumi-about-page .cta-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 40px;
-    align-items: center;
+.cta-section .story-photo {
+    object-position: center 50%;
+    mask-image: linear-gradient(to right, transparent, black 35%);
 }
 
-.lumi-about-page .cta-content h2 {
-    color: var(--text-light);
-    margin-bottom: 24px;
-}
-
-.lumi-about-page .about-collection-link {
+.about-collection-link {
+    --bs-btn-bg: var(--lumi-cream);
+    --bs-btn-border-color: var(--lumi-cream);
+    --bs-btn-color: var(--lumi-brown-dark);
+    --bs-btn-hover-bg: var(--lumi-light);
+    --bs-btn-hover-border-color: var(--lumi-light);
+    --bs-btn-hover-color: var(--lumi-ink);
+    --bs-btn-active-bg: var(--lumi-gold);
+    --bs-btn-active-border-color: var(--lumi-light);
+    --bs-btn-active-color: var(--text-main);
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    padding: 11px 24px;
-    min-height: 46px;
-    border-radius: 999px;
-    background-color: var(--accent-gold);
-    border: 1px solid var(--accent-gold);
-    color: #2b190f;
-    font-size: 0.78rem;
+    gap: .75rem;
+    border-radius: 2rem;
+    padding: .75rem 1.4rem;
+    margin-top: 1.6rem;
     font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    text-decoration: none;
-    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
 
-.lumi-about-page .about-collection-link:hover {
-    background-color: transparent;
-    color: var(--text-light);
-    border-color: var(--text-light);
-}
-
-.lumi-about-page .about-collection-link:active {
-    background-color: var(--wine-dark);
-    border-color: var(--wine-dark);
-    color: var(--text-light);
+.about-collection-link span {
+    font-size: 1.35em;
+    line-height: 1;
 }
 
 .lumi-about-page .about-collection-link:focus-visible {
-    outline: 3px solid var(--text-light);
-    outline-offset: 3px;
-    box-shadow: 0 0 0 5px var(--wine-dark);
+    outline: 2px solid var(--lumi-light);
+    outline-offset: 4px;
 }
 
-.lumi-about-page .cta-media {
-    border-radius: 20px;
-    overflow: hidden;
-    background-color: rgb(255 248 240 / 8%);
-    border: 1px solid rgb(255 248 240 / 24%);
-}
-
-.lumi-about-page .cta-media img {
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    object-fit: cover;
-}
-
-@media (max-width: 900px) {
-    .lumi-about-page .essence-layout,
-    .lumi-about-page .makers-layout,
-    .lumi-about-page .cta-layout {
-        grid-template-columns: 1fr;
-        gap: 28px;
+@media (max-width: 820px) {
+    .lumi-about-page {
+        --story-gutter: clamp(1.25rem, 6vw, 3rem);
+        font-size: .9375rem;
     }
 
-    .lumi-about-page .makers-media {
-        order: -1;
+    .story-split,
+    .story-scents,
+    .story-steps {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    .lumi-about-page .process-container {
-        grid-template-columns: 1fr;
+    .story-split .story-copy {
+        padding: var(--story-space) var(--story-gutter) 1.75rem;
     }
-}
 
-@media (max-width: 768px) {
-    .lumi-about-page .hero-section {
-        min-height: 440px;
-        padding: 72px 0 100px;
+    .lumi-about-page h1 {
+        margin-block: 1rem;
+        font-size: clamp(2.35rem, 11vw, 4rem);
     }
-}
 
-@media (prefers-reduced-motion: reduce) {
-    .lumi-about-page .process-card:hover {
-        transform: none;
+    .story-split .story-photo {
+        height: auto;
+        min-height: 0;
+        aspect-ratio: 2 / 1;
+        mask-image: none;
+    }
+
+    .story-scents {
+        gap: 1.5rem;
+    }
+
+    .story-scents .story-photo {
+        grid-row: 2;
+        aspect-ratio: 2 / 1;
+    }
+
+    .story-scents h2::after,
+    .cta-section h2::after {
+        margin-block: 1rem;
+    }
+
+    .story-process h2 {
+        display: block;
+    }
+
+    .story-process h2::before,
+    .story-process h2::after {
+        display: none;
+    }
+
+    .story-steps {
+        margin-top: .5rem;
+    }
+
+    .story-steps li {
+        display: grid;
+        grid-template-columns: 3.5rem 1fr;
+        padding: 1.25rem 0;
+    }
+
+    .story-steps li + li {
+        border-left: 0;
+        border-top: 1px solid var(--lumi-gold);
+    }
+
+    .story-steps li:last-child {
+        padding-bottom: 0;
+    }
+
+    .story-steps li::before {
+        grid-row: span 2;
+        font-size: 2.4rem;
+    }
+
+    .story-steps h3 {
+        margin-top: .35rem;
+    }
+
+    .cta-section {
+        padding-bottom: var(--story-gutter);
+    }
+
+    .cta-section .story-photo {
+        width: calc(100% - 2 * var(--story-gutter));
+        margin-inline: auto;
+        border-radius: .75rem;
     }
 }

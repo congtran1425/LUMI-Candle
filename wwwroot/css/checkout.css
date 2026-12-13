@@ -67,10 +67,14 @@
     padding: .25rem 0;
     border: 0;
     background: transparent;
-    color: var(--wine-dark);
+    color: var(--lumi-danger);
     font-size: .84rem;
     text-decoration: underline;
     text-underline-offset: .2em;
+}
+
+.customer-remove:is(:hover, :active) {
+    color: var(--lumi-danger-dark);
 }
 
 .customer-cart-empty {
