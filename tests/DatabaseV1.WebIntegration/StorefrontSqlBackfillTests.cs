@@ -132,13 +132,41 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     }
 
     [Fact]
+    public async Task Expanded_catalog_serves_distinct_variant_photos_and_the_five_featured_candles()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ICustomerCatalogService>();
+        var products = await catalog.GetActiveProductsAsync();
+        var home = await client.GetStringAsync("/");
+        string[] featured = ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
+        foreach (var sku in featured)
+            Assert.Contains($"data-favorite-sku=\"{sku}\"", home, StringComparison.Ordinal);
+
+        foreach (var sku in featured.Append("CANDLE-LAV-001").Append("CANDLE-VAN-002"))
+        {
+            var product = Assert.Single(products, item => item.Sku == sku);
+            Assert.Equal(product.ImagePath, Assert.Single(product.Variants, variant => variant.IsCover).ImagePath);
+            Assert.Equal(2, product.Variants.Select(v => v.ImagePath).Distinct().Count());
+            foreach (var variant in product.Variants)
+            {
+                Assert.StartsWith($"~/images/products/defaults/{sku}", variant.ImagePath);
+                using var response = await client.GetAsync(variant.ImagePath![1..]);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.StartsWith("image/", response.Content.Headers.ContentType?.MediaType);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Homepage_reads_live_variant_prices_and_archived_products_disappear()
     {
         using var factory = CreateDatabaseFactory();
         using var client = factory.CreateClient();
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var product = await db.Products.Include(x => x.Variants).SingleAsync(x => x.SKU == "CANDLE-LAV-001");
+        var product = await db.Products.Include(x => x.Variants).SingleAsync(x => x.SKU == "CANDLE-COF-005");
         var previousPrices = product.Variants.ToDictionary(x => x.VariantId, x => x.Price);
         var wasActive = product.IsActive;
         try
@@ -151,7 +179,9 @@ public sealed partial class CustomerAdminDatabaseFlowTests
 
             product.IsActive = false;
             await db.SaveChangesAsync();
-            Assert.DoesNotContain("data-favorite-sku=\"CANDLE-LAV-001\"", await client.GetStringAsync("/"), StringComparison.Ordinal);
+            var updated = await client.GetStringAsync("/");
+            Assert.DoesNotContain($"data-favorite-sku=\"{product.SKU}\"", updated, StringComparison.Ordinal);
+            Assert.Contains("data-favorite-sku=\"CANDLE-LAV-001\"", updated, StringComparison.Ordinal);
         }
         finally
         {

@@ -7,7 +7,7 @@
         <div class="product-thumbnails" role="group" aria-label="Ảnh theo phân loại">
             @foreach (var photo in Model.Photos)
             {
-                <button type="button" class="product-thumbnail" title="@photo.Name" aria-pressed="@(photo.Selected ? "true" : "false")">
+                <button type="button" class="product-thumbnail" title="@photo.Name" aria-pressed="@(photo.Selected ? "true" : "false")" disabled>
                     <img src="@Url.Content(photo.ImagePath ?? Model.CoverPath)" alt="" width="88" height="88" />
                     <span>@photo.Name</span>
                 </button>
