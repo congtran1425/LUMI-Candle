@@ -141,55 +141,6 @@
     --bs-list-group-bg: transparent;
 }
 
-.admin-article-covers {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-    gap: .7rem;
-}
-
-.admin-article-cover {
-    position: relative;
-}
-
-.admin-article-cover input {
-    position: absolute;
-    margin: .75rem;
-    z-index: 1;
-}
-
-.admin-article-cover label {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: .35rem;
-    border: 1px solid var(--bs-border-color);
-    border-radius: .75rem;
-    cursor: pointer;
-}
-
-.admin-article-cover img {
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    object-fit: cover;
-    border-radius: .5rem;
-}
-
-.admin-article-cover label span {
-    padding: .5rem .35rem .25rem;
-    font-size: .8rem;
-}
-
-.admin-article-cover input:is(:checked, :focus-visible) + label {
-    outline: 2px solid var(--lumi-brown);
-    outline-offset: 1px;
-}
-
-@media (max-width: 575.98px) {
-    .admin-article-covers {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
 .admin-app .form-control,
 .admin-app .form-select {
     background-color: #fffdfa;
@@ -305,5 +256,29 @@
 
     .admin-sidebar-action {
         margin-top: auto;
+    }
+}
+
+.admin-blog-nav { min-width: 0; }
+.admin-blog-nav summary { list-style: none; cursor: pointer; }
+.admin-blog-nav summary::-webkit-details-marker { display: none; }
+.admin-blog-nav .admin-blog-caret { margin-left: auto; font-size: .65em; }
+.admin-blog-nav[open] .admin-blog-caret { transform: rotate(180deg); }
+.admin-blog-nav[open] summary > .admin-blog-nav-count { display: none; }
+.admin-blog-subnav { display: grid; gap: .15rem; border-left: 1px solid rgb(255 243 230 / 22%); margin: .15rem 0 .35rem .85rem; padding-left: .55rem; }
+.admin-blog-subnav .admin-nav-link { min-height: 2rem; padding: .35rem .65rem; font-size: .8rem; }
+.admin-blog-nav-count { background: #f3d0a9; color: #44281c; border-radius: 999px; padding: .1rem .4rem; font-size: .67rem; font-weight: 600; }
+
+@media (max-width: 991.98px) {
+    .admin-blog-nav[open] { grid-column: 1 / -1; }
+    .admin-blog-nav[open] summary { justify-content: flex-start; }
+    .admin-blog-subnav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        border-left: 0;
+        border-top: 1px solid rgb(255 243 230 / 22%);
+        margin: .15rem 0 0;
+        padding: .4rem 0 0;
     }
 }

@@ -118,6 +118,11 @@
 .lumi-relax-page .chip { border: 1px solid rgb(120 70 48 / 40%); border-radius: 999px; padding: .45rem 1.1rem; font: inherit; font-size: .8rem; font-weight: 500; background: transparent; color: var(--lumi-ink); cursor: pointer; }
 .lumi-relax-page .chip:hover { border-color: var(--lumi-brown); background: rgb(120 70 48 / 8%); }
 .lumi-relax-page .chip[aria-pressed="true"] { background: var(--lumi-brown); color: var(--lumi-button-text); border-color: var(--lumi-brown); }
+.lumi-relax-page .chip[data-category-color="rose"][aria-pressed="false"] { background: #f8e0da; color: #792f31; }
+.lumi-relax-page .chip[data-category-color="stone"][aria-pressed="false"] { background: #e9e3dc; color: #51483d; }
+.lumi-relax-page .chip[data-category-color="sage"][aria-pressed="false"] { background: #e0ebe0; color: #315347; }
+.lumi-relax-page .chip[data-category-color="lilac"][aria-pressed="false"] { background: #ece3f5; color: #5f3c74; }
+.lumi-relax-page .chip[data-category-color="sky"][aria-pressed="false"] { background: #e4edf5; color: #30536c; }
 .lumi-relax-page .chip small { opacity: .7; margin-left: .25rem; }
 
 .lumi-relax-page .article-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2vw, 28px); align-items: start; }

@@ -1,0 +1,83 @@
+using System.Security.Cryptography;
+using System.Text;
+using LUMI_Candle.Data;
+using LUMI_Candle.Models.Database.Blog;
+using Microsoft.EntityFrameworkCore;
+
+namespace LUMI_Candle.Services.Blog;
+
+public sealed class BlogAudienceService(ApplicationDbContext db, BlogArticleService articles, TimeProvider clock)
+{
+    private const string VisitorCookie = "lumi_blog_visitor";
+    private static readonly byte[] IpSalt = RandomNumberGenerator.GetBytes(32);
+
+    public static string VisitorKey(HttpContext context, string? userId)
+    {
+        if (userId is not null) return Digest("user:" + userId);
+        if (!context.Request.Cookies.TryGetValue(VisitorCookie, out var visitor) || visitor.Length != 64 ||
+            !visitor.All(Uri.IsHexDigit))
+        {
+            visitor = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            context.Response.Cookies.Append(VisitorCookie, visitor, new CookieOptions
+            {
+                HttpOnly = true, Secure = context.Request.IsHttps, SameSite = SameSiteMode.Lax,
+                MaxAge = TimeSpan.FromDays(180), IsEssential = true
+            });
+        }
+        return Digest("visitor:" + visitor);
+    }
+
+    public static string? HashIp(HttpContext context) => context.Connection.RemoteIpAddress is { } address
+        ? Convert.ToHexString(HMACSHA256.HashData(IpSalt, address.MapToIPv6().GetAddressBytes()))
+        : null;
+
+    public async Task<int> PublicIdAsync(string slug, CancellationToken token)
+    {
+        var id = await articles.PublicArticles(clock.GetUtcNow()).Where(x => x.Slug == slug)
+            .Select(x => x.Id).SingleOrDefaultAsync(token);
+        return id != 0 ? id : throw BlogRequestException.Missing("Không tìm thấy bài viết.");
+    }
+
+    public Task CountViewAsync(int id, CancellationToken token)
+    {
+        var day = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime);
+        return db.Database.ExecuteSqlInterpolatedAsync($"""
+            MERGE dbo.BlogArticleViews WITH (HOLDLOCK) AS target
+            USING (SELECT {id} AS ArticleId, {day} AS [Day]
+                WHERE EXISTS (SELECT 1 FROM dbo.RelaxArticles WHERE Id = {id})) AS source
+            ON source.ArticleId = target.ArticleId AND source.[Day] = target.[Day]
+            WHEN MATCHED THEN UPDATE SET [Count] = target.[Count] + 1
+            WHEN NOT MATCHED THEN INSERT (ArticleId, [Day], [Count]) VALUES (source.ArticleId, source.[Day], 1);
+            """, token);
+    }
+
+    public async Task<object> ReactionsAsync(int id, string visitor, CancellationToken token)
+    {
+        var counts = await db.BlogReactions.AsNoTracking().Where(x => x.ArticleId == id)
+            .GroupBy(x => x.ReactionType).Select(g => new { type = (int)g.Key, count = g.Count() }).ToListAsync(token);
+        var selected = await db.BlogReactions.AsNoTracking().Where(x => x.ArticleId == id && x.VisitorKey == visitor)
+            .Select(x => (int?)x.ReactionType).SingleOrDefaultAsync(token);
+        return new { counts, selected };
+    }
+
+    public async Task AddReactionAsync(int id, BlogReactionType type, string visitor, string? userId, CancellationToken token)
+    {
+        if (!Enum.IsDefined(type)) throw BlogRequestException.Invalid("Cảm xúc không hợp lệ.");
+        await using var transaction = await BlogTransaction.BeginAsync(db, $"LumiBlogReaction:{id}:{visitor}", token);
+        var reaction = await db.BlogReactions.SingleOrDefaultAsync(x => x.ArticleId == id && x.VisitorKey == visitor, token);
+        if (reaction is null)
+            db.BlogReactions.Add(new BlogReaction
+            {
+                ArticleId = id, VisitorKey = visitor, UserId = userId, ReactionType = type, CreatedAt = clock.GetUtcNow()
+            });
+        else
+        {
+            reaction.ReactionType = type;
+            reaction.CreatedAt = clock.GetUtcNow();
+        }
+        await db.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+    }
+
+    private static string Digest(string message) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(message)));
+}

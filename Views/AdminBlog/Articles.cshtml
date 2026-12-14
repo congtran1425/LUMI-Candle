@@ -1,0 +1,78 @@
+@{
+    ViewData["Title"] = "Quản lý bài viết";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-blog.css" asp-append-version="true" />
+}
+
+<section class="admin-blog" data-blog-articles data-base="@Url.Content("~/Admin/Blog")" data-public="@Url.Content("~/Home/Relax")">
+    <form data-blog-token hidden>@Html.AntiForgeryToken()</form>
+    <header class="blog-heading blog-heading-articles">
+        <div><h1 class="admin-title">Quản lý bài viết</h1><p>Soạn, xuất bản và sắp xếp các bài viết ở Góc thư giãn.</p></div>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <p class="blog-signed-in">
+                <i class="fa-regular fa-circle-user" aria-hidden="true"></i> @User.Identity.Name
+            </p>
+        }
+    </header>
+    <dl class="blog-stats">
+        <div><dt><i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> Tổng bài viết</dt><dd data-stat="total">—</dd></div>
+        <div><dt><i class="fa-regular fa-circle-check" aria-hidden="true"></i> Đã xuất bản</dt><dd data-stat="published">—</dd></div>
+        <div><dt><i class="fa-regular fa-eye" aria-hidden="true"></i> Lượt đọc 30 ngày</dt><dd data-stat="views30">—</dd></div>
+        <div><dt><i class="fa-regular fa-comments" aria-hidden="true"></i> Bình luận chờ duyệt</dt><dd data-stat="pending">—</dd></div>
+    </dl>
+    <section class="blog-panel" aria-labelledby="blog-list-heading">
+        <div class="blog-panel-heading">
+            <h2 id="blog-list-heading" class="admin-section-title">Danh sách bài viết</h2>
+            <a class="btn lumi-btn-primary blog-new-article" asp-route="admin-blog-new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Viết bài mới</a>
+        </div>
+        <div class="blog-tabs" role="group" aria-label="Trạng thái bài viết">
+            <button type="button" data-state="all" aria-pressed="true">Tất cả <span></span></button>
+            <button type="button" data-state="published" aria-pressed="false">Đã xuất bản <span></span></button>
+            <button type="button" data-state="draft" aria-pressed="false">Bản nháp <span></span></button>
+            <button type="button" data-state="scheduled" aria-pressed="false">Đã lên lịch <span></span></button>
+            <button type="button" data-state="trashed" aria-pressed="false">Thùng rác <span></span></button>
+        </div>
+        <div class="blog-filters">
+            <input type="search" class="form-control" maxlength="200" data-search placeholder="Tìm theo tiêu đề hoặc tóm tắt…" aria-label="Tìm bài viết" />
+            <select class="form-select" data-category aria-label="Lọc theo danh mục"><option value="">Tất cả danh mục</option></select>
+            <select class="form-select" data-sort aria-label="Sắp xếp">
+                <option value="updated">Mới cập nhật</option><option value="published">Mới xuất bản</option><option value="popular">Nhiều lượt đọc nhất</option>
+            </select>
+        </div>
+        <div class="blog-bulk" data-bulk hidden>
+            <strong data-selection></strong>
+            <button type="button" class="btn btn-sm lumi-btn-outline" data-bulk-action="published">Xuất bản</button>
+            <button type="button" class="btn btn-sm lumi-btn-outline" data-bulk-action="draft">Chuyển về nháp</button>
+            <button type="button" class="btn btn-sm lumi-btn-outline" data-bulk-action="category">Đổi danh mục</button>
+            <button type="button" class="btn btn-sm blog-button-danger" data-bulk-action="trashed">Đưa vào thùng rác</button>
+            <button type="button" class="btn btn-sm lumi-btn-outline" data-bulk-action="restore">Khôi phục</button>
+        </div>
+        <p class="blog-notice" data-notice role="status"></p>
+        <div class="table-responsive" tabindex="0" aria-label="Bảng danh sách bài viết">
+            <table class="table table-hover align-middle admin-table blog-table blog-articles-table">
+                <thead>
+                    <tr><th><input type="checkbox" class="form-check-input" data-select-all aria-label="Chọn tất cả bài trên trang" /></th>
+                        <th>Bài viết</th><th>Danh mục</th><th>Tác giả</th><th>Trạng thái</th>
+                        <th class="text-end">Lượt đọc</th><th class="text-end">Bình luận</th><th>Cập nhật</th><th>Thao tác</th></tr>
+                </thead>
+                <tbody data-rows><tr><td colspan="9">Đang tải bài viết…</td></tr></tbody>
+            </table>
+        </div>
+        <nav class="blog-pagination" aria-label="Phân trang bài viết" data-pages></nav>
+    </section>
+    <dialog class="blog-dialog blog-preview-dialog" data-list-preview aria-labelledby="blog-list-preview-title">
+        <header><h2 id="blog-list-preview-title">Xem trước bài viết</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <iframe title="Bản xem trước bài viết" data-list-preview-frame></iframe>
+    </dialog>
+    <dialog class="blog-dialog" data-article-dialog aria-labelledby="blog-article-dialog-title">
+        <header><h2 id="blog-article-dialog-title" data-dialog-title></h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <div class="blog-dialog-body" data-dialog-content></div>
+    </dialog>
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/admin/blog-articles.js" asp-append-version="true"></script>
+}
