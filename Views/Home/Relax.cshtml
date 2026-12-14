@@ -66,7 +66,7 @@
                         @foreach (var sound in Model.Sounds)
                         {
                             <button class="sound" type="button" data-sound="@sound.Key" data-now-playing="@sound.NowPlayingText"
-                                    aria-pressed="@(sound.Key == "none" ? "true" : "false")">
+                                    aria-label="@sound.Label" title="@sound.Label" aria-pressed="@(sound.Key == "none" ? "true" : "false")">
                                 @Html.Raw(sound.IconSvg)
                                 <span>@sound.Label</span>
                             </button>
