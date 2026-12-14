@@ -22,6 +22,7 @@ public sealed class Order
     public int OrderId { get; set; }
     public string OrderCode { get; set; } = string.Empty;
     public Guid CheckoutRequestId { get; set; }
+    public string? CustomerUserId { get; set; }
     public string RecipientName { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
     public string ShippingAddress { get; set; } = string.Empty;

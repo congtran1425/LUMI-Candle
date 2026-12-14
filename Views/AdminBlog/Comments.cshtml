@@ -1,0 +1,75 @@
+@{
+    ViewData["Title"] = "Bình luận và cảm xúc";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-blog.css" asp-append-version="true" />
+}
+<section class="admin-blog" data-blog-comments data-base="@Url.Content("~/Admin/Blog")" data-public="@Url.Content("~/Home/Relax")">
+    <form data-blog-token hidden>@Html.AntiForgeryToken()</form>
+    <header class="blog-heading">
+        <div><h1 class="admin-title">Bình luận và cảm xúc</h1><p>Duyệt và trả lời bình luận trên các bài viết.</p></div>
+    </header>
+    <dl class="blog-stats">
+        <div><dt><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Chờ duyệt</dt><dd data-stat="pending">—</dd></div>
+        <div><dt><i class="fa-regular fa-circle-check" aria-hidden="true"></i> Đang hiển thị</dt><dd data-stat="approved">—</dd></div>
+        <div><dt><i class="fa-regular fa-eye-slash" aria-hidden="true"></i> Đã ẩn hoặc spam</dt><dd data-stat="removed">—</dd></div>
+        <div><dt><i class="fa-regular fa-heart" aria-hidden="true"></i> Cảm xúc 7 ngày</dt><dd data-stat="reactions7">—</dd></div>
+    </dl>
+    <div class="blog-columns blog-comment-grid">
+        <section class="blog-panel" aria-label="Danh sách bình luận">
+            <div class="blog-tabs" role="group" aria-label="Trạng thái bình luận">
+                <button type="button" data-state="pending" aria-pressed="true">Chờ duyệt <span></span></button>
+                <button type="button" data-state="approved" aria-pressed="false">Đang hiển thị <span></span></button>
+                <button type="button" data-state="hidden" aria-pressed="false">Đã ẩn <span></span></button>
+                <button type="button" data-state="spam" aria-pressed="false">Spam <span></span></button>
+            </div>
+            <div class="blog-filters">
+                <input type="search" class="form-control" placeholder="Tìm nội dung, tên hoặc email…" maxlength="180" data-search aria-label="Tìm bình luận" />
+                <select class="form-select" data-article-filter aria-label="Lọc theo bài viết"><option value="">Tất cả bài viết</option></select>
+            </div>
+            <div class="blog-bulk" data-bulk hidden>
+                <strong data-selection></strong>
+                <button type="button" class="btn btn-sm lumi-btn-outline" data-bulk-action="approve">Duyệt</button>
+                <button type="button" class="btn btn-sm lumi-btn-outline" data-bulk-action="hide">Ẩn</button>
+                <button type="button" class="btn btn-sm lumi-btn-outline" data-bulk-action="spam">Spam</button>
+                <button type="button" class="btn btn-sm blog-button-danger" data-bulk-action="delete">Xóa</button>
+            </div>
+            <p class="blog-notice" data-notice role="status"></p>
+            <div class="blog-stack" data-comments>Đang tải bình luận…</div>
+            <nav class="blog-pagination" aria-label="Phân trang bình luận" data-pages></nav>
+        </section>
+        <div class="blog-stack">
+            <section class="blog-panel">
+                <div class="blog-panel-heading">
+                    <h2 class="admin-section-title">Cảm xúc theo bài</h2>
+                    <select class="form-select blog-period-select" data-reaction-days aria-label="Thời gian thống kê">
+                        <option value="7">7 ngày</option><option value="30">30 ngày</option>
+                    </select>
+                </div>
+                <div data-reactions class="blog-stack"></div>
+            </section>
+            <section class="blog-panel">
+                <h2 class="admin-section-title">Cài đặt bình luận</h2>
+                <form class="blog-fields" id="blog-comment-settings" data-settings>
+                    <label class="blog-check"><input class="form-check-input" type="checkbox" name="requireApproval" /> Duyệt trước khi hiển thị</label>
+                    <label class="blog-check"><input class="form-check-input" type="checkbox" name="autoApproveBuyers" /> Tự duyệt khách đã mua</label>
+                    <label class="blog-check"><input class="form-check-input" type="checkbox" name="holdCommentsWithLinks" /> Giữ bình luận chứa đường dẫn để duyệt</label>
+                    <label class="blog-check"><input class="form-check-input" type="checkbox" name="allowGuestComments" /> Cho khách chưa đăng nhập bình luận</label>
+                    <label>Từ khóa chặn<input class="form-control" name="keyword" placeholder="Nhập từ khóa rồi nhấn Enter" maxlength="180" /></label>
+                    <div class="blog-chips" data-keywords></div>
+                    <p class="blog-notice" data-settings-status role="status"></p>
+                    <button class="btn lumi-btn-primary" type="submit" disabled>Lưu cài đặt</button>
+                </form>
+            </section>
+        </div>
+    </div>
+    <dialog class="blog-dialog" data-comment-dialog aria-labelledby="blog-comment-dialog-title">
+        <header><h2 id="blog-comment-dialog-title" data-dialog-title></h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <div class="blog-dialog-body" data-dialog-content></div>
+    </dialog>
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/admin/blog-comments.js" asp-append-version="true"></script>
+}

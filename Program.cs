@@ -2,6 +2,8 @@ using LUMI_Candle.Controllers;
 using LUMI_Candle.Models;
 using LUMI_Candle.Data;
 using LUMI_Candle.Services;
+using LUMI_Candle.Services.Blog;
+using System.Security.Claims;
 using LUMI_Candle.Models.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +33,9 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("blog-write", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("password-reset-request", context =>
     {
         var remoteAddress = context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown";
@@ -52,6 +57,12 @@ builder.Services.AddSingleton(sp =>
     return new ProductImageStore(directory, Path.Combine(environment.WebRootPath, "images", "products", "defaults"));
 });
 builder.Services.AddScoped<ProductImageLibrary>();
+builder.Services.AddSingleton<BlogMediaStorage>();
+builder.Services.AddSingleton<BlogPreview>();
+builder.Services.AddScoped<BlogArticleService>();
+builder.Services.AddScoped<BlogCategoryService>();
+builder.Services.AddScoped<BlogCommentModerationService>();
+builder.Services.AddScoped<BlogAudienceService>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
@@ -132,12 +143,13 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
-app.UseRateLimiter();
-
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+app.MapGet("/uploads/blog/{year:int}/{month:int}/{fileName}",
+    (int year, int month, string fileName, BlogMediaStorage images, HttpContext context) => images.Open(year, month, fileName, context));
 app.MapGet("/images/products/defaults/{fileName}", (string fileName, ProductImageStore images) => images.OpenBundled(fileName));
 app.MapGet("/media/products/{key:guid}.webp", (Guid key, ProductImageStore images) => images.Open(key));
 

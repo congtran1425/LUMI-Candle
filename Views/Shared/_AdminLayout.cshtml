@@ -3,6 +3,7 @@
     var action = ViewContext.RouteData.Values["action"] as string;
     var controller = ViewContext.RouteData.Values["controller"] as string;
     var isLogin = action == "Login";
+    var isBlog = controller == "AdminBlog";
     var isCatalog = action is "Products" or "ProductDetail";
     var isAnalytics = controller == "Admin" && action == "Analytics";
     var isOrders = controller == "Admin" && action == "Orders";
@@ -11,7 +12,6 @@
         ("Admin", "Analytics", "Thống kê", "fa-chart-line"),
         ("Admin", "Products", "Sản phẩm", "fa-box-open"),
         ("Admin", "Orders", "Đơn hàng", "fa-bag-shopping"),
-        ("AdminArticles", "Index", "Bài viết", "fa-book-open"),
         ("Admin", "Support", "Liên hệ và bản tin", "fa-envelope")
     };
 }
@@ -51,8 +51,12 @@
                 <nav class="admin-nav" aria-label="Điều hướng quản trị">
                     @foreach (var item in navigation)
                     {
+                        @if (item.Action == "Support")
+                        {
+                            @await Component.InvokeAsync("BlogNavigation")
+                        }
                         var isActive = controller == item.Controller &&
-                            (action == item.Action || (isCatalog && item.Action == "Products") || controller == "AdminArticles");
+                            (action == item.Action || (isCatalog && item.Action == "Products"));
                         <a class="admin-nav-link @(isActive ? "active" : "")" aria-current="@(isActive ? "page" : null)"
                            asp-controller="@item.Controller" asp-action="@item.Action">
                             <i class="fa-solid @item.Icon fa-fw" aria-hidden="true"></i>
@@ -79,7 +83,7 @@
             </aside>
 
             <main class="admin-content px-3 px-md-4 px-xl-5 py-4 py-xl-5">
-                @if (!isCatalog && !isAnalytics && !isOrders)
+                @if (!isCatalog && !isAnalytics && !isOrders && !isBlog)
                 {
                     <header class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-4">
                         <div>

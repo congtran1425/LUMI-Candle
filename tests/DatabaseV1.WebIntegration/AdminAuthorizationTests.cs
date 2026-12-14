@@ -17,7 +17,7 @@ using Xunit;
 
 namespace LUMI_Candle.WebIntegrationTests;
 
-public sealed class AdminAuthorizationTests
+public sealed partial class AdminAuthorizationTests
 {
     [Fact]
     public async Task Production_admin_policy_requires_the_admin_role_for_pages_and_apis()
@@ -63,8 +63,11 @@ public sealed class AdminAuthorizationTests
             HandleCookies = true
         });
         foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
-                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data", "/Admin/Orders/List",
-                     "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit" })
+                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data",
+                     "/Admin/Orders/Data", "/Admin/Orders/List",
+                     "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit",
+                     "/Admin/Blog/Articles", "/Admin/Blog/Articles/New", "/Admin/Blog/Articles/Data",
+                     "/Admin/Blog/Categories/Data", "/Admin/Blog/Comments/Data", "/Admin/Blog/Reactions/Summary" })
         {
             using var response = await anonymousClient.GetAsync(route);
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
@@ -88,8 +91,11 @@ public sealed class AdminAuthorizationTests
         Assert.Equal(HttpStatusCode.OK, (await customerClient.GetAsync("/Home/Profile")).StatusCode);
 
         foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
-                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data", "/Admin/Orders/List",
-                     "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit" })
+                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data",
+                     "/Admin/Orders/Data", "/Admin/Orders/List",
+                     "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit",
+                     "/Admin/Blog/Articles", "/Admin/Blog/Articles/New", "/Admin/Blog/Articles/Data",
+                     "/Admin/Blog/Categories/Data", "/Admin/Blog/Comments/Data", "/Admin/Blog/Reactions/Summary" })
         {
             using var response = await customerClient.GetAsync(route);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);

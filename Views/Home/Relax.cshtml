@@ -5,7 +5,8 @@
     ViewData["IsRelaxPage"] = true;
     var featured = Model.Articles.FirstOrDefault(article => article.IsFeatured);
     var categoryCounts = Model.Articles.GroupBy(article => article.Category)
-        .ToDictionary(group => group.Key, group => group.Count());
+        .OrderBy(group => group.Min(article => article.CategoryOrder))
+        .Select(group => (Category: group.Key, Count: group.Count(), Color: group.First().CategoryColor));
 }
 
 @section Styles {
@@ -31,16 +32,16 @@
         <div class="container hero-grid">
             <div class="hero-text">
                 <div class="hero-intro">
-                    <div class="eyebrow">Góc thư giãn · LUMI</div>
+                    <div class="eyebrow">Góc thư giãn</div>
                     <h1 class="hero-title">Hít thở cùng<br /><em>ánh nến</em></h1>
-                    <p class="hero-lead">Dành cho mình vài phút. Nhìn theo vòng sáng: khi nó lớn dần, hãy hít vào; khi nó dịu lại, thở ra thật chậm. Chỉ cần ba vòng là đủ để lòng lắng xuống.</p>
+                    <p class="hero-lead">Vài phút chậm lại. Hít vào khi ánh sáng lớn dần, thở ra khi nó dịu đi.</p>
                 </div>
 
                 <div class="hero-controls">
                     <div class="pattern" aria-label="Nhịp thở">
-                        <span data-breath-phase="inhale" class="on">Hít vào 4 giây</span>
-                        <span data-breath-phase="hold">Giữ 4 giây</span>
-                        <span data-breath-phase="exhale">Thở ra 6 giây</span>
+                        <span data-breath-phase="inhale" class="on">Hít vào 4s</span>
+                        <span data-breath-phase="hold">Giữ 4s</span>
+                        <span data-breath-phase="exhale">Thở ra 6s</span>
                     </div>
                     <div class="cta-row">
                         <button class="btn btn-light" id="startBtn" type="button">
@@ -53,31 +54,33 @@
                         <fieldset class="round-options" aria-label="Số vòng thở">
                             @foreach (var rounds in new[] { 3, 5, 10 })
                             {
-                                <label class="btn btn-ghost">
+                                <label>
                                     <input type="radio" name="breath-rounds" value="@rounds" checked="@(rounds == 3)" />
-                                    <span>@rounds vòng</span>
+                                    <span>@rounds</span>
                                 </label>
                             }
                         </fieldset>
                     </div>
 
-                    <div class="sounds-label">Âm thanh nền</div>
+                    <div class="sounds-wrap">
                     <div class="sounds" role="group" aria-label="Chọn âm thanh nền">
                         @foreach (var sound in Model.Sounds)
                         {
                             <button class="sound" type="button" data-sound="@sound.Key" data-now-playing="@sound.NowPlayingText"
-                                    aria-pressed="@(sound.Key == "none" ? "true" : "false")">
+                                    aria-label="@sound.Label" title="@sound.Label" aria-pressed="@(sound.Key == "none" ? "true" : "false")">
                                 @Html.Raw(sound.IconSvg)
                                 <span>@sound.Label</span>
                             </button>
                         }
                     </div>
                     <div class="volume">
-                        <label for="relax-volume">Âm lượng</label>
+                        <label class="visually-hidden" for="relax-volume">Âm lượng</label>
+                        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
                         <input class="bar" id="relax-volume" type="range" min="0" max="1" step="0.01" value="0.55" />
                     </div>
-                    <div class="now-playing" aria-live="polite"><i aria-hidden="true"></i><span id="nowLabel">Yên lặng, chỉ có ánh nến</span></div>
-                    <p class="breath-message" data-breath-message aria-live="polite">Khi sẵn sàng, hãy bắt đầu.</p>
+                    </div>
+                    <div class="now-playing visually-hidden" aria-live="polite"><i aria-hidden="true"></i><span id="nowLabel">Yên lặng, chỉ có ánh nến</span></div>
+                    <p class="breath-message visually-hidden" data-breath-message aria-live="polite">Khi sẵn sàng, hãy bắt đầu.</p>
                 </div>
             </div>
 
@@ -90,8 +93,8 @@
                     <div class="flame" aria-hidden="true"></div>
                     <div class="phase" id="phase" aria-live="polite">Hít vào</div>
                     <div class="count" id="count">4 giây</div>
+                    <div class="cycle" data-cycle>Vòng 1 / 3</div>
                 </div>
-                <div class="cycle" data-cycle>Vòng 1 / 3</div>
             </div>
         </div>
     </section>
@@ -112,9 +115,9 @@
             {
                 <div class="filters" role="group" aria-label="Lọc bài viết">
                     <button class="chip" type="button" data-filter="all" aria-pressed="true">Tất cả <small>@Model.Articles.Count</small></button>
-                    @foreach (var (category, count) in categoryCounts)
+                    @foreach (var (category, count, color) in categoryCounts)
                     {
-                        <button class="chip" type="button" data-filter="@category" aria-pressed="false">@category <small>@count</small></button>
+                        <button class="chip" type="button" data-filter="@category" data-category-color="@color" aria-pressed="false">@category <small>@count</small></button>
                     }
                 </div>
             }
