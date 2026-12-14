@@ -2,6 +2,7 @@ import { loadJson, sendJson } from './store-api.js';
 import { button, el, notice, timeText } from './admin/blog-ui.js';
 import { cartItemKey, updateCart } from './customer/storage.js';
 
+const relativeFormatter = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' });
 const page = document.querySelector('[data-reading-page]');
 if (page) {
     setupContents(page);
@@ -277,7 +278,7 @@ function setupDiscussion(root) {
     list.setAttribute('aria-busy', 'false');
 }
 
-const relativeFormatter = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' });
+
 function relativeTime(date) {
     const minutes = Math.floor(Math.max(0, Date.now() - new Date(date).getTime()) / 60000);
     if (minutes < 1) return 'Vừa xong';
