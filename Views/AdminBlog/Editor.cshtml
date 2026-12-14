@@ -1,0 +1,204 @@
+@model int?
+@{
+    ViewData["Title"] = Model.HasValue ? "Sửa bài viết" : "Viết bài mới";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-blog.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin-blog-editor.css" asp-append-version="true" />
+}
+
+<section class="admin-blog" data-blog-editor data-base="@Url.Content("~/Admin/Blog")" data-id="@Model"
+         data-public="@Url.Content("~/Home/Relax")">
+    <form data-editor-form>
+        @Html.AntiForgeryToken()
+        <header class="blog-editor-top">
+            <div class="blog-actions blog-editor-location">
+                <a class="blog-back-link" asp-route="admin-blog-list"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Bài viết</a>
+                <span aria-hidden="true">/</span>
+                <h1>@ViewData["Title"]</h1>
+                <span class="admin-status" data-article-status data-status="draft">Bản nháp</span>
+                <span class="blog-save-status" data-saved role="status"></span>
+            </div>
+            <div class="blog-actions blog-editor-top-actions">
+                <button type="button" class="blog-icon" data-outline-toggle aria-controls="blog-editor-outline" aria-expanded="false"
+                        aria-label="Danh sách khối" title="Danh sách khối"><i class="fa-solid fa-list" aria-hidden="true"></i></button>
+                <button type="button" class="blog-icon" data-undo aria-label="Hoàn tác" title="Hoàn tác"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
+                <button type="button" class="blog-icon" data-redo aria-label="Làm lại" title="Làm lại"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
+                <button type="button" class="blog-icon" data-preview-mode="desktop" aria-label="Xem trước trên máy tính" title="Máy tính"><i class="fa-solid fa-desktop" aria-hidden="true"></i></button>
+                <button type="button" class="blog-icon" data-preview-mode="mobile" aria-label="Xem trước trên điện thoại" title="Điện thoại"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i></button>
+                <button type="button" class="btn lumi-btn-outline" data-preview-tab><i class="fa-regular fa-eye" aria-hidden="true"></i> Xem trước</button>
+                <button type="button" class="btn lumi-btn-outline" data-save="draft">Lưu nháp</button>
+                <button type="submit" class="btn lumi-btn-primary" data-publish><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> <span>Xuất bản</span></button>
+            </div>
+        </header>
+        <p class="visually-hidden" data-editor-announcement role="status"></p>
+        <div data-editor-error class="blog-error" role="alert" tabindex="-1" hidden>
+            <p></p><button type="button" class="btn btn-sm lumi-btn-outline" data-reload hidden>Tải lại bài viết</button>
+        </div>
+        <div class="blog-editor-grid">
+            <div class="blog-panel blog-canvas">
+                <label class="visually-hidden" for="blog-title">Tiêu đề bài viết</label>
+                <textarea class="blog-editor-title" id="blog-title" name="title" rows="1" maxlength="200" placeholder="Tiêu đề bài viết"></textarea>
+                <label class="visually-hidden" for="blog-excerpt">Tóm tắt</label>
+                <textarea class="form-control blog-excerpt" id="blog-excerpt" name="excerpt" maxlength="400" rows="3" placeholder="Tóm tắt bài viết"></textarea>
+                <div class="blog-media-drop blog-editor-cover" data-cover-drop>
+                    <img alt="" data-editor-cover hidden />
+                    <div class="blog-actions blog-cover-actions">
+                        <button type="button" class="blog-cover-button" data-cover-pick><i class="fa-regular fa-image" aria-hidden="true"></i><span>Chọn ảnh bìa</span></button>
+                        <button type="button" class="blog-cover-button" data-cover-crop hidden><i class="fa-solid fa-crop-simple" aria-hidden="true"></i> Cắt khung</button>
+                        <button type="button" class="blog-cover-button" data-cover-clear hidden aria-label="Gỡ ảnh bìa" title="Gỡ ảnh bìa"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                    </div>
+                    <small data-cover-hint>Kéo thả ảnh hoặc chọn từ thư viện</small>
+                </div>
+                <label class="blog-cover-alt" data-cover-alt hidden>Mô tả ảnh bìa<input class="form-control" name="coverAlt" maxlength="250" /></label>
+                <div class="blog-editor-format" role="group" aria-label="Định dạng nội dung">
+                    <button class="blog-icon blog-insert-primary" type="button" data-insert-global aria-label="Thêm khối"
+                            title="Thêm khối" aria-haspopup="dialog" aria-expanded="false"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+                    <select class="form-select" data-block-type aria-label="Loại khối">
+                        <option value="" disabled>Loại khối</option><option value="paragraph">Đoạn văn</option><option value="heading">Tiêu đề</option><option value="list">Danh sách</option><option value="quote">Trích dẫn</option>
+                    </select>
+                    <button class="blog-icon" type="button" data-format="bold" aria-label="In đậm" title="In đậm"><b>B</b></button>
+                    <button class="blog-icon" type="button" data-format="italic" aria-label="In nghiêng" title="In nghiêng"><i>I</i></button>
+                    <button class="blog-icon" type="button" data-format="underline" aria-label="Gạch chân" title="Gạch chân"><u>U</u></button>
+                    <button class="blog-icon" type="button" data-format="link" aria-label="Chèn liên kết" title="Chèn liên kết"><i class="fa-solid fa-link" aria-hidden="true"></i></button>
+                    <button class="blog-icon" type="button" data-add-type="heading" data-level="2">H2</button>
+                    <button class="blog-icon" type="button" data-add-type="heading" data-level="3">H3</button>
+                    <button class="blog-icon" type="button" data-add-type="list" data-style="ul" aria-label="Danh sách dấu đầu dòng"><i class="fa-solid fa-list-ul" aria-hidden="true"></i></button>
+                    <button class="blog-icon" type="button" data-add-type="list" data-style="ol" aria-label="Danh sách đánh số"><i class="fa-solid fa-list-ol" aria-hidden="true"></i></button>
+                    <button class="blog-icon" type="button" data-add-type="quote" aria-label="Trích dẫn"><i class="fa-solid fa-quote-left" aria-hidden="true"></i></button>
+                    <button class="blog-icon" type="button" data-align="left" aria-label="Căn trái"><i class="fa-solid fa-align-left" aria-hidden="true"></i></button>
+                    <button class="blog-icon" type="button" data-align="center" aria-label="Căn giữa"><i class="fa-solid fa-align-center" aria-hidden="true"></i></button>
+                    <button class="blog-icon" type="button" data-align="right" aria-label="Căn phải"><i class="fa-solid fa-align-right" aria-hidden="true"></i></button>
+                    <button class="blog-icon" type="button" data-add-type="image" aria-label="Chèn ảnh"><i class="fa-regular fa-image" aria-hidden="true"></i></button>
+                    <button class="blog-icon" type="button" data-widgets aria-label="Chèn widget" aria-haspopup="dialog" aria-expanded="false"><i class="fa-solid fa-cubes" aria-hidden="true"></i></button>
+                    <small data-word-count>0 từ · 1 phút đọc</small>
+                </div>
+                <div data-blocks class="blog-blocks" aria-label="Nội dung theo khối"></div>
+            </div>
+            <aside class="blog-stack blog-editor-aside">
+                <section class="blog-panel blog-editor-panel blog-outline" id="blog-editor-outline" data-outline hidden>
+                    <div class="blog-editor-panel-heading">
+                        <h2 class="admin-section-title">Danh sách khối</h2>
+                        <button type="button" class="blog-icon" data-outline-close aria-label="Đóng danh sách khối"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                    <ol class="blog-outline-list" data-outline-list></ol>
+                </section>
+                <section class="blog-panel blog-editor-panel blog-fields">
+                    <div class="blog-editor-panel-heading">
+                        <h2 class="admin-section-title">Xuất bản</h2>
+                        <span class="blog-pill" data-sidebar-state>Bản nháp</span>
+                    </div>
+                    <label class="blog-side-field"><span>Ngày giờ đăng</span><small>Giờ Việt Nam</small><input type="datetime-local" class="form-control" name="publishAt" /></label>
+                    <label>Tên tác giả<input class="form-control" name="authorName" maxlength="100" value="Đội ngũ Lumi" /></label>
+                    <label class="blog-check"><input class="form-check-input" type="checkbox" name="isFeatured" /> Ghim nổi bật</label>
+                    <label class="blog-check"><input class="form-check-input" type="checkbox" name="allowComments" checked /> Cho phép bình luận</label>
+                    <a class="blog-text-action" asp-route="admin-blog-comments" asp-fragment="blog-comment-settings" target="_blank" rel="noopener">
+                        <i class="fa-solid fa-sliders" aria-hidden="true"></i> Cài đặt duyệt bình luận
+                    </a>
+                    <button type="button" class="blog-text-action is-danger" data-unpublish hidden>Chuyển về bản nháp</button>
+                </section>
+                <section class="blog-panel blog-editor-panel blog-fields">
+                    <div class="blog-editor-panel-heading">
+                        <h2 class="admin-section-title">Danh mục</h2>
+                        <a class="blog-text-action" asp-route="admin-blog-categories" target="_blank" rel="noopener">Quản lý</a>
+                    </div>
+                    <div class="blog-fields" data-editor-categories></div>
+                    <button class="blog-text-action" type="button" data-new-category><i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm danh mục mới</button>
+                </section>
+                <section class="blog-panel blog-editor-panel blog-fields">
+                    <div class="blog-editor-panel-heading"><h2 class="admin-section-title">Mục lục tự động</h2><small>Tiêu đề H2/H3</small></div>
+                    <ol class="blog-toc" data-editor-toc></ol>
+                    <label class="blog-check blog-switch"><input type="checkbox" role="switch" name="showToc" checked /> Hiện mục lục ở trang đọc</label>
+                </section>
+                <section class="blog-panel blog-editor-panel blog-fields">
+                    <div class="blog-editor-panel-heading"><h2 class="admin-section-title">Sản phẩm gợi ý</h2><small data-product-count>0 / 4</small></div>
+                    <div class="blog-stack" data-related-products></div>
+                    <div class="blog-actions">
+                        <button class="blog-text-action" type="button" data-add-related><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Chọn sản phẩm</button>
+                        <button class="blog-text-action" type="button" data-suggest><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Gợi ý tự động</button>
+                    </div>
+                </section>
+                <section class="blog-panel blog-editor-panel blog-fields">
+                    <div class="blog-editor-panel-heading"><h2 class="admin-section-title">SEO và chia sẻ</h2></div>
+                    <label>Đường dẫn<input class="form-control" name="slug" maxlength="220" aria-describedby="blog-slug-status" /></label>
+                    <small id="blog-slug-status" data-slug-status role="status"></small>
+                    <label class="blog-side-field"><span>Tiêu đề SEO</span><small data-seo-count="seoTitle"></small><input class="form-control" name="seoTitle" maxlength="70" /></label>
+                    <label class="blog-side-field"><span>Mô tả SEO</span><small data-seo-count="seoDescription"></small><textarea class="form-control" name="seoDescription" maxlength="170" rows="3"></textarea></label>
+                    <div class="blog-search-preview" aria-label="Xem trước kết quả tìm kiếm">
+                        <small data-seo-url></small><strong data-seo-title></strong><span data-seo-description></span>
+                    </div>
+                </section>
+            </aside>
+        </div>
+    </form>
+
+    <dialog class="blog-dialog blog-small-dialog" data-unpublish-dialog aria-labelledby="blog-unpublish-title">
+        <header><h2 id="blog-unpublish-title">Chuyển về bản nháp?</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <form method="dialog" class="blog-fields">
+            <p>Bài viết sẽ được gỡ khỏi Góc thư giãn. Bạn có thể xuất bản lại từ bản nháp.</p>
+            <div class="blog-actions">
+                <button class="btn lumi-btn-outline" value="cancel" autofocus>Hủy</button>
+                <button class="btn blog-button-danger" value="unpublish">Chuyển về bản nháp</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog class="blog-dialog blog-small-dialog" data-move-dialog aria-labelledby="blog-move-title">
+        <header><h2 id="blog-move-title">Chuyển khối đến vị trí</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <form class="blog-fields" data-move-form>
+            <p data-current-block></p>
+            <label>Vị trí trong bài <input class="form-control" type="number" name="position" min="1" required /></label>
+            <button class="btn lumi-btn-primary" type="submit">Di chuyển</button>
+        </form>
+    </dialog>
+    <dialog class="blog-dialog blog-small-dialog" data-link-dialog aria-labelledby="blog-link-title">
+        <header><h2 id="blog-link-title">Liên kết</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <form class="blog-fields" data-link-form>
+            <label>Địa chỉ liên kết <input class="form-control" name="href" maxlength="1000" placeholder="https://…" required /></label>
+            <p class="blog-notice" data-link-notice role="status"></p>
+            <div class="blog-actions">
+                <button class="btn lumi-btn-primary" type="submit">Áp dụng</button>
+                <button class="blog-text-action" type="button" data-remove-link>Gỡ liên kết</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog class="blog-dialog" data-crop-dialog aria-labelledby="blog-crop-title">
+        <header><h2 id="blog-crop-title">Cắt khung ảnh bìa</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <form class="blog-fields" data-crop-form>
+            <canvas width="1200" height="480" data-crop-preview aria-label="Xem trước khung ảnh bìa"></canvas>
+            <div class="blog-crop-controls">
+                <label>Thu phóng <input type="range" name="zoom" min="1" max="3" step=".05" value="1" /></label>
+                <label>Vị trí ngang <input type="range" name="x" min="0" max="100" value="50" /></label>
+                <label>Vị trí dọc <input type="range" name="y" min="0" max="100" value="50" /></label>
+            </div>
+            <p class="blog-notice" data-crop-status role="status"></p>
+            <div class="blog-actions">
+                <button type="submit" class="btn lumi-btn-primary">Áp dụng khung ảnh</button>
+                <button type="button" class="btn lumi-btn-outline" data-reset-crop>Đặt lại</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog class="blog-dialog" data-product-dialog aria-labelledby="blog-product-dialog-title">
+        <header><h2 id="blog-product-dialog-title">Chọn sản phẩm</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <input class="form-control" type="search" placeholder="Tìm tên hoặc SKU…" maxlength="120" aria-label="Tìm tên hoặc SKU" data-product-search />
+        <div class="blog-stack" data-product-matches></div>
+    </dialog>
+    <dialog class="blog-dialog blog-preview-dialog" data-preview-dialog aria-labelledby="blog-preview-title">
+        <header><h2 id="blog-preview-title">Xem trước bài viết</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <iframe title="Bản xem trước bài viết" data-preview-frame></iframe>
+    </dialog>
+    <dialog class="blog-dialog" data-quick-category aria-labelledby="blog-quick-category-title">
+        <header><h2 id="blog-quick-category-title">Thêm danh mục</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <form class="blog-fields" data-quick-category-form>
+            <label>Tên danh mục<input class="form-control" name="name" maxlength="100" required /></label>
+            <label>Mô tả<textarea class="form-control" name="description" maxlength="300" rows="3"></textarea></label>
+            <p class="blog-notice" data-quick-notice role="status"></p>
+            <button class="btn lumi-btn-primary" type="submit">Thêm danh mục</button>
+        </form>
+    </dialog>
+    <partial name="_MediaDialog" />
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/admin/blog-editor.js" asp-append-version="true"></script>
+}

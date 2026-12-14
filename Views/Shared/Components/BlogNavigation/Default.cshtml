@@ -1,0 +1,36 @@
+@model int
+@{
+    var active = ViewContext.RouteData.Values["controller"] as string == "AdminBlog";
+    var page = ViewContext.RouteData.Values["action"] as string;
+    var items = new[]
+    {
+        ("admin-blog-list", "Articles", "Tất cả bài viết"),
+        ("admin-blog-new", "New", "Viết bài mới"),
+        ("admin-blog-categories", "Categories", "Danh mục"),
+        ("admin-blog-comments", "Comments", "Bình luận")
+    };
+}
+<details class="admin-blog-nav" open="@(active ? "open" : null)">
+    <summary class="admin-nav-link">
+        <i class="fa-solid fa-feather-pointed fa-fw" aria-hidden="true"></i>
+        <span>Bài viết</span>
+        @if (Model > 0)
+        {
+            <span class="admin-blog-nav-count" aria-label="@Model bình luận chờ duyệt">@Model</span>
+        }
+        <i class="fa-solid fa-chevron-down admin-blog-caret" aria-hidden="true"></i>
+    </summary>
+    <div class="admin-blog-subnav">
+        @foreach (var (route, action, label) in items)
+        {
+            var selected = active && (page == action || (page == "Edit" && action == "Articles"));
+            <a class="admin-nav-link @(selected ? "active" : null)" aria-current="@(selected ? "page" : null)" data-blog-nav-page="@action" asp-route="@route">
+                @label
+                @if (action == "Comments" && Model > 0)
+                {
+                    <span class="admin-blog-nav-count" aria-label="@Model bình luận chờ duyệt">@Model</span>
+                }
+            </a>
+        }
+    </div>
+</details>

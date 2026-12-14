@@ -1,0 +1,77 @@
+@using LUMI_Candle.Models.Database.Blog
+@{
+    ViewData["Title"] = "Danh mục bài viết";
+    var colors = new[] { "Hồng", "Cát", "Đá", "Xanh lá", "Tím", "Xanh trời" };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-blog.css" asp-append-version="true" />
+}
+<section class="admin-blog" data-blog-categories data-base="@Url.Content("~/Admin/Blog")">
+    <form data-blog-token hidden>@Html.AntiForgeryToken()</form>
+    <header class="blog-heading">
+        <div><h1 class="admin-title">Danh mục bài viết</h1><p>Sắp xếp các chủ đề hiển thị ở Góc thư giãn.</p></div>
+        <a class="btn lumi-btn-outline" asp-route="admin-blog-list">Tất cả bài viết</a>
+    </header>
+    <p class="blog-notice" data-notice role="status"></p>
+    <div class="blog-columns blog-category-grid">
+        <div class="blog-stack">
+            <section class="blog-panel">
+                <div class="blog-panel-heading"><h2 class="admin-section-title">Danh mục hiện có</h2><small>Kéo hoặc dùng nút lên, xuống để sắp xếp</small></div>
+                <div class="table-responsive" tabindex="0" aria-label="Bảng danh mục">
+                    <table class="table align-middle admin-table blog-table">
+                        <thead><tr><th scope="col">Thứ tự</th><th scope="col">Tên danh mục</th><th scope="col">Đường dẫn</th><th scope="col">Số bài</th><th scope="col">Hiển thị</th><th scope="col">Thao tác</th></tr></thead>
+                        <tbody data-category-rows><tr><td colspan="6">Đang tải danh mục…</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="blog-panel">
+                <h2 class="admin-section-title">Xem trước bộ lọc Góc thư giãn</h2>
+                <div class="blog-chips" data-category-preview></div>
+                <small class="text-body-secondary">Nhãn viền đứt là danh mục ẩn hoặc chưa có bài xuất bản.</small>
+            </section>
+        </div>
+        <section class="blog-panel blog-sticky-panel">
+            <h2 class="admin-section-title" data-form-title>Thêm danh mục</h2>
+            <form class="blog-fields" data-category-form>
+                <label>Tên danh mục<input class="form-control" name="name" maxlength="100" required /></label>
+                <label>Đường dẫn<input class="form-control" name="slug" maxlength="120" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" /></label>
+                <label>Mô tả<textarea class="form-control" name="description" maxlength="300" rows="3"></textarea></label>
+                <fieldset>
+                    <legend class="blog-label">Màu nhãn</legend>
+                    <div class="blog-color-options">
+                        @for (var index = 0; index < BlogCategory.Colors.Count; index++)
+                        {
+                            <label class="blog-pill" data-color="@BlogCategory.Colors[index]">
+                                <input name="colorKey" type="radio" value="@BlogCategory.Colors[index]" checked="@(index == 1)" /> @colors[index]
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+                <div class="blog-media-drop" data-category-drop>
+                    <img data-category-image alt="" hidden />
+                    <button type="button" class="btn lumi-btn-outline" data-pick-cover>Chọn ảnh đại diện</button>
+                    <button type="button" class="btn btn-sm" data-clear-cover hidden>Gỡ ảnh</button>
+                </div>
+                <label class="blog-check blog-switch"><input type="checkbox" role="switch" name="isVisible" checked /> Hiện ở Góc thư giãn</label>
+                <div class="blog-actions">
+                    <button class="btn lumi-btn-primary" type="submit">Lưu danh mục</button>
+                    <button class="btn lumi-btn-outline" type="button" data-reset>Nhập mới</button>
+                </div>
+            </form>
+        </section>
+    </div>
+    <dialog class="blog-dialog" data-remove-category aria-labelledby="blog-remove-category-title">
+        <header><h2 id="blog-remove-category-title">Xóa danh mục</h2><button type="button" class="blog-icon" data-close aria-label="Đóng">×</button></header>
+        <form class="blog-fields" data-remove-form>
+            <p data-remove-message></p>
+            <label data-destination-label>Chuyển bài viết sang <select class="form-select" name="destination"></select></label>
+            <button type="submit" class="btn blog-button-danger">Xóa danh mục</button>
+        </form>
+    </dialog>
+    <partial name="_MediaDialog" />
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/admin/blog-categories.js" asp-append-version="true"></script>
+}
