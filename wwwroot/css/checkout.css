@@ -318,6 +318,63 @@
 .lumi-payment-actions a { max-width: 100%; }
 .lumi-payment-state { min-height: 1.4em; }
 
+.lumi-payment-success {
+    max-width: 37rem;
+    margin-inline: auto;
+    padding: clamp(1.35rem, 4.5vw, 3rem);
+    background: radial-gradient(ellipse at top, #fff1e1, transparent 65%), var(--bg-card);
+    text-align: center;
+}
+
+.lumi-payment-success-mark {
+    display: grid;
+    place-items: center;
+    width: 3.6rem;
+    aspect-ratio: 1;
+    margin: 0 auto 1.3rem;
+    border: 1px solid #d3dbc9;
+    border-radius: 50%;
+    background: #eef2e9;
+    color: #415941;
+    font-size: 1.35rem;
+}
+
+.lumi-payment-success .customer-title { margin-bottom: .4rem; }
+
+.lumi-payment-receipt {
+    margin: 1.6rem 0 1rem;
+    padding: .45rem 1rem;
+    border: 1px solid var(--border-soft);
+    border-radius: 1rem;
+    background: var(--bg-cream-soft);
+    text-align: start;
+    font-size: .88rem;
+}
+
+.lumi-payment-receipt > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .15rem 1rem;
+    padding-block: .65rem;
+}
+
+.lumi-payment-receipt > div + div { border-top: 1px solid var(--border-soft); }
+.lumi-payment-receipt dt { color: var(--text-muted); font-weight: 500; }
+.lumi-payment-receipt dd { min-width: 0; font-weight: 650; }
+.lumi-payment-receipt-total dd { color: var(--wine-dark); font-size: 1.48rem; }
+.lumi-payment-receipt .lumi-payment-code { font-size: .8rem; }
+
+.lumi-payment-success-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: .75rem 1.4rem;
+    margin-top: 1.6rem;
+}
+
 @media (max-width: 900px) {
     .lumi-payment-layout { grid-template-columns: 1fr; }
 }
@@ -329,6 +386,7 @@
     .lumi-checkout-steps { gap: .5rem .65rem; font-size: .75rem; }
     .lumi-checkout-steps li + li::before { width: .65rem; }
     .lumi-checkout-steps li { gap: .3rem; }
+    .lumi-payment-success-actions .customer-button { width: 100%; }
 }
 
 .lumi-address-picker { position: relative; }

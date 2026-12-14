@@ -10,6 +10,9 @@ public sealed class ZaloPayCheckout(
     ILogger<ZaloPayCheckout> logger)
 {
     private static readonly TimeSpan FinalQueryGrace = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan FirstQueryDelay = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan QueryInterval = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan InteractiveQueryTimeout = TimeSpan.FromSeconds(2);
     public bool IsEnabled => gateway.IsConfigured;
 
     public async Task StartAsync(int orderId, CancellationToken cancellationToken)
@@ -20,7 +23,7 @@ public sealed class ZaloPayCheckout(
                 payment.StartedAt == null && payment.ExpiresAt > now)
             .ExecuteUpdateAsync(update => update
                 .SetProperty(payment => payment.StartedAt, now)
-                .SetProperty(payment => payment.NextQueryAt, now.AddMinutes(1)), cancellationToken);
+                .SetProperty(payment => payment.NextQueryAt, now + FirstQueryDelay), cancellationToken);
         if (changed == 0)
             return;
 
@@ -51,6 +54,19 @@ public sealed class ZaloPayCheckout(
     public Task<ZaloPayPayment?> FindAsync(Guid checkoutRequestId, CancellationToken cancellationToken) =>
         db.ZaloPayPayments.AsNoTracking().Include(payment => payment.Order)
             .SingleOrDefaultAsync(payment => payment.Order.CheckoutRequestId == checkoutRequestId, cancellationToken);
+
+    public async Task<ZaloPayPayment?> ReadStatusAsync(Guid checkoutRequestId, CancellationToken cancellationToken)
+    {
+        var payment = await FindAsync(checkoutRequestId, cancellationToken);
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (IsEnabled && payment is { State: ZaloPayPaymentStates.Pending } && payment.NextQueryAt <= now &&
+            await ReconcileAsync(payment, InteractiveQueryTimeout, cancellationToken))
+        {
+            return await FindAsync(checkoutRequestId, cancellationToken);
+        }
+
+        return payment;
+    }
 
     public async Task<bool> ConfirmAsync(string appTransactionId, long amount, long transactionId, CancellationToken cancellationToken)
     {
@@ -88,43 +104,56 @@ public sealed class ZaloPayCheckout(
             return;
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var due = db.ZaloPayPayments.Where(payment => payment.State == ZaloPayPaymentStates.Pending &&
-            payment.NextQueryAt <= now && (payment.StartedAt != null || payment.ExpiresAt <= now));
-        var payments = await due.AsNoTracking().OrderBy(payment => payment.NextQueryAt)
+        var payments = await DuePayments(now).AsNoTracking().OrderBy(payment => payment.NextQueryAt)
             .Take(20).ToListAsync(cancellationToken);
 
         foreach (var payment in payments)
-        {
-            var claimed = await due.Where(row => row.OrderId == payment.OrderId)
-                .ExecuteUpdateAsync(update => update.SetProperty(row => row.NextQueryAt, now.AddMinutes(1)), cancellationToken);
-            if (claimed == 0)
-                continue;
+            await ReconcileAsync(payment, null, cancellationToken);
+    }
 
-            if (payment.StartedAt is null)
+    private IQueryable<ZaloPayPayment> DuePayments(DateTime now) =>
+        db.ZaloPayPayments.Where(payment => payment.State == ZaloPayPaymentStates.Pending &&
+            payment.NextQueryAt <= now &&
+            (payment.OrderUrl != null || payment.QrCode != null || payment.ExpiresAt <= now));
+
+    private async Task<bool> ReconcileAsync(ZaloPayPayment payment, TimeSpan? timeout,
+        CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var claimed = await DuePayments(now).Where(row => row.OrderId == payment.OrderId)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.NextQueryAt, now + QueryInterval), cancellationToken);
+        if (claimed == 0)
+            return false;
+
+        if (payment.StartedAt is null)
+        {
+            await orders.ExpireZaloPayAsync(payment.OrderId, cancellationToken);
+            return true;
+        }
+
+        try
+        {
+            using var gatewayTimeout = timeout.HasValue ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null;
+            if (timeout is { } limit)
+                gatewayTimeout!.CancelAfter(limit);
+            var status = await gateway.QueryAsync(payment.AppTransactionId, gatewayTimeout?.Token ?? cancellationToken);
+            if (status.ReturnCode == 1)
+            {
+                var applied = await ConfirmAsync(payment.AppTransactionId, status.Amount, status.ProviderTransactionId, cancellationToken);
+                if (!applied)
+                    logger.LogWarning("ZaloPay reported an inconsistent result for order {OrderId}.", payment.OrderId);
+            }
+            else if (status.CannotBePaid && now >= payment.ExpiresAt + FinalQueryGrace)
             {
                 await orders.ExpireZaloPayAsync(payment.OrderId, cancellationToken);
-                continue;
-            }
-
-            try
-            {
-                var status = await gateway.QueryAsync(payment.AppTransactionId, cancellationToken);
-                if (status.ReturnCode == 1)
-                {
-                    var applied = await ConfirmAsync(payment.AppTransactionId, status.Amount, status.ProviderTransactionId, cancellationToken);
-                    if (!applied)
-                        logger.LogWarning("ZaloPay reported an inconsistent result for order {OrderId}.", payment.OrderId);
-                }
-                else if (status.CannotBePaid && now >= payment.ExpiresAt + FinalQueryGrace)
-                {
-                    await orders.ExpireZaloPayAsync(payment.OrderId, cancellationToken);
-                }
-            }
-            catch (Exception exception) when (IsGatewayFailure(exception, cancellationToken))
-            {
-                logger.LogWarning("ZaloPay status is temporarily unavailable for order {OrderId}.", payment.OrderId);
             }
         }
+        catch (Exception exception) when (IsGatewayFailure(exception, cancellationToken))
+        {
+            logger.LogWarning("ZaloPay status is temporarily unavailable for order {OrderId}.", payment.OrderId);
+        }
+
+        return true;
     }
 
     private static bool IsGatewayFailure(Exception exception, CancellationToken cancellationToken) =>
