@@ -37,7 +37,10 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var variant = await TestCheckoutVariantAsync(db);
-        var token = ReadAntiforgeryToken(await client.GetStringAsync("/Home/Checkout"));
+        var checkoutPage = await client.GetStringAsync("/Home/Checkout");
+        Assert.Contains("<script type=\"importmap\">", checkoutPage);
+        Assert.Contains("\"/js/customer/storage.js?v=", checkoutPage);
+        var token = ReadAntiforgeryToken(checkoutPage);
         var wrongProvince = new
         {
             TestDelivery.RecipientName,
