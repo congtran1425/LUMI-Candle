@@ -1,0 +1,36 @@
+@model BlogReadingPage
+<section class="reading-community" data-blog-reading data-base="@Url.Content($"~/Home/Relax/{Model.Slug}")">
+    <h2>Bạn thấy bài viết thế nào?</h2>
+    <form data-engagement-form>
+        @Html.AntiForgeryToken()
+        <div class="reading-reactions" role="group" aria-label="Cảm xúc">
+            <button type="button" data-reaction="0" aria-pressed="false">❤️ Yêu thích <span></span></button>
+            <button type="button" data-reaction="1" aria-pressed="false">🕯️ Ấm áp <span></span></button>
+            <button type="button" data-reaction="2" aria-pressed="false">💡 Hữu ích <span></span></button>
+            <button type="button" data-reaction="3" aria-pressed="false">😌 Thư thái <span></span></button>
+        </div>
+    </form>
+    <p data-community-status role="status"></p>
+    <h2>Bình luận</h2>
+    @if (Model.AllowComments && (User.Identity?.IsAuthenticated == true || Model.AllowGuests))
+    {
+        <form class="reading-comment-form" data-comment-form>
+            @if (User.Identity?.IsAuthenticated != true)
+            {
+                <label for="blog-guest-name">Tên hiển thị</label>
+                <input class="form-control" id="blog-guest-name" name="guestName" maxlength="100" required />
+            }
+            <p class="reading-reply-to" data-reply-to hidden>
+                <span></span> <button type="button" class="btn btn-link" data-cancel-reply>Hủy trả lời</button>
+            </p>
+            <label for="blog-comment-text">Nội dung bình luận</label>
+            <textarea class="form-control" id="blog-comment-text" name="content" rows="4" maxlength="2000" required></textarea>
+            <button class="btn lumi-btn-primary rounded-pill" type="submit">Gửi bình luận</button>
+        </form>
+    }
+    else if (Model.AllowComments)
+    {
+        <p><a asp-controller="Home" asp-action="SignIn" asp-route-returnUrl="@Context.Request.Path">Đăng nhập để bình luận</a></p>
+    }
+    <div data-public-comments aria-busy="true"></div>
+</section>

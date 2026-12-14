@@ -1,9 +1,17 @@
-@model RelaxArticle
+@model BlogReadingPage
 
 @section Styles {
     <link rel="stylesheet" href="~/css/relax-article.css" asp-append-version="true" />
+    @if (Model?.SeoDescription is not null)
+    {
+        <meta name="description" content="@Model.SeoDescription" />
+    }
+    @if (Model?.Preview == true)
+    {
+        <meta name="robots" content="noindex, nofollow" />
+        <meta name="referrer" content="no-referrer" />
+    }
 }
-
 <div class="lumi-reading-page">
     <div class="container reading-shell">
         <nav aria-label="Đường dẫn bài viết" class="reading-header reading-breadcrumb">
@@ -21,27 +29,69 @@
         }
         else
         {
+            @if (Model.Preview)
+            {
+                <p class="alert alert-light reading-header">Bản xem trước dành cho Admin</p>
+            }
             <article aria-labelledby="article-title">
                 <header class="reading-header">
                     <p class="reading-category">@Model.Category</p>
                     <h1 id="article-title">@Model.Title</h1>
                     <p class="reading-lead">@Model.Excerpt</p>
-                    <p class="reading-meta">Đội ngũ Lumi <span aria-hidden="true">·</span> @Model.ReadMinutes phút đọc</p>
+                    <p class="reading-meta">@Model.Author <span aria-hidden="true">·</span> @Model.ReadMinutes phút đọc</p>
                 </header>
-                <div class="reading-cover">
-                    <img src="@Model.ImageUrl" alt="" asp-append-version="true" fetchpriority="high" />
-                </div>
+                @if (!string.IsNullOrEmpty(Model.ImageUrl))
+                {
+                    <div class="reading-cover">
+                        <img src="@Url.Content(Model.ImageUrl)" alt="@Model.CoverAlt" asp-append-version="true" fetchpriority="high" />
+                    </div>
+                }
                 <div class="reading-copy">
-                    @foreach (var paragraph in Model.Content)
+                    @if (Model.ShowToc && Model.Headings.Count != 0)
                     {
-                        <p>@paragraph</p>
+                        <nav class="reading-toc" aria-label="Mục lục">
+                            <h2>Mục lục</h2>
+                            <ol>
+                                @foreach (var heading in Model.Headings)
+                                {
+                                    <li class="reading-toc-level-@heading.Level"><a href="#@heading.Id">@heading.Text</a></li>
+                                }
+                            </ol>
+                        </nav>
+                    }
+                    @foreach (var block in Model.Blocks)
+                    {
+                        <partial name="~/Views/Home/_BlogContentBlock.cshtml" model="(block, Model.Products)" />
+                    }
+                    @if (Model.Recommendations.Any(p => Model.Products.ContainsKey(p.ProductId)))
+                    {
+                        <section class="reading-related" aria-label="Sản phẩm gợi ý">
+                            <h2>Sản phẩm gợi ý</h2>
+                            <div class="reading-products">
+                                @foreach (var item in Model.Recommendations.Where(p => Model.Products.ContainsKey(p.ProductId)))
+                                {
+                                    <partial name="~/Views/Home/_BlogProduct.cshtml" model="(Model.Products[item.ProductId], item.IsMentioned)" />
+                                }
+                            </div>
+                        </section>
                     }
                     <div class="reading-footer">
                         <a class="btn lumi-btn-outline rounded-pill px-4" asp-controller="Home" asp-action="Relax"
                            asp-fragment="relax-articles-title">Xem thêm bài viết</a>
                     </div>
+                    @if (!Model.Preview)
+                    {
+                        <partial name="~/Views/Home/_BlogEngagement.cshtml" model="Model" />
+                    }
                 </div>
             </article>
         }
     </div>
 </div>
+
+@section Scripts {
+    @if (Model?.Preview == false)
+    {
+        <script type="module" src="~/js/blog-reading.js" asp-append-version="true"></script>
+    }
+}

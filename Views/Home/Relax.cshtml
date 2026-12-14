@@ -5,7 +5,8 @@
     ViewData["IsRelaxPage"] = true;
     var featured = Model.Articles.FirstOrDefault(article => article.IsFeatured);
     var categoryCounts = Model.Articles.GroupBy(article => article.Category)
-        .ToDictionary(group => group.Key, group => group.Count());
+        .OrderBy(group => group.Min(article => article.CategoryOrder))
+        .Select(group => (Category: group.Key, Count: group.Count(), Color: group.First().CategoryColor));
 }
 
 @section Styles {
@@ -112,9 +113,9 @@
             {
                 <div class="filters" role="group" aria-label="Lọc bài viết">
                     <button class="chip" type="button" data-filter="all" aria-pressed="true">Tất cả <small>@Model.Articles.Count</small></button>
-                    @foreach (var (category, count) in categoryCounts)
+                    @foreach (var (category, count, color) in categoryCounts)
                     {
-                        <button class="chip" type="button" data-filter="@category" aria-pressed="false">@category <small>@count</small></button>
+                        <button class="chip" type="button" data-filter="@category" data-category-color="@color" aria-pressed="false">@category <small>@count</small></button>
                     }
                 </div>
             }

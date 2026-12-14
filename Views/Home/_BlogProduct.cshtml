@@ -1,0 +1,19 @@
+@using LUMI_Candle.Services.Blog
+@model (BlogProductChoice Product, bool IsMentioned)
+<a class="reading-product" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@Model.Product.ProductId">
+    @if (Model.Product.Image is not null)
+    {
+        <img src="@Model.Product.Image" alt="" loading="lazy" />
+    }
+    <div>
+        @if (Model.IsMentioned)
+        {
+            <small>Trong bài viết</small>
+        }
+        <strong>@Model.Product.Name</strong>
+        @if (Model.Product.Price is decimal price)
+        {
+            <span>Từ @price.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))đ</span>
+        }
+    </div>
+</a>

@@ -57,6 +57,301 @@ namespace LUMI_Candle.Migrations
                     b.ToTable("ContactMessages");
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogArticleProduct", b =>
+                {
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsMentioned")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("ArticleId", "ProductId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("BlogArticleProducts");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogArticleSlugAlias", b =>
+                {
+                    b.Property<string>("Slug")
+                        .HasMaxLength(220)
+                        .HasColumnType("nvarchar(220)");
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Slug");
+
+                    b.HasIndex("ArticleId");
+
+                    b.ToTable("BlogArticleSlugAliases");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogArticleView", b =>
+                {
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Count")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("ArticleId", "Day");
+
+                    b.HasIndex("Day");
+
+                    b.ToTable("BlogArticleViews");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogBlockedUser", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset>("BlockedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("BlockedByUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("BlockedByUserId");
+
+                    b.ToTable("BlogBlockedUsers");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ColorKey")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("CoverImagePath")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("BlogCategories");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogComment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("IpHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<bool>("IsAuthorReply")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsVerifiedBuyer")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LikeCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ModeratedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ModeratedByUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("ParentCommentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SpamReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModeratedByUserId");
+
+                    b.HasIndex("ParentCommentId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.HasIndex("ArticleId", "Status", "CreatedAt");
+
+                    b.ToTable("BlogComments");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogCommentLike", b =>
+                {
+                    b.Property<int>("CommentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("VisitorKey")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("CommentId", "VisitorKey");
+
+                    b.ToTable("BlogCommentLikes");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogReaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte>("ReactionType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("VisitorKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ArticleId", "VisitorKey")
+                        .IsUnique();
+
+                    b.ToTable("BlogReactions");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AllowGuestComments")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AutoApproveBuyers")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("BlockedKeywords")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("HoldCommentsWithLinks")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RequireApproval")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BlogSettings");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            AllowGuestComments = false,
+                            AutoApproveBuyers = true,
+                            BlockedKeywords = "",
+                            HoldCommentsWithLinks = true,
+                            RequireApproval = true
+                        });
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.Category", b =>
                 {
                     b.Property<int>("CategoryId")
@@ -148,6 +443,9 @@ namespace LUMI_Candle.Migrations
                     b.Property<Guid>("CheckoutRequestId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CustomerUserId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -208,6 +506,8 @@ namespace LUMI_Candle.Migrations
 
                     b.HasIndex("OrderCode")
                         .IsUnique();
+
+                    b.HasIndex("CustomerUserId", "Status");
 
                     b.HasIndex("Status", "OrderDate");
 
@@ -621,24 +921,57 @@ namespace LUMI_Candle.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AllowComments")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasDefaultValue("Đội ngũ Lumi");
+
+                    b.Property<string>("AuthorUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("BlogCategoryId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Body")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Category")
                         .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("nvarchar(60)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ContentJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CoverAlt")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
 
                     b.Property<string>("CoverPath")
                         .IsRequired()
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Excerpt")
                         .IsRequired()
-                        .HasMaxLength(350)
-                        .HasColumnType("nvarchar(350)");
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("HeadingsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("bit");
@@ -655,25 +988,62 @@ namespace LUMI_Candle.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("SeoDescription")
+                        .HasMaxLength(170)
+                        .HasColumnType("nvarchar(170)");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(70)
+                        .HasColumnType("nvarchar(70)");
+
+                    b.Property<bool>("ShowToc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Slug")
                         .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("nvarchar(120)");
+                        .HasMaxLength(220)
+                        .HasColumnType("nvarchar(220)");
+
+                    b.Property<byte>("Status")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tinyint")
+                        .HasComputedColumnSql("CONVERT(tinyint, CASE WHEN [TrashedAt] IS NOT NULL THEN 2 WHEN [PublishedAt] IS NOT NULL THEN 1 ELSE 0 END)", true);
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset?>("TrashedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int>("WordCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("WorkingDraftJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("AuthorUserId");
+
+                    b.HasIndex("BlogCategoryId");
+
+                    b.HasIndex("IsFeatured")
+                        .IsUnique()
+                        .HasFilter("[IsFeatured] = 1");
 
                     b.HasIndex("PublishedAt");
 
                     b.HasIndex("Slug")
                         .IsUnique();
+
+                    b.HasIndex("Status", "PublishedAt");
 
                     b.ToTable("RelaxArticles", (string)null);
                 });
@@ -977,6 +1347,108 @@ namespace LUMI_Candle.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogArticleProduct", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.RelaxArticleEntry", "Article")
+                        .WithMany("RelatedProducts")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Database.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogArticleSlugAlias", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.RelaxArticleEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogArticleView", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.RelaxArticleEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogBlockedUser", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithMany()
+                        .HasForeignKey("BlockedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogComment", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.RelaxArticleEntry", "Article")
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModeratedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("LUMI_Candle.Models.Database.Blog.BlogComment", "ParentComment")
+                        .WithMany()
+                        .HasForeignKey("ParentCommentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Article");
+
+                    b.Navigation("ParentComment");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogCommentLike", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.Blog.BlogComment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Blog.BlogReaction", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.RelaxArticleEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.CustomerProfile", b =>
                 {
                     b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
@@ -984,6 +1456,14 @@ namespace LUMI_Candle.Migrations
                         .HasForeignKey("LUMI_Candle.Models.Database.CustomerProfile", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Order", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("LUMI_Candle.Models.Database.OrderItem", b =>
@@ -1044,6 +1524,21 @@ namespace LUMI_Candle.Migrations
                         .IsRequired();
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.RelaxArticleEntry", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("LUMI_Candle.Models.Database.Blog.BlogCategory", "BlogCategory")
+                        .WithMany()
+                        .HasForeignKey("BlogCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BlogCategory");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -1117,6 +1612,11 @@ namespace LUMI_Candle.Migrations
             modelBuilder.Entity("LUMI_Candle.Models.Database.ProductVariant", b =>
                 {
                     b.Navigation("OrderItems");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.RelaxArticleEntry", b =>
+                {
+                    b.Navigation("RelatedProducts");
                 });
 
             modelBuilder.Entity("LUMI_Candle.Models.Database.ScentGroup", b =>
