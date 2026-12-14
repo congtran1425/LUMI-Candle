@@ -1,7 +1,17 @@
 @using LUMI_Candle.Services.Checkout
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
 @{
     ViewData["Title"] = "Thanh toán";
     var useDatabase = ViewData["UseDatabaseCheckout"] is true;
+    string Versioned(string path) => FileVersions.AddFileVersionToPath(Context.Request.PathBase, path);
+    var dependencies = new[]
+    {
+        "~/js/store-api.js",
+        "~/js/customer/storage.js",
+        "~/js/customer/cart-catalog.js",
+        "~/js/customer/checkout-address.js"
+    };
+    var imports = dependencies.Select(path => Url.Content(path)).ToDictionary(path => path, Versioned);
 }
 
 @section Styles {
@@ -9,10 +19,14 @@
     <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
 }
 
+@section HeadScripts {
+    <script type="importmap">@Json.Serialize(new { imports })</script>
+}
+
 <div class="lumi-customer-page lumi-checkout" id="checkout"
      data-database-checkout="@useDatabase.ToString().ToLowerInvariant()"
      data-catalog-url="@(useDatabase ? Url.Action("CheckoutCatalog") : null)"
-     data-addresses-url="@Url.Content("~/" + DeliveryCatalog.DataPath)"
+     data-addresses-url="@Versioned(Url.Content("~/" + DeliveryCatalog.DataPath))"
      data-validate-url="@Url.Action("ValidateCheckoutAddress")">
     <div class="customer-width customer-content lumi-checkout-wrap">
         <nav class="customer-breadcrumb lumi-checkout-breadcrumb" aria-label="Đường dẫn điều hướng">
@@ -177,6 +191,8 @@
                     </dl>
                     <a class="customer-button" asp-action="Products">Tiếp tục mua sắm</a>
                 </section>
+                <p id="checkout-startup" class="customer-note" role="status"
+                   data-module-url="@Versioned(Url.Content("~/js/customer/checkout.js"))">Đang tải giỏ hàng để tiếp tục thanh toán.</p>
                 <p id="checkout-notice" class="customer-feedback lumi-checkout-notice" role="status"></p>
                 <p id="checkout-availability" class="customer-note" role="status"></p>
                 <a id="checkout-review-cart" class="customer-text-link" asp-action="Cart" hidden>Kiểm tra giỏ hàng</a>
@@ -215,5 +231,13 @@
 </template>
 
 @section Scripts {
-    <script type="module" src="~/js/customer/checkout.js" asp-append-version="true"></script>
+    <script type="module">
+        const startup = document.getElementById('checkout-startup');
+        import(startup.dataset.moduleUrl).then(() => {
+            startup.hidden = true;
+        }).catch(error => {
+            startup.textContent = 'Chưa tải được trang thanh toán. Hãy tải lại trang để thử lại.';
+            console.error(error);
+        });
+    </script>
 }
