@@ -1,4 +1,5 @@
 @using LUMI_Candle.Models.Identity
+@inject CustomerChatLinks CustomerChat
 @{
     var isHomePage = ViewData["IsHomePage"] is true;
     var isProductsPage = ViewData["IsProductsPage"] is true;
@@ -21,6 +22,10 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@@400;500;600&family=Cormorant+Garamond:ital,wght@@0,400;0,600;0,700;1,500&display=swap" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @if (CustomerChat.HasChannels)
+    {
+        <link rel="stylesheet" href="~/css/customer-chat.css" asp-append-version="true" />
+    }
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -107,9 +112,19 @@
                     </a>
                     <p class="my-3">Thắp sáng bình yên bên trong bạn.</p>
                     <div class="d-flex gap-3">
-                        <button class="btn lumi-icon-button p-0" type="button" aria-label="Facebook" disabled>
-                            <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
-                        </button>
+                        @if (CustomerChat.FacebookContactUrl is { } facebookUrl)
+                        {
+                            <a class="btn lumi-icon-button p-0" href="@facebookUrl" target="_blank" rel="noopener noreferrer"
+                               aria-label="@(CustomerChat.UsesMessenger ? "Nhắn tin với Lumi qua Messenger" : "Liên hệ với Lumi qua Facebook")">
+                                <i class="fa-brands @(CustomerChat.UsesMessenger ? "fa-facebook-messenger" : "fa-facebook-f")" aria-hidden="true"></i>
+                            </a>
+                        }
+                        else
+                        {
+                            <button class="btn lumi-icon-button p-0" type="button" aria-label="Facebook" disabled>
+                                <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
+                            </button>
+                        }
                         <button class="btn lumi-icon-button p-0" type="button" aria-label="Instagram" disabled>
                             <i class="fa-brands fa-instagram" aria-hidden="true"></i>
                         </button>
@@ -153,6 +168,20 @@
             </p>
         </div>
     </footer>
+
+    @if (CustomerChat.HasChannels)
+    {
+        <details class="lumi-chat-launcher" data-customer-chat-launcher>
+            <summary class="lumi-chat-toggle" aria-label="Nhắn tin với Lumi">
+                <i class="fa-regular fa-comments" aria-hidden="true"></i>
+                <span>Nhắn tin</span>
+            </summary>
+            <section class="lumi-chat-panel" aria-labelledby="lumi-chat-panel-title">
+                <h2 id="lumi-chat-panel-title" class="lumi-chat-panel-title">Nhắn tin với Lumi</h2>
+                <partial name="_CustomerChatChannels" model="CustomerChat" />
+            </section>
+        </details>
+    }
 
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

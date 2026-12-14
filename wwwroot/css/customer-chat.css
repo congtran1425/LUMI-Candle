@@ -1,0 +1,116 @@
+.lumi-chat-launcher {
+    position: fixed;
+    inset-inline-end: max(1rem, env(safe-area-inset-right));
+    inset-block-end: max(1rem, env(safe-area-inset-bottom));
+    z-index: 1030;
+}
+
+.lumi-chat-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    min-block-size: 2.85rem;
+    padding: .65rem .9rem;
+    border: 1px solid var(--lumi-brown);
+    border-radius: 99rem;
+    background: var(--lumi-brown);
+    color: var(--lumi-light);
+    box-shadow: 0 .35rem 1rem rgb(58 31 20 / 24%);
+    cursor: pointer;
+    list-style: none;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.lumi-chat-toggle::-webkit-details-marker {
+    display: none;
+}
+
+.lumi-chat-toggle:hover,
+.lumi-chat-launcher[open] .lumi-chat-toggle {
+    background: var(--lumi-brown-dark);
+}
+
+.lumi-chat-toggle:focus-visible,
+.lumi-chat-channel:focus-visible {
+    outline: 2px solid var(--lumi-brown-dark);
+    outline-offset: 3px;
+}
+
+.lumi-chat-panel {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-end: calc(100% + .6rem);
+    inline-size: min(17rem, calc(100vw - 2rem - env(safe-area-inset-right) - env(safe-area-inset-left)));
+    padding: .9rem;
+    border: 1px solid #e7d1be;
+    border-radius: 1rem;
+    background: #fffbf6;
+    color: var(--lumi-brown-dark);
+    box-shadow: 0 .7rem 2rem rgb(58 31 20 / 18%);
+}
+
+.lumi-chat-panel-title,
+.lumi-contact-chat-title {
+    margin: 0 0 .65rem;
+    font-size: .92rem;
+    font-weight: 600;
+}
+
+.lumi-chat-channels {
+    display: grid;
+    gap: .45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lumi-chat-channel {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: .6rem;
+    min-block-size: 2.8rem;
+    padding: .35rem .55rem;
+    border: 1px solid #ead8c9;
+    border-radius: .65rem;
+    background: #fffdf9;
+    color: var(--lumi-brown-dark);
+    font-size: .86rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.lumi-chat-channel:hover {
+    border-color: #c8a48c;
+    background: #f8eddf;
+    color: var(--lumi-brown-dark);
+}
+
+.lumi-chat-channel-mark {
+    display: grid;
+    place-items: center;
+    inline-size: 1.85rem;
+    block-size: 1.85rem;
+    border-radius: .5rem;
+}
+
+.lumi-chat-channel-facebook {
+    background: #ece9fb;
+    color: #534786;
+}
+
+.lumi-chat-channel-zalo {
+    background: #e5eef5;
+    color: #345a78;
+}
+
+.lumi-chat-external {
+    color: #825f4b;
+    font-size: .7rem;
+}
+
+.lumi-contact-chat {
+    margin-block: 1rem;
+}
