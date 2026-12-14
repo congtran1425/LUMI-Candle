@@ -188,7 +188,10 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
                 x.OldStatus,
                 x.NewStatus,
                 x.ChangedAt,
-                x.Note)).ToArray(),
+                order.PaymentMethod == OrderPaymentMethods.ZaloPay &&
+                    x.OldStatus == null && x.NewStatus == OrderStatuses.Pending &&
+                    x.Note == "Đơn thử ZaloPay Sandbox, không giữ tồn kho và không giao hàng."
+                    ? OrderService.ZaloPayOrderCreatedNote : x.Note)).ToArray(),
             order.ShippingMethodName,
             order.RecipientEmail,
             order.ZaloPayPayment?.State);
