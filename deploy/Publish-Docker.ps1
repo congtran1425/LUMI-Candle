@@ -26,7 +26,11 @@ try {
 
     # Only ship application files from the commit, never local SMTP settings, uploads or test output.
     New-Item -ItemType Directory -Path $context | Out-Null
-    git archive --format=zip --output=$zip $revision -- 'LUMI Candle.csproj' .config/dotnet-tools.json Program.cs appsettings.json Controllers Data Migrations Models Services Views wwwroot
+    $sourcePaths = @('LUMI Candle.csproj', '.config/dotnet-tools.json', 'Program.cs', 'appsettings.json',
+        'Controllers', 'Data', 'Migrations', 'Models', 'Services', 'Views', 'wwwroot')
+    $sourcePaths += @(git ls-tree --name-only $revision -- ViewComponents)
+    Assert-LastCommand
+    git archive --format=zip --output=$zip $revision -- @sourcePaths
     Assert-LastCommand
     Expand-Archive -LiteralPath $zip -DestinationPath $source
     dotnet publish (Join-Path $source 'LUMI Candle.csproj') -c Release -r linux-x64 --no-self-contained -p:UseAppHost=false -p:DebugType=None -o $web
