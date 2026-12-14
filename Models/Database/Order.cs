@@ -8,6 +8,19 @@ public static class OrderStatuses
     public const string Completed = "completed";
     public const string Cancelled = "cancelled";
 
+    public static IReadOnlyList<string> AllowedTransitions(Order order) =>
+        AllowedTransitions(order.Status, order.PaymentMethod, order.ZaloPayPayment?.State);
+
+    public static IReadOnlyList<string> AllowedTransitions(string status, string paymentMethod, string? paymentState)
+    {
+        var transitions = AllowedTransitions(status);
+        if (paymentMethod != OrderPaymentMethods.ZaloPay)
+            return transitions;
+        if (paymentState != ZaloPayPaymentStates.Paid)
+            return [];
+        return transitions.Where(target => target != Cancelled).ToArray();
+    }
+
     public static IReadOnlyList<string> AllowedTransitions(string status) => status switch
     {
         Pending => [Processing, Cancelled],
@@ -27,7 +40,11 @@ public sealed class Order
     public string Phone { get; set; } = string.Empty;
     public string ShippingAddress { get; set; } = string.Empty;
     public DateTime OrderDate { get; set; }
-    public string PaymentMethod { get; set; } = "COD";
+    public string? RecipientEmail { get; set; }
+    public string? ShippingMethodCode { get; set; }
+    public string? ShippingMethodName { get; set; }
+    public string PaymentMethod { get; set; } = OrderPaymentMethods.Cod;
+    public ZaloPayPayment? ZaloPayPayment { get; set; }
     public string Status { get; set; } = OrderStatuses.Pending;
     public decimal Subtotal { get; set; }
     public decimal? ShippingFee { get; set; }

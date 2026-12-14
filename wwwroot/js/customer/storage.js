@@ -129,6 +129,17 @@ export function canRetryCheckout(cart) {
     }
 }
 
+export function isLegacyCheckoutAttempt(cart) {
+    const state = readState();
+    if (!cart.length) {
+        return false;
+    }
+
+    return state.checkoutAttempt?.signature === cartSignature(cart)
+        ? state.checkoutAttempt.version !== 2
+        : Boolean(state.checkoutRequestId && cart.every(line => line.variantId));
+}
+
 export function placeCartOrder(cart, contact, items, submit) {
     return withCartLock(async () => {
         const state = readState();
@@ -140,8 +151,9 @@ export function placeCartOrder(cart, contact, items, submit) {
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([signature, contact])));
         const fingerprint = Array.from(new Uint8Array(digest)).join(',');
         const pending = state.checkoutAttempt?.signature === signature ? state.checkoutAttempt : null;
-        if (pending && pending.fingerprint !== fingerprint) {
-            throw new Error('Hãy nhập lại đúng thông tin nhận hàng để thử lại lượt đặt trước.');
+        const differentContact = pending && pending.fingerprint !== fingerprint;
+        if (differentContact && (pending.version !== 2 || !contact.delivery)) {
+            throw new Error('Dùng lại cùng thông tin nhận hàng, giao hàng và thanh toán để kiểm tra lượt đặt trước.');
         }
 
         // PR #6 previously stored the ID alone and sent only variant IDs and quantities.
@@ -151,7 +163,8 @@ export function placeCartOrder(cart, contact, items, submit) {
             signature,
             fingerprint,
             items: priorId ? cart.map(line => ({ variantId: line.variantId, quantity: line.quantity })) : items,
-            replayOnly: Boolean(priorId)
+            replayOnly: Boolean(priorId),
+            version: contact.delivery ? 2 : undefined
         };
         if (!attempt.items?.length) {
             throw new Error('Vui lòng kiểm tra các dòng đang cần điều chỉnh trong giỏ hàng.');
@@ -160,10 +173,14 @@ export function placeCartOrder(cart, contact, items, submit) {
 
         let receipt;
         try {
-            receipt = await submit({ ...contact, checkoutRequestId: attempt.id, items: attempt.items, replayOnly: attempt.replayOnly });
+            // The single address field can reproduce the same address with a different JSON shape.
+            // On a mismatch, the server may recover the existing order but must not create one.
+            receipt = await submit({ ...contact, checkoutRequestId: attempt.id, items: attempt.items,
+                replayOnly: Boolean(differentContact || attempt.replayOnly) });
         } catch (error) {
             const latest = readState();
-            if ((error.status === 409 || error.status === 400) && latest.checkoutAttempt?.id === attempt.id) {
+            const rejected = error.status === 400 || (error.status === 409 && error.code !== 'checkout_request_conflict');
+            if (rejected && latest.checkoutAttempt?.id === attempt.id) {
                 localStorage.setItem(storageKey, JSON.stringify({ ...latest, checkoutAttempt: null }));
             }
             throw error;
@@ -190,20 +207,21 @@ export function placeCartOrder(cart, contact, items, submit) {
     });
 }
 
-export function saveOrder(details) {
+export function saveOrder(details, shippingFee = 0) {
     return withCartLock(() => {
         const { cart, orders } = readState();
         if (cart.length === 0) {
             return null;
         }
 
-        const subtotal = cartTotals(cart).subtotal;
+        const total = cartTotals(cart).subtotal + BigInt(shippingFee);
         const order = {
             id: Date.now(),
             ...details,
             payment: 'COD',
             products: cart,
-            total: subtotal <= Number.MAX_SAFE_INTEGER ? Number(subtotal) : subtotal.toString(),
+            shippingFee,
+            total: total <= Number.MAX_SAFE_INTEGER ? Number(total) : total.toString(),
             status: 'Chờ xác nhận'
         };
         writeCart({ cart: [], orders: [...orders, order] });

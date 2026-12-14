@@ -1,5 +1,7 @@
+@using LUMI_Candle.Services.Checkout
 @{
-    ViewData["Title"] = "Đặt hàng";
+    ViewData["Title"] = "Thanh toán";
+    var useDatabase = ViewData["UseDatabaseCheckout"] is true;
 }
 
 @section Styles {
@@ -7,77 +9,204 @@
     <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
 }
 
-<div class="lumi-customer-page">
-    <div class="customer-width customer-content">
-        <header class="customer-heading">
-            <h1 class="customer-title">Thanh toán &amp; Đặt hàng</h1>
-            <p class="customer-intro">Đặt hàng mô phỏng. Bạn có thể dùng thông tin mẫu để thử.</p>
-        </header>
-        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+<div class="lumi-customer-page lumi-checkout" id="checkout"
+     data-database-checkout="@useDatabase.ToString().ToLowerInvariant()"
+     data-catalog-url="@(useDatabase ? Url.Action("CheckoutCatalog") : null)"
+     data-addresses-url="@Url.Content("~/" + DeliveryCatalog.DataPath)"
+     data-validate-url="@Url.Action("ValidateCheckoutAddress")">
+    <div class="customer-width customer-content lumi-checkout-wrap">
+        <nav class="customer-breadcrumb lumi-checkout-breadcrumb" aria-label="Đường dẫn điều hướng">
             <a asp-controller="Home" asp-action="Cart">Giỏ hàng</a>
-            <span aria-hidden="true">/</span><span aria-current="page">Đặt hàng</span>
+            <span aria-hidden="true">/</span><span aria-current="page">Thanh toán</span>
+            <a asp-action="Contact" target="_blank" rel="noopener noreferrer" class="lumi-checkout-help">Hỗ trợ</a>
         </nav>
+        <h1 class="customer-title lumi-checkout-title">Thanh toán</h1>
+        <ol class="lumi-checkout-steps" id="checkout-progress" aria-label="Các bước thanh toán">
+            <li aria-current="step" data-checkout-step="1"><span>1</span>Thông tin nhận hàng</li>
+            <li data-checkout-step="2"><span>2</span>Giao hàng và thanh toán</li>
+        </ol>
 
-        <div class="customer-order-layout">
-            <section class="customer-panel customer-panel-raised" aria-labelledby="checkout-title">
-                <h2 id="checkout-title" class="customer-section-title mb-3">Thông tin nhận hàng</h2>
-                <form id="checkout-form" method="post" aria-labelledby="checkout-title"
-                      data-database-checkout="@((ViewData["UseDatabaseCheckout"] is true).ToString().ToLowerInvariant())"
-                      data-catalog-url="@(ViewData["UseDatabaseCheckout"] is true ? Url.Action("CheckoutCatalog") : null)">
-                    @Html.AntiForgeryToken()
-                    <fieldset id="checkout-fields" class="customer-fields" disabled>
-                        <div class="customer-field">
-                            <label for="checkout-name">Họ và tên</label>
-                            <input class="form-control customer-control" id="checkout-name" name="fullname" type="text"
-                                   placeholder="Nguyễn Văn A" autocomplete="name" maxlength="100" required />
+        <div class="customer-order-layout lumi-checkout-layout">
+            <div class="customer-panel customer-panel-raised lumi-checkout-panel">
+                <form id="checkout-form" asp-action="Checkout" method="post">
+                    <section id="checkout-contact-step" aria-labelledby="checkout-contact-title">
+                        <h2 id="checkout-contact-title" class="customer-section-title" tabindex="-1">Thông tin nhận hàng</h2>
+                        <fieldset id="checkout-contact-fields" class="lumi-checkout-fields" disabled>
+                            <div class="lumi-checkout-field">
+                                <label for="checkout-name">Họ và tên</label>
+                                <input id="checkout-name" name="recipientName" autocomplete="shipping name" required
+                                       minlength="2" maxlength="150" class="form-control customer-control" />
+                            </div>
+                            <div class="lumi-checkout-field">
+                                <label for="checkout-phone">Số điện thoại</label>
+                                <input id="checkout-phone" name="phone" type="tel" autocomplete="shipping tel"
+                                       required maxlength="25" class="form-control customer-control" />
+                            </div>
+                            <div class="lumi-checkout-field lumi-checkout-wide">
+                                <label for="checkout-email">Email</label>
+                                <input id="checkout-email" name="email" type="email" autocomplete="shipping email"
+                                       required maxlength="256" class="form-control customer-control" />
+                            </div>
+                            <div class="lumi-checkout-field">
+                                <label for="checkout-province">Tỉnh hoặc thành phố</label>
+                                <div class="lumi-address-picker" id="checkout-province-picker"
+                                     data-selection-message="Chọn tỉnh hoặc thành phố trong danh sách.">
+                                    <input id="checkout-province" type="text" role="combobox" aria-autocomplete="list"
+                                           aria-controls="checkout-province-options" aria-expanded="false" autocomplete="off"
+                                           spellcheck="false" class="form-control customer-control"
+                                           placeholder="Gõ để tìm tỉnh hoặc thành phố" required disabled />
+                                    <i class="fa-solid fa-magnifying-glass lumi-address-search-icon" aria-hidden="true"></i>
+                                    <input type="hidden" name="provinceCode" />
+                                    <div class="lumi-address-popup" data-address-popup hidden>
+                                        <ul id="checkout-province-options" class="lumi-address-options" role="listbox"
+                                            aria-label="Danh sách tỉnh hoặc thành phố"></ul>
+                                        <p class="customer-note lumi-address-empty" data-address-empty role="status" hidden>
+                                            Không tìm thấy tỉnh hoặc thành phố.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="lumi-checkout-field">
+                                <label for="checkout-ward">Xã hoặc phường</label>
+                                <div class="lumi-address-picker" id="checkout-ward-picker"
+                                     data-selection-message="Chọn xã hoặc phường trong danh sách.">
+                                    <input id="checkout-ward" type="text" role="combobox" aria-autocomplete="list"
+                                           aria-controls="checkout-ward-options" aria-expanded="false" autocomplete="off"
+                                           spellcheck="false" class="form-control customer-control"
+                                           placeholder="Chọn tỉnh hoặc thành phố trước" required disabled />
+                                    <i class="fa-solid fa-magnifying-glass lumi-address-search-icon" aria-hidden="true"></i>
+                                    <input type="hidden" name="wardCode" />
+                                    <div class="lumi-address-popup" data-address-popup hidden>
+                                        <ul id="checkout-ward-options" class="lumi-address-options" role="listbox"
+                                            aria-label="Danh sách xã hoặc phường"></ul>
+                                        <p class="customer-note lumi-address-empty" data-address-empty role="status" hidden>
+                                            Không tìm thấy xã hoặc phường trong khu vực đã chọn.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="lumi-checkout-field lumi-checkout-wide">
+                                <label for="checkout-address-line">Địa chỉ cụ thể</label>
+                                <input id="checkout-address-line" name="addressLine" autocomplete="shipping address-line1"
+                                       placeholder="Ví dụ Số 12 đường Đội Cấn"
+                                       required maxlength="220" class="form-control customer-control" />
+                            </div>
+                            <button id="checkout-continue" type="submit" class="customer-button lumi-checkout-wide" disabled>
+                                Tiếp tục giao hàng và thanh toán
+                            </button>
+                        </fieldset>
+                    </section>
+
+                    <section id="checkout-delivery-step" aria-labelledby="checkout-delivery-title" hidden>
+                        <h2 id="checkout-delivery-title" class="customer-section-title" tabindex="-1">Giao hàng và thanh toán</h2>
+                        <div class="lumi-checkout-recipient">
+                            <div>
+                                <p class="lumi-checkout-contact-preview">
+                                    <strong id="checkout-recipient"></strong>
+                                    <span id="checkout-recipient-phone"></span>
+                                </p>
+                                <p id="checkout-recipient-address" class="customer-note"></p>
+                            </div>
+                            <button id="checkout-edit" type="button" class="lumi-checkout-text-button">Sửa thông tin</button>
                         </div>
-                        <div class="customer-field">
-                            <label for="checkout-phone">Số điện thoại</label>
-                            <input class="form-control customer-control" id="checkout-phone" name="phone" type="tel"
-                                   placeholder="Nhập số điện thoại" autocomplete="tel" maxlength="20" required />
+                        <fieldset id="checkout-delivery-fields" class="lumi-checkout-options" disabled>
+                            <fieldset>
+                                <legend>Phương thức giao hàng</legend>
+                                @foreach (var option in DeliveryCatalog.ShippingOptions)
+                                {
+                                    <label class="lumi-checkout-option">
+                                        <input type="radio" name="shipping" value="@option.Code" required
+                                               data-fee="@option.Fee.ToString("0", System.Globalization.CultureInfo.InvariantCulture)"
+                                               checked="@(option.Code == "standard")" />
+                                        <strong>@option.Name</strong>
+                                        <span class="lumi-checkout-price">@option.Fee.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))đ</span>
+                                    </label>
+                                }
+                            </fieldset>
+                            <fieldset>
+                                <legend>Phương thức thanh toán</legend>
+                                <label class="lumi-checkout-option">
+                                    <input type="radio" name="payment" value="COD" checked required />
+                                    <span><strong>Thanh toán khi nhận hàng</strong><small>Trả khi nhận được đơn hàng.</small></span>
+                                    <span class="lumi-checkout-method">COD</span>
+                                </label>
+                                @if (ViewData["OfferZaloPay"] is true)
+                                {
+                                    <label class="lumi-checkout-option">
+                                        <input type="radio" name="payment" value="ZALOPAY" required />
+                                        <span><strong>ZaloPay Sandbox</strong><small>Thanh toán thử bằng QR hoặc cổng ZaloPay. Không thu tiền thật.</small></span>
+                                        <i class="fa-solid fa-qrcode lumi-checkout-price" aria-hidden="true"></i>
+                                    </label>
+                                }
+                            </fieldset>
+                            <button id="checkout-submit" type="submit" class="customer-button">Đặt hàng</button>
+                        </fieldset>
+                    </section>
+                </form>
+
+                <form id="checkout-legacy" asp-action="Checkout" method="post" hidden>
+                    <h2 class="customer-section-title">Thử lại đơn hàng trước</h2>
+                    <p class="customer-note">Nhập đúng thông tin đã gửi để kiểm tra đơn hàng này.</p>
+                    <fieldset id="checkout-legacy-fields" class="lumi-checkout-fields" disabled>
+                        <div class="lumi-checkout-field">
+                            <label for="checkout-legacy-name">Họ và tên</label>
+                            <input id="checkout-legacy-name" name="recipientName" autocomplete="name" required minlength="2"
+                                   maxlength="150" class="form-control customer-control" />
                         </div>
-                        <div class="customer-field">
-                            <label for="checkout-address">Địa chỉ nhận hàng</label>
-                            <textarea class="form-control customer-control" id="checkout-address" name="address" rows="4"
-                                      placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"
-                                      autocomplete="street-address" maxlength="500" required></textarea>
+                        <div class="lumi-checkout-field">
+                            <label for="checkout-legacy-phone">Số điện thoại</label>
+                            <input id="checkout-legacy-phone" name="phone" type="tel" autocomplete="tel"
+                                   required pattern="0[0-9]{9}" class="form-control customer-control" />
                         </div>
-                        <div>
-                            <h3 class="customer-section-title mb-2">Phương thức thanh toán</h3>
-                            <label class="customer-payment" for="checkout-cod">
-                                <input id="checkout-cod" type="radio" name="payment" value="COD" checked />
-                                <span>
-                                    <strong>Thanh toán khi nhận hàng (COD)</strong>
-                                    <small>Thanh toán bằng tiền mặt khi nhận sản phẩm.</small>
-                                </span>
-                            </label>
+                        <div class="lumi-checkout-field lumi-checkout-wide">
+                            <label for="checkout-legacy-address">Địa chỉ đã nhập ở lượt trước</label>
+                            <textarea id="checkout-legacy-address" name="shippingAddress" rows="3" required minlength="10"
+                                      maxlength="500" class="form-control customer-control"></textarea>
                         </div>
-                        <button id="checkout-submit" class="customer-button w-100" type="submit">Xác nhận đặt hàng</button>
+                        <button type="submit" class="customer-button lumi-checkout-wide">Kiểm tra đơn hàng</button>
                     </fieldset>
                 </form>
-                <p id="checkout-notice" class="customer-feedback" role="status"></p>
+
+                <section id="checkout-receipt" class="lumi-checkout-receipt" aria-labelledby="checkout-receipt-title" hidden>
+                    <i class="fa-solid fa-circle-check lumi-checkout-check" aria-hidden="true"></i>
+                    <h2 id="checkout-receipt-title" class="customer-section-title" tabindex="-1">Đã nhận đơn hàng</h2>
+                    <p id="checkout-receipt-message" class="customer-note"></p>
+                    <dl>
+                        <div><dt>Mã đơn</dt><dd id="checkout-receipt-code"></dd></div>
+                        <div><dt>Tổng khi nhận hàng</dt><dd id="checkout-receipt-total"></dd></div>
+                    </dl>
+                    <a class="customer-button" asp-action="Products">Tiếp tục mua sắm</a>
+                </section>
+                <p id="checkout-notice" class="customer-feedback lumi-checkout-notice" role="status"></p>
                 <p id="checkout-availability" class="customer-note" role="status"></p>
                 <a id="checkout-review-cart" class="customer-text-link" asp-action="Cart" hidden>Kiểm tra giỏ hàng</a>
-                <noscript><p class="customer-note mt-3">Bật JavaScript để thử đặt hàng.</p></noscript>
-            </section>
+                @if (!useDatabase)
+                {
+                    <p class="customer-note lumi-checkout-demo">Chế độ thử lưu đơn trên trình duyệt này.</p>
+                }
+                <noscript><p class="customer-note">Bật JavaScript để thanh toán.</p></noscript>
+            </div>
 
-            <aside class="customer-panel customer-panel-soft customer-sticky" aria-labelledby="checkout-summary-title">
+            <aside id="checkout-summary" class="customer-panel customer-panel-soft customer-sticky lumi-checkout-summary"
+                   aria-labelledby="checkout-summary-title">
                 <h2 id="checkout-summary-title" class="customer-section-title customer-panel-heading">Đơn hàng của bạn</h2>
                 <div id="checkout-items" class="customer-checkout-items"></div>
                 <p id="checkout-empty" class="customer-note" hidden>Giỏ hàng của bạn đang trống.</p>
                 <dl class="customer-order-totals">
-                    <div class="customer-order-total"><dt>Tổng thanh toán</dt><dd id="checkout-total">0đ</dd></div>
+                    <div><dt>Tạm tính</dt><dd id="checkout-subtotal">0đ</dd></div>
+                    <div><dt>Phí giao hàng</dt><dd id="checkout-shipping-fee">Chọn ở bước 2</dd></div>
+                    <div class="customer-order-total"><dt>Tổng thanh toán</dt><dd id="checkout-total">—</dd></div>
                 </dl>
-                <p class="customer-note">Phí vận chuyển sẽ được cửa hàng thông báo khi xác nhận đơn hàng.</p>
             </aside>
         </div>
     </div>
 </div>
 
 <template id="checkout-item-template">
-    <div class="customer-checkout-item">
-        <div>
-            <p class="fw-semibold" data-line-name></p>
+    <div class="customer-checkout-item lumi-checkout-line">
+        <div class="lumi-checkout-thumb"><img alt="" width="52" height="60" decoding="async" /></div>
+        <div class="lumi-checkout-line-info">
+            <p><strong data-line-name></strong></p>
             <p class="customer-note" data-line-details></p>
             <p class="customer-note" data-line-status hidden></p>
         </div>

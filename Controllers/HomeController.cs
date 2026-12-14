@@ -1,6 +1,7 @@
 using LUMI_Candle.Models;
 using LUMI_Candle.Services;
 using LUMI_Candle.Services.Blog;
+using LUMI_Candle.Services.Checkout;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Models.Database;
 using LUMI_Candle.Data;
@@ -18,6 +19,9 @@ namespace LUMI_Candle.Controllers
     public class HomeController(
         ICustomerCatalogService customerCatalog,
         IOrderService orderService,
+        DeliveryCatalog deliveryCatalog,
+        ZaloPayCheckout zaloPay,
+        CheckoutPaymentAccess paymentAccess,
         CustomerCommunicationStore communications,
         IWebHostEnvironment environment,
         IConfiguration configuration,
@@ -234,10 +238,31 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
+        [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Checkout()
         {
             ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;
+            ViewData["OfferZaloPay"] = UseDatabaseCheckout && zaloPay.IsEnabled;
             return View();
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(8_192)]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("customer-checkout")]
+        public IActionResult ValidateCheckoutAddress([FromBody] CheckoutAddressInput? input)
+        {
+            if (input is null || !ModelState.IsValid)
+                return ValidationProblem(ModelState);
+
+            try
+            {
+                return Ok(deliveryCatalog.Validate(input));
+            }
+            catch (ArgumentException exception)
+            {
+                return BadRequest(new { message = exception.Message });
+            }
         }
 
         [HttpGet]
@@ -268,7 +293,9 @@ namespace LUMI_Candle.Controllers
         private bool UseDatabaseCheckout => configuration.GetValue("Database:UseCustomerCheckout", false);
 
         [HttpPost]
+        [RequestSizeLimit(65_536)]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("customer-checkout")]
         public async Task<IActionResult> Checkout(
             [FromBody] CustomerCheckoutSubmission submission,
             CancellationToken cancellationToken)
@@ -278,15 +305,26 @@ namespace LUMI_Candle.Controllers
 
             try
             {
-                var order = await orderService.CreateCodOrderAsync(new CheckoutOrderRequest(
+                var address = submission.Delivery is null ? null : deliveryCatalog.Validate(submission.Delivery);
+                var delivery = ResolveCheckoutDelivery(submission, address);
+                var order = await orderService.CreateOrderAsync(new CheckoutOrderRequest(
                     submission.CheckoutRequestId,
-                    submission.RecipientName,
-                    submission.Phone,
-                    submission.ShippingAddress,
+                    address?.RecipientName ?? submission.RecipientName,
+                    address?.Phone ?? submission.Phone,
+                    address?.ShippingAddress ?? submission.ShippingAddress,
                     submission.Items.Select(item => new CheckoutOrderLine(item.VariantId, item.Quantity, item.ExpectedUnitPrice)).ToArray(),
                     submission.Note,
                     submission.ReplayOnly,
-                    User.IsInRole(CustomerAccountDefaults.Role) ? userManager.GetUserId(User) : null), cancellationToken);
+                    User.IsInRole(CustomerAccountDefaults.Role) ? userManager.GetUserId(User) : null,
+                    delivery), cancellationToken);
+
+                string? paymentUrl = null;
+                if (order.PaymentMethod == OrderPaymentMethods.ZaloPay)
+                {
+                    await zaloPay.StartAsync(order.OrderId, cancellationToken);
+                    paymentUrl = Url.Action(nameof(CheckoutPaymentController.Payment), "CheckoutPayment",
+                        new { key = paymentAccess.CreateKey(order.CheckoutRequestId) });
+                }
 
                 return Ok(new
                 {
@@ -296,7 +334,10 @@ namespace LUMI_Candle.Controllers
                     subtotalText = order.Subtotal.ToString("0", CultureInfo.InvariantCulture),
                     order.ShippingFee,
                     order.TotalAmount,
-                    order.Status
+                    totalAmountText = order.TotalAmount?.ToString("0", CultureInfo.InvariantCulture),
+                    order.PaymentMethod,
+                    order.Status,
+                    paymentUrl
                 });
             }
             catch (InsufficientStockException)
@@ -305,7 +346,7 @@ namespace LUMI_Candle.Controllers
             }
             catch (CheckoutPriceChangedException)
             {
-                return Conflict(new { code = "price_changed", message = "Giá bán vừa thay đổi. Vui lòng xem lại giá mới trước khi đặt hàng." });
+                return Conflict(new { code = "price_changed", message = "Giá bán hoặc phí giao hàng vừa thay đổi. Vui lòng kiểm tra lại trước khi đặt hàng." });
             }
             catch (CheckoutReplayNotFoundException)
             {
@@ -328,6 +369,25 @@ namespace LUMI_Candle.Controllers
             {
                 return BadRequest(new { code = "invalid_checkout", message = exception.Message });
             }
+        }
+
+        private CheckoutDelivery? ResolveCheckoutDelivery(CustomerCheckoutSubmission submission, CheckoutAddress? address)
+        {
+            if (address is null && submission.ShippingMethodCode is null && submission.ExpectedShippingFee is null &&
+                submission.PaymentMethod is null)
+                return null;
+
+            var shipping = DeliveryCatalog.ShippingOptions.FirstOrDefault(option => option.Code == submission.ShippingMethodCode);
+            if (address is null || shipping is null || submission.ExpectedShippingFee is not { } expectedFee)
+                throw new ArgumentException("Nhập địa chỉ và chọn phương thức giao hàng trước khi đặt đơn.");
+
+            if (submission.PaymentMethod is not (OrderPaymentMethods.Cod or OrderPaymentMethods.ZaloPay))
+                throw new ArgumentException("Chọn phương thức thanh toán hợp lệ.");
+
+            if (submission.PaymentMethod == OrderPaymentMethods.ZaloPay && (!UseDatabaseCheckout || !zaloPay.IsEnabled))
+                throw new ArgumentException("ZaloPay Sandbox hiện chưa sẵn sàng. Bạn có thể chọn COD.");
+
+            return new CheckoutDelivery(address.Email, shipping, submission.PaymentMethod, expectedFee);
         }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

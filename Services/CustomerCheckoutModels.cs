@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using LUMI_Candle.Services.Checkout;
 using System.Text.Json.Serialization;
 
 namespace LUMI_Candle.Services;
@@ -9,6 +10,17 @@ public sealed class CustomerCheckoutSubmission
     public Guid CheckoutRequestId { get; init; }
 
     public bool ReplayOnly { get; init; }
+
+    public CheckoutAddressInput? Delivery { get; init; }
+
+    [StringLength(24)]
+    public string? ShippingMethodCode { get; init; }
+
+    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public decimal? ExpectedShippingFee { get; init; }
+
+    [StringLength(10)]
+    public string? PaymentMethod { get; init; }
 
     [Required, StringLength(150, MinimumLength = 2)]
     public string RecipientName { get; init; } = string.Empty;
