@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, codex/docker-deployment]
   push:
-    branches: [main]
+    branches: [main, codex/docker-deployment]
   workflow_dispatch:
 
 permissions:
@@ -75,7 +75,7 @@ jobs:
   release:
     name: Package Docker release
     needs: verify
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/codex/docker-deployment' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

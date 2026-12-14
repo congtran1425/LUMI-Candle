@@ -1,4 +1,4 @@
-"""Pull a verified CI artifact for the current LUMI main revision."""
+"""Pull a verified CI artifact from the LUMI deployment branch."""
 
 import hashlib
 import json
@@ -12,16 +12,17 @@ from contextlib import suppress
 from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import BadZipFile, ZipFile
 
 
 REPOSITORY = "congtran1425/LUMI-Candle"
+DEPLOYMENT_BRANCH = "codex/docker-deployment"
 API = f"https://api.github.com/repos/{REPOSITORY}"
 INSTALLATION = Path("/srv/pilotc/lumi-candle")
 RUNTIME = INSTALLATION / "runtime"
-RELEASES = INSTALLATION / "releases" / "ci"
+RELEASES = INSTALLATION / "releases" / "ci-deployment"
 STATE = Path("/var/lib/lumi-release")
 DEPLOYED = STATE / "deployed-revision"
 ROLLOUT = "/usr/local/libexec/lumi-rollout-release"
@@ -68,21 +69,27 @@ def github_json(path, token):
     return json.loads(body)
 
 
-def main_revision(token):
-    reference = github_json("/git/ref/heads/main", token)["object"]
-    if reference["type"] != "commit" or not re.fullmatch(r"[0-9a-f]{40}", reference["sha"]):
-        raise ReleaseError("GitHub returned an invalid main revision.")
-    return reference["sha"]
+def deployment_revision(token):
+    branch = quote(DEPLOYMENT_BRANCH, safe="")
+    reference = github_json(f"/git/ref/heads/{branch}", token)
+    commit = reference["object"]
+    if (
+        reference.get("ref") != f"refs/heads/{DEPLOYMENT_BRANCH}"
+        or commit["type"] != "commit"
+        or not re.fullmatch(r"[0-9a-f]{40}", commit["sha"])
+    ):
+        raise ReleaseError("GitHub returned an invalid deployment revision.")
+    return commit["sha"]
 
 
 def select_artifact(revision, token):
-    query = urlencode({"branch": "main", "head_sha": revision, "status": "success", "per_page": 100})
+    query = urlencode({"branch": DEPLOYMENT_BRANCH, "head_sha": revision, "status": "success", "per_page": 100})
     runs = github_json(f"/actions/workflows/ci.yml/runs?{query}", token)["workflow_runs"]
     name = f"lumi-release-{revision}"
     for run in runs:
         repository = run.get("head_repository") or {}
         if (
-            run.get("head_branch") != "main"
+            run.get("head_branch") != DEPLOYMENT_BRANCH
             or run.get("head_sha") != revision
             or run.get("event") not in {"push", "workflow_dispatch"}
             or run.get("status") != "completed"
@@ -214,7 +221,7 @@ def verify_release(directory, revision):
     if hashes.keys() != expected_names:
         raise ReleaseError("Release checksum manifest is incomplete.")
     if (directory / "revision.txt").read_text(encoding="ascii").strip() != revision:
-        raise ReleaseError("Release revision does not match main.")
+        raise ReleaseError("Release revision does not match the deployment branch.")
     for name, expected in hashes.items():
         checksum = hashlib.sha256()
         with (directory / name).open("rb") as file:
@@ -299,21 +306,21 @@ def run():
 
 
 def deploy(token):
-    revision = main_revision(token)
+    revision = deployment_revision(token)
     if is_running_revision(revision):
         return
     artifact = select_artifact(revision, token)
     if artifact is None:
-        print(f"No successful CI release artifact for main {revision[:7]} yet.")
+        print(f"No successful CI release artifact for {DEPLOYMENT_BRANCH} at {revision[:7]} yet.")
         return
 
     release = stage_release(revision, artifact, token)
-    if main_revision(token) != revision:
-        print(f"Main changed while preparing {revision[:7]}. Checking again at the next poll.")
+    if deployment_revision(token) != revision:
+        print(f"Deployment branch changed while preparing {revision[:7]}. Checking again at the next poll.")
         return
     subprocess.run([ROLLOUT, str(release)], check=True)
     save_deployed_revision(revision)
-    print(f"LUMI deployed main {revision[:7]}.")
+    print(f"LUMI deployed {DEPLOYMENT_BRANCH} at {revision[:7]}.")
 
 
 if __name__ == "__main__":

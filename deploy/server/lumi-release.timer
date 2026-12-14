@@ -1,5 +1,5 @@
 [Unit]
-Description=Check GitHub for a new LUMI Candle main release
+Description=Check GitHub for a new LUMI Candle deployment-branch release
 
 [Timer]
 OnBootSec=2min
