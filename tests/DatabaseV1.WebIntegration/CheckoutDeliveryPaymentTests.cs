@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -173,6 +174,36 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             10_000_000L + abandoned.OrderId));
         Assert.Equal(ZaloPayPaymentStates.Review, (await payments.FindAsync(abandonedRequest.CheckoutRequestId, default))?.State);
         Assert.Equal(variant.Stock, await ReadCheckoutStockAsync(db, variant.VariantId));
+
+        var interactiveRequest = request with { CheckoutRequestId = Guid.NewGuid() };
+        var interactive = await PlaceAsync(interactiveRequest);
+        var interactivePayment = Assert.IsType<ZaloPayPayment>(await payments.FindAsync(interactiveRequest.CheckoutRequestId, default));
+        var queryUrl = "/checkout/zalopay/status" + new Uri(client.BaseAddress!, interactive.PaymentUrl!).Query;
+        var transactionId = interactivePayment.AppTransactionId;
+        var providerId = 10_000_000L + interactive.OrderId;
+        Task MakeQueryDueAsync(DateTime due) => db.ZaloPayPayments.Where(row => row.OrderId == interactive.OrderId)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.NextQueryAt, due));
+        Task<CheckoutPaymentDetails?> ReadStatusAsync() => client.GetFromJsonAsync<CheckoutPaymentDetails>(queryUrl);
+
+        await MakeQueryDueAsync(DateTime.UtcNow.AddMinutes(1));
+        Assert.Equal(ZaloPayPaymentStates.Pending, (await ReadStatusAsync())?.State);
+        Assert.Equal(0, gateway.QueryCount(transactionId));
+
+        gateway.SetQueryResult(transactionId, (long)interactive.TotalAmount - 1, providerId);
+        await MakeQueryDueAsync(DateTime.UtcNow.AddSeconds(-1));
+        Assert.Equal(ZaloPayPaymentStates.Pending, (await ReadStatusAsync())?.State);
+        Assert.Equal(1, gateway.QueryCount(transactionId));
+
+        gateway.SetQueryResult(transactionId, (long)interactive.TotalAmount, providerId);
+        await MakeQueryDueAsync(DateTime.UtcNow.AddSeconds(-1));
+        var simultaneous = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => ReadStatusAsync()));
+        Assert.Contains(simultaneous, status => status?.State == ZaloPayPaymentStates.Paid);
+        Assert.Equal(ZaloPayPaymentStates.Paid, (await ReadStatusAsync())?.State);
+        Assert.Equal(2, gateway.QueryCount(transactionId));
+        Assert.Equal(1, await SendCheckoutCallbackAsync(client, transactionId, (long)interactive.TotalAmount, providerId));
+        var paidPage = await client.GetStringAsync(interactive.PaymentUrl);
+        Assert.Contains("id=\"payment-waiting\" hidden", paidPage);
+        Assert.Contains("Thanh toán thử thành công", WebUtility.HtmlDecode(paidPage));
     }
 
     private static CheckoutTestPayload CheckoutPayload(Guid id, ProductVariant variant, string paymentMethod) =>
@@ -210,7 +241,12 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     private sealed class CheckoutTestGateway : HttpMessageHandler
     {
         private int createCalls;
+        private readonly ConcurrentDictionary<string, (long Amount, long ProviderId)> queryResults = new();
+        private readonly ConcurrentDictionary<string, int> queryCounts = new();
         public int CreateCalls => createCalls;
+        public int QueryCount(string transactionId) => queryCounts.GetValueOrDefault(transactionId);
+        public void SetQueryResult(string transactionId, long amount, long providerId) =>
+            queryResults[transactionId] = (amount, providerId);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -226,6 +262,17 @@ public sealed partial class CustomerAdminDatabaseFlowTests
                 };
             }
             Assert.Equal("/v2/query", request.RequestUri?.AbsolutePath);
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(
+                await request.Content!.ReadAsStringAsync(cancellationToken));
+            var transactionId = query["app_trans_id"].ToString();
+            queryCounts.AddOrUpdate(transactionId, 1, (_, count) => count + 1);
+            if (queryResults.TryGetValue(transactionId, out var result))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { return_code = 1, amount = result.Amount, zp_trans_id = result.ProviderId })
+                };
+            }
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new { return_code = 2, sub_return_code = -54, is_processing = false })

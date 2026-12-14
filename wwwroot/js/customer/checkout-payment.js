@@ -7,14 +7,26 @@ const clock = document.getElementById('payment-clock');
 const stateText = document.getElementById('payment-state');
 const open = document.getElementById('payment-open');
 const refreshButton = document.getElementById('payment-refresh');
+const waiting = document.getElementById('payment-waiting');
+const success = document.getElementById('payment-success');
+const successTitle = document.getElementById('payment-success-title');
 const expiresAt = Date.parse(screen.dataset.expires);
+const pollDelay = 1800;
+const pendingMessage = 'Chờ thanh toán qua ZaloPay Sandbox.';
+const reconcilingMessage = 'Đang đối soát giao dịch với ZaloPay.';
 const messages = {
-    paid: 'Đã ghi nhận thanh toán thử qua ZaloPay Sandbox.',
     expired: 'Giao dịch đã hết hạn. Bạn có thể đặt lại đơn hàng.',
     review: 'Giao dịch đang cần đối soát. Hãy liên hệ LUMI với mã đơn bên cạnh.'
 };
 let state = screen.dataset.state;
 let checking = false;
+let poll;
+let errors = 0;
+let clockTimer;
+
+function showStatus(message) {
+    if (stateText.textContent !== message) stateText.textContent = message;
+}
 
 function renderTime() {
     const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
@@ -29,22 +41,34 @@ function renderTime() {
         qr.hidden = true;
         qrHelp.hidden = true;
         open.hidden = true;
-        if (state === 'pending') {
-            stateText.textContent = 'Đang đối soát giao dịch với ZaloPay.';
-        }
+        if (state === 'pending' && errors === 0) showStatus(reconcilingMessage);
     }
 }
 
-async function refresh() {
-    if (checking || state !== 'pending') {
-        return;
-    }
+function showSuccess() {
+    waiting.hidden = true;
+    success.hidden = false;
+    document.title = successTitle.textContent + ' | LUMI Candle';
+    successTitle.focus({ preventScroll: true });
+    successTitle.scrollIntoView({ block: 'nearest' });
+}
 
+async function refresh() {
+    if (checking || state !== 'pending' || document.hidden) return;
+
+    clearTimeout(poll);
     checking = true;
-    refreshButton.disabled = true;
+    refreshButton.setAttribute('aria-busy', 'true');
     try {
         const result = await loadJson(screen.dataset.statusUrl);
+        errors = 0;
         state = result.state;
+        screen.dataset.state = state;
+        if (state === 'paid') {
+            showSuccess();
+            return;
+        }
+
         const canPay = result.canPay && Date.now() < expiresAt;
         qr.hidden = !canPay || !result.hasQr;
         if (!qr.hidden && !qr.getAttribute('src')) {
@@ -59,33 +83,38 @@ async function refresh() {
         if (!open.hidden) {
             open.href = result.orderUrl;
         }
-        stateText.textContent = messages[state] ||
-            (canPay ? 'Chờ thanh toán qua ZaloPay Sandbox.' : 'Đang đối soát giao dịch với ZaloPay.');
+        showStatus(messages[state] || (canPay ? pendingMessage : reconcilingMessage));
         refreshButton.hidden = state !== 'pending';
         renderTime();
-    } catch (error) {
-        stateText.textContent = 'Chưa tải được trạng thái. Hãy thử kiểm tra lại.';
+    } catch {
+        errors += 1;
+        showStatus('Kết nối đang gián đoạn. LUMI sẽ tự kiểm tra lại trạng thái.');
     } finally {
         checking = false;
-        refreshButton.disabled = false;
+        refreshButton.removeAttribute('aria-busy');
+        if (state !== 'pending') {
+            clearInterval(clockTimer);
+        } else if (!document.hidden) {
+            const delay = errors ? Math.min(12000, 2500 * 2 ** (errors - 1)) : pollDelay;
+            poll = setTimeout(refresh, delay);
+        }
     }
 }
 
-refreshButton.addEventListener('click', refresh);
-renderTime();
 if (state === 'pending') {
-    const timer = setInterval(() => {
-        if (state !== 'pending') {
-            clearInterval(timer);
-            return;
+    refreshButton.addEventListener('click', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) void refresh();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            clearTimeout(poll);
+        } else {
+            void refresh();
         }
-        renderTime();
-    }, 1000);
-    const polling = setInterval(() => {
-        if (state !== 'pending') {
-            clearInterval(polling);
-            return;
-        }
-        void refresh();
-    }, 5000);
+    });
+    renderTime();
+    clockTimer = setInterval(renderTime, 1000);
+    void refresh();
 }
