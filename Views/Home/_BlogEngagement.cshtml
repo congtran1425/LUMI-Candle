@@ -5,7 +5,8 @@
     var displayName = User.FindFirstValue("DisplayName") ?? User.Identity?.Name ?? "bạn";
     if (displayName.Contains('@')) { displayName = "bạn"; }
 }
-<section class="reading-community" id="binh-luan" data-blog-reading data-base="@Url.Content($"~/Home/Relax/{Model.Slug}")">
+<section class="reading-community" id="binh-luan" data-blog-reading data-base="@Url.Content($"~/Home/Relax/{Model.Slug}")"
+         data-initial-discussion="@System.Text.Json.JsonSerializer.Serialize(Model.Discussion, System.Text.Json.JsonSerializerOptions.Web)">
     <form class="reading-reaction-panel" data-engagement-form>
         @Html.AntiForgeryToken()
         <h2>Bạn thấy bài viết này thế nào?</h2>
@@ -39,6 +40,7 @@
                 <p class="reading-reply-to" data-reply-to hidden>
                     <span></span> <button type="button" class="btn btn-link" data-cancel-reply>Hủy trả lời</button>
                 </p>
+                <input name="website" type="text" tabindex="-1" autocomplete="off" hidden />
                 <label class="visually-hidden" for="blog-comment-text">Nội dung bình luận</label>
                 <textarea id="blog-comment-text" name="content" rows="3" minlength="2" maxlength="2000"
                           placeholder="Chia sẻ cảm nhận hoặc mẹo dùng nến của bạn..." required></textarea>

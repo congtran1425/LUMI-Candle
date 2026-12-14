@@ -14,12 +14,18 @@ public sealed class RelaxPageModel
     public int ArticlePage { get; init; }
     public int ArticlePageCount { get; init; }
 
-    public static RelaxPageModel Create(IReadOnlyList<RelaxArticle> articles, string? category = null, int page = 1)
+    public static RelaxPageModel Create(IReadOnlyList<RelaxArticle> articles, string? category = null, int page = 1,
+        IReadOnlyDictionary<string, int>? counts = null)
     {
         const int pageSize = 9;
         var groups = articles.GroupBy(article => article.FilterSlug, StringComparer.Ordinal)
             .OrderBy(group => group.First().CategoryOrder)
-            .Select(group => new RelaxArticleCategory(group.Key, group.First().Category, group.First().CategoryColor, group.ToArray()))
+            .Select(group =>
+            {
+                var groupArticles = group.ToArray();
+                return new RelaxArticleCategory(group.Key, groupArticles[0].Category, groupArticles[0].CategoryColor,
+                    groupArticles, counts?.GetValueOrDefault(group.Key) ?? groupArticles.Length);
+            })
             .ToArray();
         var current = groups.FirstOrDefault(group => group.Slug == category);
         var pageCount = current is null ? 1 : Math.Max(1, (current.Articles.Count + pageSize - 1) / pageSize);
@@ -76,4 +82,4 @@ public sealed record RelaxArticle(
     public string FilterSlug => CategorySlug ?? BlogSlug.FromTitle(Category, 100);
 }
 
-public sealed record RelaxArticleCategory(string Slug, string Name, string Color, IReadOnlyList<RelaxArticle> Articles);
+public sealed record RelaxArticleCategory(string Slug, string Name, string Color, IReadOnlyList<RelaxArticle> Articles, int PublishedCount);

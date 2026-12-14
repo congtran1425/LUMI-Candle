@@ -19,7 +19,7 @@
                 {
                     <a class="chip" asp-route="relax-list" asp-route-danh-muc="@category.Slug" asp-fragment="relax-articles-title"
                        data-category-color="@category.Color" data-relax-filter
-                       aria-current="@(Model.SelectedCategory == category.Slug ? "page" : null)">@category.Name <small>@category.Articles.Count</small></a>
+                       aria-current="@(Model.SelectedCategory == category.Slug ? "page" : null)">@category.Name <small>@category.PublishedCount</small></a>
                 }
             </nav>
             @if (Model.SelectedCategory is null)

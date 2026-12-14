@@ -25,6 +25,7 @@ namespace LUMI_Candle.Controllers
         SignInManager<CustomerUser> signInManager,
         ApplicationDbContext dbContext,
         BlogArticleService blogArticles,
+        BlogCategoryService blogCategories,
         ProductReviewService productReviews,
         TimeProvider clock,
         IPasswordResetEmailSender passwordResetEmailSender,
@@ -130,7 +131,8 @@ namespace LUMI_Candle.Controllers
 
             ViewData["Title"] = "Góc thư giãn";
             ViewData["IsRelaxPage"] = true;
-            return View(RelaxPageModel.Create(articles, category, page));
+            var counts = await blogCategories.PublicCountsAsync(cancellationToken);
+            return View(RelaxPageModel.Create(articles, category, page, counts));
         }
 
         [HttpGet]

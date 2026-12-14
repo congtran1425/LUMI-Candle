@@ -170,6 +170,19 @@ function setupDiscussion(root) {
         return threads.map(item => renderComment(item, replies.get(item.id) ?? []));
     }
 
+    function showDiscussion(data, next) {
+        currentPage = next;
+        selected = data.reactions.selected;
+        counts = new Map(data.reactions.counts.map(item => [item.type, item.count]));
+        showReactions();
+        const rows = renderComments(data.comments);
+        if (next === 1) list.replaceChildren(...(rows.length ? rows : [el('p', 'reading-comment-empty', 'Chưa có bình luận.')]));
+        else list.append(...rows);
+        for (const total of page.querySelectorAll('[data-comment-total]')) total.textContent = data.commentTotal;
+        more.hidden = !data.remaining;
+        more.textContent = 'Xem thêm ' + data.remaining + ' bình luận';
+    }
+
     async function load(next = 1) {
         if (loading) return;
         loading = true;
@@ -178,16 +191,7 @@ function setupDiscussion(root) {
         list.setAttribute('aria-busy', 'true');
         try {
             const data = await loadJson(base + '/Engagement?' + new URLSearchParams({ page: next, sort: sort.value }));
-            currentPage = next;
-            selected = data.reactions.selected;
-            counts = new Map(data.reactions.counts.map(item => [item.type, item.count]));
-            showReactions();
-            const rows = renderComments(data.comments);
-            if (next === 1) list.replaceChildren(...(rows.length ? rows : [el('p', 'reading-comment-empty', 'Chưa có bình luận.')]));
-            else list.append(...rows);
-            for (const total of page.querySelectorAll('[data-comment-total]')) total.textContent = data.commentTotal;
-            more.hidden = !data.remaining;
-            more.textContent = 'Xem thêm ' + data.remaining + ' bình luận';
+            showDiscussion(data, next);
         } finally {
             loading = false;
             sort.disabled = false;
@@ -250,7 +254,8 @@ function setupDiscussion(root) {
             apply(event.submitter, async () => {
                 const text = content.value.trim();
                 const guestName = commentForm.elements.guestName?.value;
-                const result = await sendJson(base + '/Comments', form, { content: text, guestName, parentId });
+                const website = commentForm.elements.website.value;
+                const result = await sendJson(base + '/Comments', form, { content: text, guestName, parentId, website });
                 if (!result.approved) {
                     pending.prepend(renderComment({
                         author: guestName || commentForm.dataset.author,
@@ -268,7 +273,8 @@ function setupDiscussion(root) {
     }
     sort.addEventListener('change', () => load().catch(error => notice(feedback, error.message, true)));
     more.addEventListener('click', () => load(currentPage + 1).catch(error => notice(feedback, error.message, true)));
-    load().catch(error => notice(feedback, error.message, true));
+    showDiscussion(JSON.parse(root.dataset.initialDiscussion), 1);
+    list.setAttribute('aria-busy', 'false');
 }
 
 const relativeFormatter = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' });

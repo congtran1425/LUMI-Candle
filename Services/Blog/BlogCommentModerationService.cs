@@ -198,20 +198,19 @@ public sealed partial class BlogCommentModerationService(ApplicationDbContext db
         var comments = db.BlogComments.AsNoTracking().Where(x => x.ArticleId == articleId && x.Status == BlogCommentState.Approved &&
             (x.ParentComment == null || x.ParentComment.Status == BlogCommentState.Approved));
         var roots = comments.Where(x => x.ParentCommentId == null);
-        var counts = await comments.GroupBy(_ => articleId)
-            .Select(group => new { Total = group.Count(), Threads = group.Count(x => x.ParentCommentId == null) })
-            .SingleOrDefaultAsync(token);
-        var rootCount = counts?.Threads ?? 0;
-        page = Math.Clamp(page, 1, Math.Max(1, (rootCount + pageSize - 1) / pageSize));
+        page = Math.Clamp(page, 1, int.MaxValue / pageSize);
         var ordered = oldest ? roots.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
             : roots.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id);
-        var ids = await ordered.Skip((page - 1) * pageSize).Take(pageSize).Select(x => x.Id).ToArrayAsync(token);
-        var items = await comments.Where(x => ids.Contains(x.Id) || x.ParentCommentId != null && ids.Contains(x.ParentCommentId.Value))
+        var ids = ordered.Skip((page - 1) * pageSize).Take(pageSize).Select(x => x.Id);
+        var items = comments.Where(x => ids.Contains(x.Id) || x.ParentCommentId != null && ids.Contains(x.ParentCommentId.Value))
             .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
             .Select(x => new BlogPublicComment(x.Id, x.AuthorName, x.Content, x.CreatedAt, x.LikeCount, x.IsAuthorReply,
-                x.IsVerifiedBuyer, x.ParentCommentId, db.BlogCommentLikes.Any(l => l.CommentId == x.Id && l.VisitorKey == visitorKey)))
-            .ToListAsync(token);
-        return new BlogPublicCommentPage(items, counts?.Total ?? 0, Math.Max(0, rootCount - page * pageSize));
+                x.IsVerifiedBuyer, x.ParentCommentId, db.BlogCommentLikes.Any(l => l.CommentId == x.Id && l.VisitorKey == visitorKey)));
+        var discussion = await db.RelaxArticles.AsNoTracking().AsSingleQuery().Where(article => article.Id == articleId)
+            .Select(article => new { Total = comments.Count(), Threads = roots.Count(), Items = items.ToList() })
+            .SingleOrDefaultAsync(token);
+        return discussion is null ? new BlogPublicCommentPage([], 0, 0) :
+            new BlogPublicCommentPage(discussion.Items, discussion.Total, Math.Max(0, discussion.Threads - page * pageSize));
     }
 
     public async Task ToggleLikeAsync(int articleId, int commentId, string visitorKey, CancellationToken token)

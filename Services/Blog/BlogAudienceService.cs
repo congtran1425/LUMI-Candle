@@ -10,11 +10,14 @@ namespace LUMI_Candle.Services.Blog;
 public sealed class BlogAudienceService(ApplicationDbContext db, BlogArticleService articles, TimeProvider clock, IMemoryCache cache)
 {
     private const string VisitorCookie = "lumi_blog_visitor";
+    private static readonly object RequestVisitorKey = new();
     private static readonly byte[] IpSalt = RandomNumberGenerator.GetBytes(32);
 
     public static string VisitorKey(HttpContext context, string? userId)
     {
         if (userId is not null) return Digest("user:" + userId);
+        if (context.Items.TryGetValue(RequestVisitorKey, out var key) && key is string current)
+            return current;
         if (!context.Request.Cookies.TryGetValue(VisitorCookie, out var visitor) || visitor.Length != 64 ||
             !visitor.All(Uri.IsHexDigit))
         {
@@ -25,7 +28,9 @@ public sealed class BlogAudienceService(ApplicationDbContext db, BlogArticleServ
                 MaxAge = TimeSpan.FromDays(365), IsEssential = true
             });
         }
-        return Digest("visitor:" + visitor);
+        var visitorKey = Digest("visitor:" + visitor);
+        context.Items[RequestVisitorKey] = visitorKey;
+        return visitorKey;
     }
 
     public static string? HashIp(HttpContext context) => context.Connection.RemoteIpAddress is { } address
@@ -73,13 +78,18 @@ public sealed class BlogAudienceService(ApplicationDbContext db, BlogArticleServ
         }
     }
 
-    public async Task<object> ReactionsAsync(int id, string visitor, CancellationToken token)
+    public async Task<BlogPublicReactions> ReactionsAsync(int id, string visitor, CancellationToken token)
     {
-        var counts = await db.BlogReactions.AsNoTracking().Where(x => x.ArticleId == id)
-            .GroupBy(x => x.ReactionType).Select(g => new { type = (int)g.Key, count = g.Count() }).ToListAsync(token);
-        var selected = await db.BlogReactions.AsNoTracking().Where(x => x.ArticleId == id && x.VisitorKey == visitor)
-            .Select(x => (int?)x.ReactionType).SingleOrDefaultAsync(token);
-        return new { counts, selected };
+        var rows = await db.BlogReactions.AsNoTracking().Where(reaction => reaction.ArticleId == id)
+            .GroupBy(reaction => reaction.ReactionType)
+            .Select(group => new
+            {
+                Type = (int)group.Key,
+                Count = group.Count(),
+                Selected = group.Count(reaction => reaction.VisitorKey == visitor) != 0
+            }).ToListAsync(token);
+        return new BlogPublicReactions(rows.Select(row => new BlogReactionCount(row.Type, row.Count)).ToArray(),
+            rows.Where(row => row.Selected).Select(row => (int?)row.Type).SingleOrDefault());
     }
 
     public async Task AddReactionAsync(int id, BlogReactionType? type, string visitor, string? userId, CancellationToken token)
