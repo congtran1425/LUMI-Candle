@@ -18,7 +18,7 @@ fi
 
 # CI delivery must authenticate the workflow and main revision before invoking this script.
 declare -A release_files=()
-entry_pattern='^([a-fA-F0-9]{64})  ([a-zA-Z0-9][a-zA-Z0-9._-]*)$'
+entry_pattern='^([a-fA-F0-9]{64}) [ *]([a-zA-Z0-9][a-zA-Z0-9._-]*)$'
 [[ -f "$release/SHA256SUMS" && ! -L "$release/SHA256SUMS" ]] || fail 'Missing SHA256SUMS.'
 while IFS= read -r line || [[ -n $line ]]; do
     line=${line%$'\r'}
