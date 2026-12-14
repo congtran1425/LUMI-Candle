@@ -238,6 +238,15 @@ public sealed class AdminController(
         return Json(await orderQueries.GetOrdersAsync(cancellationToken));
     }
 
+    [HttpGet("Orders/List")]
+    public async Task<IActionResult> OrderList(string? q, string? status, int days = 0, string? sort = null,
+        int page = 1, CancellationToken cancellationToken = default)
+    {
+        if (!configuration.GetValue("Database:UseAdminOrders", false))
+            return NotFound();
+        return Json(await orderQueries.GetPageAsync(q, status, days, sort == "oldest", page, cancellationToken));
+    }
+
     [HttpGet("Orders/{orderId:int}")]
     public async Task<IActionResult> OrderDetail(int orderId, CancellationToken cancellationToken)
     {
