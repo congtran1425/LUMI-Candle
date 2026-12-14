@@ -63,7 +63,7 @@ public sealed class AdminAuthorizationTests
             HandleCookies = true
         });
         foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
-                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data",
+                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data", "/Admin/Orders/List",
                      "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit" })
         {
             using var response = await anonymousClient.GetAsync(route);
@@ -88,7 +88,7 @@ public sealed class AdminAuthorizationTests
         Assert.Equal(HttpStatusCode.OK, (await customerClient.GetAsync("/Home/Profile")).StatusCode);
 
         foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
-                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data",
+                     "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data", "/Admin/Orders/Data", "/Admin/Orders/List",
                      "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit" })
         {
             using var response = await customerClient.GetAsync(route);
