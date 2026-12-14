@@ -1,127 +1,234 @@
 import { loadJson, sendJson } from '../store-api.js';
 import { resolveCart, showLineStatus } from './cart-catalog.js';
-import { canRetryCheckout, cartTotals, formatPrice, lineTotal, placeCartOrder, readCart, saveOrder, updateCart, watchCart } from './storage.js';
+import { createAddressCombobox } from './checkout-address.js';
+import { canRetryCheckout, cartTotals, formatPrice, isLegacyCheckoutAttempt, lineTotal, placeCartOrder, readCart, saveOrder, updateCart, watchCart } from './storage.js';
 
-const checkoutForm = document.getElementById('checkout-form');
-const fields = document.getElementById('checkout-fields');
-const items = document.getElementById('checkout-items');
-const itemTemplate = document.getElementById('checkout-item-template').content.firstElementChild;
-const empty = document.getElementById('checkout-empty');
-const total = document.getElementById('checkout-total');
-const notice = document.getElementById('checkout-notice');
-const availability = document.getElementById('checkout-availability');
-const reviewCart = document.getElementById('checkout-review-cart');
-const submit = document.getElementById('checkout-submit');
-const useDatabaseCheckout = checkoutForm.dataset.databaseCheckout === 'true';
+const byId = id => document.getElementById(id);
+const checkout = byId('checkout');
+const form = byId('checkout-form');
+const legacyForm = byId('checkout-legacy');
+const contactFields = byId('checkout-contact-fields');
+const deliveryFields = byId('checkout-delivery-fields');
+const wardPicker = createAddressCombobox(byId('checkout-ward-picker'));
+const provincePicker = createAddressCombobox(byId('checkout-province-picker'), province => {
+    wardPicker.setOptions(province?.wards ?? [],
+        province ? 'Gõ để tìm xã hoặc phường' : 'Chọn tỉnh hoặc thành phố trước');
+});
+const notice = byId('checkout-notice');
+const items = byId('checkout-items');
+const template = byId('checkout-item-template').content.firstElementChild;
+const checkoutOnline = checkout.dataset.databaseCheckout === 'true';
 
+let addressesLoaded = false;
 let catalog;
-let catalogMessage = useDatabaseCheckout ? 'Đang kiểm tra giá và tồn kho.' : '';
-let submitting = false;
+let catalogMessage = checkoutOnline ? 'Đang kiểm tra giá và tồn kho.' : '';
+let addressMessage = '';
+let address;
+let verifiedAddress;
+let step = 'contact';
+let busy = false;
 
-function renderOrder(cart) {
+function showNotice(message, error = false) {
+    notice.textContent = message;
+    notice.dataset.error = String(error);
+}
+
+function chosenShipping() {
+    const option = form.querySelector('input[name="shipping"]:checked');
+    return { code: option.value, fee: Number(option.dataset.fee) };
+}
+
+function chosenPayment() {
+    return form.querySelector('input[name="payment"]:checked').value;
+}
+
+function render(cart) {
     const quote = resolveCart(cart, catalog);
-    const rows = quote.rows.map(entry => {
+    items.replaceChildren(...quote.rows.map(entry => {
         const { line } = entry;
-        const row = itemTemplate.cloneNode(true);
+        const row = template.cloneNode(true);
+        const image = row.querySelector('img');
+        if (line.image) {
+            image.src = line.image;
+        } else {
+            image.hidden = true;
+        }
         row.querySelector('[data-line-name]').textContent = line.name;
-        row.querySelector('[data-line-details]').textContent = [line.variant, `Số lượng ${line.quantity}`].filter(Boolean).join(' · ');
+        row.querySelector('[data-line-details]').textContent = [line.variant, '× ' + line.quantity].filter(Boolean).join(' · ');
         row.querySelector('[data-line-total]').textContent = formatPrice(lineTotal(line));
         showLineStatus(row.querySelector('[data-line-status]'), entry);
         return row;
-    });
-    items.replaceChildren(...rows);
-    total.textContent = formatPrice(cartTotals(quote.cart).subtotal);
-    empty.hidden = cart.length > 0;
-    const retry = useDatabaseCheckout && canRetryCheckout(cart);
-    const blocked = useDatabaseCheckout && !quote.items && !retry;
-    fields.disabled = submitting || cart.length === 0 || blocked;
-    submit.textContent = retry ? 'Thử lại lượt đặt hàng' : 'Xác nhận đặt hàng';
-    reviewCart.hidden = !blocked || cart.length === 0;
-    availability.textContent = !cart.length ? '' : catalogMessage ||
-        (blocked ? 'Có sản phẩm cần điều chỉnh trước khi đặt hàng.' : '');
+    }));
+
+    const subtotal = cartTotals(quote.cart).subtotal;
+    const hasDelivery = step === 'delivery';
+    const shippingFee = hasDelivery ? BigInt(chosenShipping().fee) : 0n;
+    byId('checkout-subtotal').textContent = formatPrice(subtotal);
+    byId('checkout-shipping-fee').textContent = hasDelivery ? formatPrice(shippingFee) : 'Chọn ở bước 2';
+    byId('checkout-total').textContent = hasDelivery ? formatPrice(subtotal + shippingFee) : '—';
+    byId('checkout-empty').hidden = cart.length !== 0;
+
+    const retry = checkoutOnline && canRetryCheckout(cart);
+    const recovering = checkoutOnline && isLegacyCheckoutAttempt(cart) && step !== 'receipt';
+    const unavailable = checkoutOnline && !quote.items && !retry;
+    const disabled = busy || !cart.length || unavailable;
+    byId('checkout-contact-step').hidden = step !== 'contact' || recovering;
+    byId('checkout-delivery-step').hidden = !hasDelivery || recovering;
+    byId('checkout-receipt').hidden = step !== 'receipt';
+    byId('checkout-summary').hidden = step === 'receipt';
+    byId('checkout-progress').hidden = recovering || step === 'receipt';
+    legacyForm.hidden = !recovering;
+
+    contactFields.disabled = disabled || step !== 'contact' || recovering;
+    deliveryFields.disabled = disabled || !hasDelivery || recovering;
+    byId('checkout-legacy-fields').disabled = disabled || !recovering;
+    byId('checkout-continue').disabled = !addressesLoaded || disabled;
+    byId('checkout-review-cart').hidden = !unavailable || !cart.length;
+    byId('checkout-availability').textContent = !cart.length ? '' : catalogMessage || addressMessage ||
+        (unavailable ? 'Có sản phẩm cần điều chỉnh trước khi đặt hàng.' : '');
+    if (hasDelivery) {
+        const next = chosenPayment() === 'ZALOPAY' ? 'Tiếp tục với ZaloPay' : 'Đặt hàng';
+        byId('checkout-submit').textContent = next + ' · ' + formatPrice(subtotal + shippingFee);
+    }
+
+    for (const element of byId('checkout-progress').querySelectorAll('li')) {
+        if (element.dataset.checkoutStep === (hasDelivery ? '2' : '1')) {
+            element.setAttribute('aria-current', 'step');
+        } else {
+            element.removeAttribute('aria-current');
+        }
+    }
+}
+
+function goTo(next) {
+    step = next;
+    render(readCart());
+    const heading = byId('checkout-' + next + '-title');
+    heading?.focus();
 }
 
 async function refreshCatalog() {
     try {
-        catalog = await loadJson(checkoutForm.dataset.catalogUrl);
+        catalog = await loadJson(checkout.dataset.catalogUrl);
         catalogMessage = '';
-        renderOrder(await updateCart(current => resolveCart(current, catalog).cart));
+        render(await updateCart(current => resolveCart(current, catalog).cart));
     } catch {
         catalogMessage = 'Chưa cập nhật được giá và tồn kho. Vui lòng tải lại trang.';
-        renderOrder(readCart());
+        render(readCart());
     }
 }
 
-checkoutForm.addEventListener('input', () => { notice.textContent = ''; });
-checkoutForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (submitting || fields.disabled) {
-        return;
-    }
-
-    const fullname = checkoutForm.elements.fullname.value.trim();
-    const phone = checkoutForm.elements.phone.value.trim();
-    const address = checkoutForm.elements.address.value.trim();
-
-    if (fullname.length < 2) {
-        notice.textContent = 'Vui lòng nhập họ và tên hợp lệ.';
-        checkoutForm.elements.fullname.focus();
-        return;
-    }
-    if (!/^0\d{9}$/.test(phone)) {
-        notice.textContent = 'Số điện thoại phải có 10 chữ số và bắt đầu bằng 0.';
-        checkoutForm.elements.phone.focus();
-        return;
-    }
-    if (address.length < 10) {
-        notice.textContent = 'Vui lòng nhập địa chỉ nhận hàng đầy đủ.';
-        checkoutForm.elements.address.focus();
-        return;
-    }
-
-    submitting = true;
-    fields.disabled = true;
+async function loadAddresses() {
     try {
-        if (useDatabaseCheckout) {
-            const cart = await updateCart(current => resolveCart(current, catalog).cart);
-            const { items: requestItems } = resolveCart(cart, catalog);
-            const { receipt, cartUpdated } = await placeCartOrder(cart,
-                { recipientName: fullname, phone, shippingAddress: address }, requestItems,
-                payload => sendJson(checkoutForm.action, checkoutForm, payload));
-            checkoutForm.reset();
-            notice.textContent = 'Đơn hàng ' + receipt.orderCode + ' đã được ghi nhận. Tiền hàng ' +
-                formatPrice(receipt.subtotalText ?? receipt.subtotal) + '. Phí giao hàng sẽ được xác nhận sau.' +
-                (cartUpdated ? '' : ' Giỏ hàng chưa cập nhật được trên trình duyệt.');
-            return;
-        }
+        const data = await loadJson(checkout.dataset.addressesUrl);
+        provincePicker.setOptions(data.provinces, 'Gõ để tìm tỉnh hoặc thành phố');
+        addressesLoaded = data.provinces.length > 0;
+    } catch {
+        addressMessage = 'Không tải được danh mục địa chỉ. Vui lòng tải lại trang.';
+    }
+    render(readCart());
+}
 
-        const order = await saveOrder({ fullname, phone, address });
-        if (order) {
-            checkoutForm.reset();
-            notice.textContent = `Đã lưu đơn đặt thử ${order.id} trên trình duyệt.`;
-        } else {
-            notice.textContent = 'Giỏ hàng đang trống.';
-        }
+
+async function verifyAddress(input) {
+    const result = await sendJson(checkout.dataset.validateUrl, form, input);
+    address = input;
+    verifiedAddress = result;
+    byId('checkout-recipient').textContent = result.recipientName;
+    byId('checkout-recipient-phone').textContent = result.phone;
+    byId('checkout-recipient-address').textContent = result.shippingAddress;
+    goTo('delivery');
+}
+
+function displayReceipt(receipt, cartUpdated) {
+    if (receipt.paymentUrl) {
+        window.location.assign(receipt.paymentUrl);
+        return;
+    }
+
+    byId('checkout-receipt-code').textContent = receipt.orderCode ?? receipt.id;
+    const amount = receipt.totalAmountText ?? receipt.totalAmount ?? receipt.total;
+    byId('checkout-receipt-total').textContent = amount != null ? formatPrice(amount) : 'Chờ xác nhận phí giao';
+    byId('checkout-receipt-message').textContent = cartUpdated
+        ? 'LUMI sẽ liên hệ qua số điện thoại bạn đã cung cấp.'
+        : 'Đơn đã được tạo. Giỏ hàng trên thiết bị này chưa cập nhật.';
+    goTo('receipt');
+}
+
+async function sendOrder(target, details) {
+    const cart = await updateCart(current => resolveCart(current, catalog).cart);
+    const quote = resolveCart(cart, catalog);
+    const { receipt, cartUpdated } = await placeCartOrder(cart, details, quote.items,
+        payload => sendJson(target.action, target, payload));
+    displayReceipt(receipt, cartUpdated);
+}
+
+async function placeOrder() {
+    const { code, fee } = chosenShipping();
+    const shipping = { shippingMethodCode: code, expectedShippingFee: fee, paymentMethod: chosenPayment() };
+    if (checkoutOnline) {
+        const { recipientName, phone, shippingAddress } = verifiedAddress;
+        await sendOrder(form, { recipientName, phone, shippingAddress, delivery: address, ...shipping });
+        return;
+    }
+    const receipt = await saveOrder({ ...verifiedAddress, shippingMethodCode: code }, fee);
+    if (receipt) {
+        displayReceipt(receipt, true);
+    }
+}
+
+async function run(operation) {
+    busy = true;
+    showNotice('');
+    render(readCart());
+    try {
+        await operation();
     } catch (error) {
-        notice.textContent = !useDatabaseCheckout ? 'Không thể lưu đơn đặt thử. Bạn có thể thử lại.'
-            : error.status || error.constructor === Error ? error.message
-                : 'Chưa nhận được phản hồi. Bạn có thể thử lại với cùng thông tin nhận hàng.';
-        if (useDatabaseCheckout && error.status === 409) {
+        showNotice(error.message, true);
+        if (checkoutOnline && error.status === 409) {
             await refreshCatalog();
         }
     } finally {
-        submitting = false;
-        renderOrder(readCart());
+        busy = false;
+        render(readCart());
+    }
+}
+
+form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (busy) {
+        return;
+    }
+
+    if (step === 'contact') {
+        const input = Object.fromEntries(new FormData(form));
+        delete input.__RequestVerificationToken;
+        void run(() => verifyAddress(input));
+    } else if (step === 'delivery') {
+        void run(placeOrder);
     }
 });
 
-watchCart(renderOrder);
+legacyForm.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!busy) {
+        const { recipientName, phone, shippingAddress } = Object.fromEntries(new FormData(legacyForm));
+        const details = { recipientName: recipientName.trim(), phone: phone.trim(), shippingAddress: shippingAddress.trim() };
+        void run(() => sendOrder(legacyForm, details));
+    }
+});
 
-if (useDatabaseCheckout) {
-    refreshCatalog();
-    window.addEventListener('pageshow', event => {
-        if (event.persisted) {
-            refreshCatalog();
-        }
-    });
+form.addEventListener('input', () => showNotice(''));
+form.addEventListener('change', () => render(readCart()));
+byId('checkout-edit').addEventListener('click', () => {
+    if (!busy) {
+        showNotice('');
+        goTo('contact');
+    }
+});
+
+watchCart(render);
+void loadAddresses();
+if (checkoutOnline) {
+    void refreshCatalog();
 }

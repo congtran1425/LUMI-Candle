@@ -28,7 +28,8 @@ public sealed class AdminDashboardQueryService(ApplicationDbContext db, TimeProv
         var endUtc = AtVietnamMidnight(today.AddDays(1));
 
         var orderDays = await db.Orders.AsNoTracking()
-            .Where(order => order.OrderDate >= previousStartUtc && order.OrderDate < endUtc)
+            .Where(order => order.PaymentMethod == OrderPaymentMethods.Cod &&
+                order.OrderDate >= previousStartUtc && order.OrderDate < endUtc)
             .GroupBy(order => new { Date = order.OrderDate.AddHours(VietnamOffset.TotalHours).Date, order.Status })
             .Select(group => new OrderDay(group.Key.Date, group.Key.Status, group.Count(),
                 group.Sum(order => order.TotalAmount) ?? 0m))
@@ -50,7 +51,8 @@ public sealed class AdminDashboardQueryService(ApplicationDbContext db, TimeProv
         }).ToArray();
 
         var products = await db.OrderItems.AsNoTracking()
-            .Where(item => item.Order.Status == OrderStatuses.Completed &&
+            .Where(item => item.Order.PaymentMethod == OrderPaymentMethods.Cod &&
+                item.Order.Status == OrderStatuses.Completed &&
                 item.Order.OrderDate >= startUtc && item.Order.OrderDate < endUtc)
             .GroupBy(item => new
             {
@@ -108,7 +110,8 @@ public sealed class AdminDashboardQueryService(ApplicationDbContext db, TimeProv
         var endUtc = start.AddYears(1).UtcDateTime;
 
         var productCount = await db.Products.CountAsync(cancellationToken);
-        var statusGroups = await db.Orders.GroupBy(order => order.Status)
+        var salesOrders = db.Orders.Where(order => order.PaymentMethod == OrderPaymentMethods.Cod);
+        var statusGroups = await salesOrders.GroupBy(order => order.Status)
             .Select(group => new
             {
                 Status = group.Key,
@@ -116,13 +119,13 @@ public sealed class AdminDashboardQueryService(ApplicationDbContext db, TimeProv
                 Total = group.Sum(order => order.TotalAmount) ?? 0
             }).ToListAsync(cancellationToken);
         var revenue = statusGroups.SingleOrDefault(group => group.Status == OrderStatuses.Completed)?.Total ?? 0;
-        var monthlyRevenue = await db.Orders
+        var monthlyRevenue = await salesOrders
             .Where(order => order.Status == OrderStatuses.Completed && order.OrderDate >= startUtc && order.OrderDate < endUtc)
             .GroupBy(order => order.OrderDate.AddHours(VietnamOffset.TotalHours).Month)
             .Select(group => new { Month = group.Key, Total = group.Sum(order => order.TotalAmount) ?? 0 })
             .ToDictionaryAsync(x => x.Month, x => x.Total, cancellationToken);
 
-        var recent = await db.Orders.AsNoTracking().OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.OrderId)
+        var recent = await salesOrders.AsNoTracking().OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.OrderId)
             .Take(5).Select(x => new { x.OrderCode, x.RecipientName, x.OrderDate, x.Subtotal, x.TotalAmount, x.Status })
             .ToListAsync(cancellationToken);
         var recentOrders = recent.Select(x => new AdminDashboardOrder(x.OrderCode, x.RecipientName,
