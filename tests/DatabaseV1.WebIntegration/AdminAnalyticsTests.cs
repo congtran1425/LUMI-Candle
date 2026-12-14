@@ -68,7 +68,11 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             MakeOrder(firstUtc.AddDays(3), OrderStatuses.Completed, variants[0], 10, 90000, 30000),
             MakeOrder(endUtc, OrderStatuses.Completed, variants[0], 7, 150000, 0)
         };
-        orders[^2].PaymentMethod = OrderPaymentMethods.ZaloPay;
+        var sandbox = orders[^2];
+        sandbox.PaymentMethod = OrderPaymentMethods.ZaloPay;
+        sandbox.ShippingMethodCode = "standard";
+        sandbox.ShippingMethodName = "Giao tiêu chuẩn";
+        sandbox.RecipientEmail = "analytics-sandbox@example.test";
         db.Orders.AddRange(orders);
         await db.SaveChangesAsync();
 

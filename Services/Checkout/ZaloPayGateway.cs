@@ -35,7 +35,7 @@ public sealed class ZaloPayGateway(HttpClient http, IOptions<ZaloPayOptions> con
             .ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
         const string appUser = "lumi-checkout";
         const string items = "[]";
-        const string embedData = """{"preferred_payment_method":["vietqr"]}""";
+        const string embedData = "{}";
         var mac = Sign(options.Key1, string.Join('|', appId, payment.AppTransactionId, appUser, amount, appTime, embedData, items));
 
         return await PostAsync<ZaloPayCreateResult>("v2/create", new()
@@ -48,7 +48,7 @@ public sealed class ZaloPayGateway(HttpClient http, IOptions<ZaloPayOptions> con
             ["description"] = $"LUMI Candle {payment.Order.OrderCode}",
             ["embed_data"] = embedData,
             ["item"] = items,
-            ["bank_code"] = string.Empty,
+            ["bank_code"] = "zalopayapp",
             ["callback_url"] = options.CallbackUrl,
             ["expire_duration_seconds"] = "900",
             ["mac"] = mac

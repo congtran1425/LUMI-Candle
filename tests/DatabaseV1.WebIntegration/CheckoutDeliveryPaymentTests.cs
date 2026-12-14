@@ -145,10 +145,11 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal("image/png", qr.Content.Headers.ContentType?.MediaType);
 
         await Assert.ThrowsAsync<InvalidOrderTransitionException>(() => orders.ConfirmAsync(receipt.OrderId, 50_000m));
-        Assert.Equal(-1, await SendCheckoutCallbackAsync(client, payment.AppTransactionId, (long)receipt.TotalAmount - 1, 7654321));
+        var providerTransactionId = 10_000_000L + receipt.OrderId;
+        Assert.Equal(-1, await SendCheckoutCallbackAsync(client, payment.AppTransactionId, (long)receipt.TotalAmount - 1, providerTransactionId));
         Assert.Equal(ZaloPayPaymentStates.Pending, (await payments.FindAsync(request.CheckoutRequestId, default))?.State);
-        Assert.Equal(1, await SendCheckoutCallbackAsync(client, payment.AppTransactionId, (long)receipt.TotalAmount, 7654321));
-        Assert.Equal(1, await SendCheckoutCallbackAsync(client, payment.AppTransactionId, (long)receipt.TotalAmount, 7654321));
+        Assert.Equal(1, await SendCheckoutCallbackAsync(client, payment.AppTransactionId, (long)receipt.TotalAmount, providerTransactionId));
+        Assert.Equal(1, await SendCheckoutCallbackAsync(client, payment.AppTransactionId, (long)receipt.TotalAmount, providerTransactionId));
         Assert.Equal(ZaloPayPaymentStates.Paid, (await payments.FindAsync(request.CheckoutRequestId, default))?.State);
         await Assert.ThrowsAsync<InvalidOrderTransitionException>(() => orders.ConfirmAsync(receipt.OrderId, 50_000m));
         await Assert.ThrowsAsync<InvalidOrderTransitionException>(() => orders.TransitionAsync(receipt.OrderId, OrderStatuses.Cancelled));
@@ -165,7 +166,8 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(OrderStatuses.Cancelled, expired.Order.Status);
         Assert.Equal(variant.Stock, await ReadCheckoutStockAsync(db, variant.VariantId));
 
-        Assert.Equal(1, await SendCheckoutCallbackAsync(client, expired.AppTransactionId, (long)abandoned.TotalAmount, 7654322));
+        Assert.Equal(1, await SendCheckoutCallbackAsync(client, expired.AppTransactionId, (long)abandoned.TotalAmount,
+            10_000_000L + abandoned.OrderId));
         Assert.Equal(ZaloPayPaymentStates.Review, (await payments.FindAsync(abandonedRequest.CheckoutRequestId, default))?.State);
         Assert.Equal(variant.Stock, await ReadCheckoutStockAsync(db, variant.VariantId));
     }
@@ -192,6 +194,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         });
         var mac = Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(TestCallbackKey), Encoding.UTF8.GetBytes(data)));
         using var response = await client.PostAsJsonAsync("/checkout/zalopay/callback", new { data, mac, type = 1 });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return result.RootElement.GetProperty("return_code").GetInt32();
     }
@@ -206,21 +209,24 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         private int createCalls;
         public int CreateCalls => createCalls;
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri?.AbsolutePath == "/v2/create")
             {
+                var form = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(
+                    await request.Content!.ReadAsStringAsync(cancellationToken));
+                Assert.Equal("zalopayapp", form["bank_code"].ToString());
                 Interlocked.Increment(ref createCalls);
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = JsonContent.Create(new { return_code = 1, order_url = "https://sbgateway.zalopay.vn/pay?order=local-test" })
-                });
+                };
             }
             Assert.Equal("/v2/query", request.RequestUri?.AbsolutePath);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new { return_code = 2, sub_return_code = -54, is_processing = false })
-            });
+            };
         }
     }
 }
