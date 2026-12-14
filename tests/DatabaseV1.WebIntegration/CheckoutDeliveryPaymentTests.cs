@@ -209,21 +209,24 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         private int createCalls;
         public int CreateCalls => createCalls;
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri?.AbsolutePath == "/v2/create")
             {
+                var form = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(
+                    await request.Content!.ReadAsStringAsync(cancellationToken));
+                Assert.Equal("zalopayapp", form["bank_code"].ToString());
                 Interlocked.Increment(ref createCalls);
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = JsonContent.Create(new { return_code = 1, order_url = "https://sbgateway.zalopay.vn/pay?order=local-test" })
-                });
+                };
             }
             Assert.Equal("/v2/query", request.RequestUri?.AbsolutePath);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new { return_code = 2, sub_return_code = -54, is_processing = false })
-            });
+            };
         }
     }
 }
