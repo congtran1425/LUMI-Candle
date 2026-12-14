@@ -23,7 +23,13 @@
             </div>
             <div>
                 <label asp-for="Password" class="form-label fw-semibold small mb-1">Mật khẩu</label>
-                <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                <div class="lumi-password-field">
+                    <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                    <button type="button" class="lumi-password-peek" data-password-peek
+                            aria-controls="Password" aria-pressed="false" aria-label="Nhấn giữ để xem mật khẩu">
+                        <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                    </button>
+                </div>
                 <span asp-validation-for="Password" class="text-danger small"></span>
             </div>
             <button class="btn lumi-btn-primary rounded-pill py-2" type="submit">Đăng nhập</button>

@@ -31,13 +31,25 @@
                 </div>
                 <div class="customer-field">
                     <label asp-for="Password">Mật khẩu</label>
-                    <input asp-for="Password" class="form-control customer-control" autocomplete="new-password" />
+                    <div class="lumi-password-field">
+                        <input asp-for="Password" class="form-control customer-control" autocomplete="new-password" />
+                        <button type="button" class="lumi-password-peek" data-password-peek
+                                aria-controls="Password" aria-pressed="false" aria-label="Nhấn giữ để xem mật khẩu">
+                            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     <span asp-validation-for="Password" class="lumi-auth-error"></span>
                     <small class="customer-note">Mật khẩu cần ít nhất 6 ký tự, gồm chữ hoa, chữ thường và số.</small>
                 </div>
                 <div class="customer-field">
                     <label asp-for="ConfirmPassword">Xác nhận mật khẩu</label>
-                    <input asp-for="ConfirmPassword" class="form-control customer-control" autocomplete="new-password" />
+                    <div class="lumi-password-field">
+                        <input asp-for="ConfirmPassword" class="form-control customer-control" autocomplete="new-password" />
+                        <button type="button" class="lumi-password-peek" data-password-peek
+                                aria-controls="ConfirmPassword" aria-pressed="false" aria-label="Nhấn giữ để xem mật khẩu">
+                            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     <span asp-validation-for="ConfirmPassword" class="lumi-auth-error"></span>
                 </div>
                 <button class="customer-button lumi-auth-submit" type="submit">Đăng ký</button>

@@ -5,6 +5,20 @@ namespace LUMI_Candle.WebIntegrationTests;
 
 public sealed partial class CustomerAdminDatabaseFlowTests
 {
+    [Fact]
+    public async Task Password_fields_include_hold_to_reveal_controls_on_customer_and_admin_login_pages()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+
+        foreach (var path in new[] { "/Home/SignIn", "/Home/SignUp", "/Admin/Login" })
+        {
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync(path));
+            Assert.Contains("data-password-peek", html, StringComparison.Ordinal);
+            Assert.Contains("aria-label=\"Nhấn giữ để xem mật khẩu\"", html, StringComparison.Ordinal);
+        }
+    }
+
     [Theory]
     [InlineData("/Home/SignIn")]
     [InlineData("/Home/SignUp")]
