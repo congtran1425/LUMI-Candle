@@ -1,0 +1,17 @@
+[Unit]
+Description=Deploy a verified LUMI Candle main release
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+ConditionPathExists=/etc/lumi-release/github.token
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/lumi-pull-release
+LoadCredential=github.token:/etc/lumi-release/github.token
+StateDirectory=lumi-release
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=full
+TimeoutStartSec=25min
