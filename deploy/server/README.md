@@ -77,9 +77,9 @@ Nếu schema cũ còn tương thích, có thể đổi lại tag web trước đ
 
 ## Triển khai bằng GitHub Actions
 
-Workflow [CI](../../.github/workflows/ci.yml) kiểm thử ứng dụng và migration bằng SQL Server trên GitHub. Khi cập nhật `main`, job đóng gói chỉ chạy sau khi kiểm thử đạt. Artifact `lumi-release-<full-sha>` chứa image, danh sách migration, SQL và checksum.
+Workflow [CI](../../.github/workflows/ci.yml) kiểm thử ứng dụng và migration bằng SQL Server trên GitHub khi cập nhật `main`, `codex/docker-deployment` hoặc mở pull request vào một trong hai nhánh. Muốn phát hành, đưa các thay đổi đã duyệt vào `codex/docker-deployment`. Sau khi kiểm thử đạt trên nhánh này, GitHub đóng gói artifact `lumi-release-<full-sha>` gồm image, danh sách migration, SQL và checksum. Nếu cần tạo lại gói, chọn `codex/docker-deployment` khi bấm **Run workflow**.
 
-Trên server LUMI, `lumi-release.timer` chạy bộ tải định kỳ. Bộ tải lấy SHA hiện tại của `main` và đối chiếu lượt CI, tên artifact và checksum trước khi chuyển cho script rollout. Trong lúc nâng cấp schema, script dừng riêng web, tạo và kiểm tra backup SQL rồi thay image. Khi khởi động web mới thất bại, script cố gắng khôi phục image web trước đó. Tương thích của web cũ với schema mới vẫn cần được kiểm tra khi thiết kế migration.
+Trên server LUMI, `lumi-release.timer` chạy bộ tải định kỳ. Bộ tải lấy SHA hiện tại của `codex/docker-deployment`, đối chiếu lượt CI thành công từ chính nhánh đó rồi xác minh tên artifact và checksum trước khi gọi script rollout. Trong lúc nâng cấp schema, script dừng riêng web, tạo và kiểm tra backup SQL rồi thay image. Khi khởi động web mới thất bại, script cố gắng khôi phục image web trước đó. Tương thích của web cũ với schema mới vẫn cần được kiểm tra khi thiết kế migration.
 
 Cài các tệp đã duyệt từ checkout trên máy chủ. Dùng GitHub fine-grained token giới hạn vào repo LUMI với quyền đọc Actions và Contents. Lưu token vào `/etc/lumi-release/github.token` do root quản lý và đặt quyền 0600.
 

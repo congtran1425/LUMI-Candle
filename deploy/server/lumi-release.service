@@ -1,5 +1,5 @@
 [Unit]
-Description=Deploy a verified LUMI Candle main release
+Description=Deploy a verified LUMI Candle deployment-branch release
 Wants=network-online.target
 After=network-online.target docker.service
 Requires=docker.service
