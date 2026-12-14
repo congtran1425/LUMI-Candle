@@ -167,6 +167,12 @@ public sealed partial class BlogCommentModerationService(ApplicationDbContext db
             throw new BlogRequestException(401, "Hãy đăng nhập trước khi bình luận.");
         if (authorId is not null && await db.BlogBlockedUsers.AnyAsync(x => x.UserId == authorId, token))
             throw new BlogRequestException(403, "Tài khoản này đã bị chặn bình luận.");
+        if (authorId is not null && await db.BlogComments.CountAsync(x => x.UserId == authorId && x.CreatedAt >= now.AddMinutes(-10), token) >= 5 ||
+            ipHash is not null && await db.BlogComments.CountAsync(x => x.IpHash == ipHash && x.CreatedAt >= now.AddHours(-1), token) >= 20)
+            throw new BlogRequestException(429, "Bạn thao tác hơi nhanh, thử lại sau ít phút nhé.");
+        if (authorId is not null && await db.BlogComments.AnyAsync(x => x.UserId == authorId && x.ArticleId == articleId &&
+                x.Content == content && x.CreatedAt >= now.AddMinutes(-1), token))
+            throw BlogRequestException.Invalid("Bạn vừa gửi một bình luận giống nội dung này.");
         if (parentId is not null && !await db.BlogComments.AnyAsync(x => x.Id == parentId && x.ArticleId == articleId &&
                 x.ParentCommentId == null && x.Status == BlogCommentState.Approved, token))
             throw BlogRequestException.Invalid("Bình luận gốc không còn hiển thị.");
@@ -186,13 +192,27 @@ public sealed partial class BlogCommentModerationService(ApplicationDbContext db
         return state == BlogCommentState.Approved;
     }
 
-    public Task<List<BlogPublicComment>> PublicCommentsAsync(int articleId, string visitorKey, CancellationToken token) =>
-        db.BlogComments.AsNoTracking().Where(x => x.ArticleId == articleId && x.Status == BlogCommentState.Approved &&
-                (x.ParentComment == null || x.ParentComment.Status == BlogCommentState.Approved))
-            .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Take(200)
+    public async Task<BlogPublicCommentPage> PublicCommentsAsync(int articleId, string visitorKey, int page, bool oldest, CancellationToken token)
+    {
+        const int pageSize = 10;
+        var comments = db.BlogComments.AsNoTracking().Where(x => x.ArticleId == articleId && x.Status == BlogCommentState.Approved &&
+            (x.ParentComment == null || x.ParentComment.Status == BlogCommentState.Approved));
+        var roots = comments.Where(x => x.ParentCommentId == null);
+        var counts = await comments.GroupBy(_ => articleId)
+            .Select(group => new { Total = group.Count(), Threads = group.Count(x => x.ParentCommentId == null) })
+            .SingleOrDefaultAsync(token);
+        var rootCount = counts?.Threads ?? 0;
+        page = Math.Clamp(page, 1, Math.Max(1, (rootCount + pageSize - 1) / pageSize));
+        var ordered = oldest ? roots.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            : roots.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id);
+        var ids = await ordered.Skip((page - 1) * pageSize).Take(pageSize).Select(x => x.Id).ToArrayAsync(token);
+        var items = await comments.Where(x => ids.Contains(x.Id) || x.ParentCommentId != null && ids.Contains(x.ParentCommentId.Value))
+            .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
             .Select(x => new BlogPublicComment(x.Id, x.AuthorName, x.Content, x.CreatedAt, x.LikeCount, x.IsAuthorReply,
                 x.IsVerifiedBuyer, x.ParentCommentId, db.BlogCommentLikes.Any(l => l.CommentId == x.Id && l.VisitorKey == visitorKey)))
             .ToListAsync(token);
+        return new BlogPublicCommentPage(items, counts?.Total ?? 0, Math.Max(0, rootCount - page * pageSize));
+    }
 
     public async Task ToggleLikeAsync(int articleId, int commentId, string visitorKey, CancellationToken token)
     {
@@ -263,3 +283,5 @@ public sealed partial class BlogCommentModerationService(ApplicationDbContext db
     [GeneratedRegex(@"\b(?:https?://|www\.)\S+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Links();
 }
+
+public sealed record BlogPublicCommentPage(IReadOnlyList<BlogPublicComment> Items, int Total, int Remaining);

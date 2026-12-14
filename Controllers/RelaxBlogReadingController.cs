@@ -14,7 +14,7 @@ namespace LUMI_Candle.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class RelaxBlogReadingController(ApplicationDbContext db, BlogArticleService articles,
     BlogCommentModerationService community, BlogAudienceService audience, IAuthorizationService authorization,
-    BlogPreview previews, ProductImageStore images, TimeProvider clock) : Controller
+    BlogPreview previews, ProductImageStore images, ICustomerCatalogService catalog, TimeProvider clock) : Controller
 {
     [HttpGet("Home/Relax/{slug}", Name = "relax-article")]
     [HttpGet("goc-thu-gian/{slug}", Name = "blog-public-alias")]
@@ -32,7 +32,7 @@ public sealed class RelaxBlogReadingController(ApplicationDbContext db, BlogArti
         if (preview is null && entry.Slug != slug)
             return RedirectToRoute("relax-article", new { slug = entry.Slug });
 
-        if (preview is null) await audience.CountViewAsync(entry.Id, token);
+        if (preview is null) await audience.CountViewAsync(entry.Id, HttpContext, User.FindFirstValue(ClaimTypes.NameIdentifier), token);
         var blocks = draft?.Content ?? BlogContentValidator.ReadBlocks(entry.ContentJson, entry.Body).ToArray();
         var content = BlogContentValidator.Validate(blocks, _ => true, false);
         var related = draft?.Products ?? entry.RelatedProducts.OrderBy(p => p.SortOrder)
@@ -40,15 +40,21 @@ public sealed class RelaxBlogReadingController(ApplicationDbContext db, BlogArti
         var productIds = BlogArticleService.ProductIds(blocks).Concat(related.Select(p => p.ProductId)).Distinct().ToArray();
         var products = await GetProductsAsync(productIds, token);
         var category = draft?.CategoryId is int id
-            ? await db.BlogCategories.Where(x => x.Id == id).Select(x => x.Name).SingleOrDefaultAsync(token)
-            : entry.BlogCategory?.Name ?? entry.Category;
+            ? await db.BlogCategories.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, token)
+            : entry.BlogCategory;
+        var suggested = new List<BlogSuggestedProduct>();
+        foreach (var item in related.Where(item => products.ContainsKey(item.ProductId)).Take(4))
+        {
+            if (await catalog.GetActiveProductAsync(item.ProductId, token) is { } product)
+                suggested.Add(new BlogSuggestedProduct(product, item.IsMentioned));
+        }
         var title = draft?.Title ?? entry.Title;
-        var model = new BlogReadingPage(entry.Slug, title, category ?? "", draft?.Excerpt ?? entry.Excerpt,
+        var model = new BlogReadingPage(entry.Slug, title, category?.Name ?? entry.Category, draft?.Excerpt ?? entry.Excerpt,
             draft?.CoverImagePath ?? entry.CoverPath, draft?.CoverAlt ?? entry.CoverAlt, draft?.AuthorName ?? entry.AuthorName,
             content.WordCount == 0 ? Math.Max(entry.ReadMinutes, 1) : content.ReadMinutes, draft?.ShowToc ?? entry.ShowToc,
             entry.AllowComments, preview is null && (await community.SettingsAsync(token)).AllowGuestComments, preview is not null,
             entry.PublishedAt, draft?.SeoTitle ?? entry.SeoTitle, draft?.SeoDescription ?? entry.SeoDescription,
-            content.Blocks, content.Headings, products, related);
+            content.Blocks, content.Headings, products, suggested, category?.Slug, category?.ColorKey, entry.UpdatedAt);
         ViewData["Title"] = model.SeoTitle ?? title;
         return View("~/Views/Home/RelaxArticle.cshtml", model);
     }

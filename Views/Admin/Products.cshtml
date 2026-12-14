@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/catalog.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/admin-products.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin-reviews.css" asp-append-version="true" />
 }
 
 <div class="lumi-customer-page admin-products">
@@ -62,6 +63,10 @@
                         <a class="catalog-card-link" asp-action="ProductDetail" asp-route-id="@item.Id">
                             <div class="catalog-image">
                                 <img src="@Url.Content(AdminProductsPage.ImageUrl(item))" alt="" loading="lazy" width="400" height="500" />
+                                @if (Model.UnansweredReviews.GetValueOrDefault(item.Id) is > 0 and var unanswered)
+                                {
+                                    <span class="admin-review-badge review-needs-reply review-card-unanswered">@unanswered chưa phản hồi</span>
+                                }
                                 @if (stopped || !active.Any(v => v.Stock > 0))
                                 {
                                     <span class="product-state">@(stopped ? "Ngừng bán" : "Hết hàng")</span>
@@ -89,4 +94,8 @@
 @section Scripts {
     <script id="product-current" type="application/json">@Json.Serialize(product)</script>
     <script type="module" src="~/js/admin/products.js" asp-append-version="true"></script>
+    @if (Model.ReviewPage is not null)
+    {
+        <script type="module" src="~/js/admin/reviews.js" asp-append-version="true"></script>
+    }
 }

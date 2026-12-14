@@ -22,6 +22,7 @@ public sealed class AdminController(
     IAdminOrderQueryService orderQueries,
     IOrderService orderService,
     ICatalogService catalog,
+    ProductReviewService productReviews,
     ProductImageLibrary library,
     AdminDashboardQueryService dashboard,
     ILogger<AdminController> logger,
@@ -107,17 +108,102 @@ public sealed class AdminController(
         View(await communications.GetInboxAsync(cancellationToken));
 
     [HttpGet("Products")]
-    public async Task<IActionResult> Products(CancellationToken cancellationToken) =>
-        View(new AdminProductsPage(await catalog.GetAdminCatalogAsync(cancellationToken)));
+    public async Task<IActionResult> Products(CancellationToken cancellationToken)
+    {
+        var data = await catalog.GetAdminCatalogAsync(cancellationToken);
+        var unanswered = await productReviews.GetUnansweredCountsAsync(data.Products.Select(product => product.Id).ToArray(), cancellationToken);
+        return View(new AdminProductsPage(data) { UnansweredReviews = unanswered });
+    }
 
     [HttpGet("Products/{id:int}")]
-    public async Task<IActionResult> ProductDetail(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> ProductDetail(int id, string? tab, string? q,
+        [FromQuery(Name = "phan-hoi")] string? replyFilter,
+        [FromQuery(Name = "sao")] int? rating,
+        [FromQuery(Name = "sap-xep")] string? sort,
+        [FromQuery(Name = "trang")] int page,
+        CancellationToken cancellationToken)
     {
         var data = await catalog.GetAdminCatalogAsync(cancellationToken, id);
-        return data.Products.SingleOrDefault() is { } product
-            ? View("Products", new AdminProductsPage(data, product))
-            : NotFound();
+        if (data.Products.SingleOrDefault() is not { } product)
+            return NotFound();
+
+        var model = new AdminProductsPage(data, product);
+        if (tab == "danh-gia")
+        {
+            var filters = AdminProductReviewFilters.Create(q, replyFilter, rating, sort);
+            var reviews = await productReviews.GetAdminAsync(id, filters.Query, filters.Reply, filters.Rating,
+                filters.Sort, Math.Max(1, page), cancellationToken);
+            model = model with { ReviewStats = reviews.Stats, ReviewPage = reviews, ReviewFilters = filters };
+        }
+        else
+        {
+            model = model with { ReviewStats = await productReviews.GetStatsAsync(id, cancellationToken) };
+        }
+
+        return View("Products", model);
     }
+
+    [HttpPost("Reviews/{reviewId:int}/Reply")]
+    [ValidateAntiForgeryToken]
+    [RequestFormLimits(ValueLengthLimit = 8_192)]
+    public async Task<IActionResult> ReplyToProductReview(int reviewId, [FromForm] string? reply,
+        [FromForm] string? returnUrl, [FromForm] int productId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            productId = await productReviews.SetReplyAsync(reviewId, reply ?? string.Empty, cancellationToken);
+            TempData["ProductReviewMessage"] = "Đã lưu phản hồi";
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ProductReviewException exception)
+        {
+            TempData["ProductReviewError"] = exception.Message;
+            TempData["ProductReviewEditor"] = reviewId;
+            TempData["ProductReviewDraft"] = reply ?? string.Empty;
+        }
+
+        return ReturnToProductReviews(productId, returnUrl);
+    }
+
+    [HttpPost("Reviews/{reviewId:int}/Reply/Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveProductReviewReply(int reviewId, [FromForm] string? returnUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var productId = await productReviews.RemoveReplyAsync(reviewId, cancellationToken);
+            TempData["ProductReviewMessage"] = "Đã gỡ phản hồi";
+            return ReturnToProductReviews(productId, returnUrl);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+    }
+
+    [HttpPost("Reviews/{reviewId:int}/Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteProductReview(int reviewId, [FromForm] string? returnUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var productId = await productReviews.DeleteAsync(reviewId, cancellationToken);
+            TempData["ProductReviewMessage"] = "Đã xóa đánh giá";
+            return ReturnToProductReviews(productId, returnUrl);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+    }
+
+    private IActionResult ReturnToProductReviews(int productId, string? returnUrl) =>
+        Url.IsLocalUrl(returnUrl)
+            ? LocalRedirect(returnUrl)
+            : RedirectToAction(nameof(ProductDetail), null, new { id = productId, tab = "danh-gia" }, "danh-gia");
 
     [HttpGet("Products/Data")]
     public async Task<IActionResult> ProductsData(CancellationToken cancellationToken) =>

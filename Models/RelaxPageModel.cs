@@ -1,3 +1,5 @@
+using LUMI_Candle.Services.Blog;
+
 namespace LUMI_Candle.Models;
 
 public sealed class RelaxPageModel
@@ -5,8 +7,25 @@ public sealed class RelaxPageModel
     public IReadOnlyList<RelaxSound> Sounds { get; init; } = [];
     public IReadOnlyList<RelaxArticle> Articles { get; init; } = [];
 
-    public static RelaxPageModel Create(IReadOnlyList<RelaxArticle> articles) => new()
+    public IReadOnlyList<RelaxArticleCategory> Categories { get; init; } = [];
+    public RelaxArticle? FeaturedArticle { get; init; }
+    public string? SelectedCategory { get; init; }
+    public int TotalArticles { get; init; }
+    public int ArticlePage { get; init; }
+    public int ArticlePageCount { get; init; }
+
+    public static RelaxPageModel Create(IReadOnlyList<RelaxArticle> articles, string? category = null, int page = 1)
     {
+        const int pageSize = 9;
+        var groups = articles.GroupBy(article => article.FilterSlug, StringComparer.Ordinal)
+            .OrderBy(group => group.First().CategoryOrder)
+            .Select(group => new RelaxArticleCategory(group.Key, group.First().Category, group.First().CategoryColor, group.ToArray()))
+            .ToArray();
+        var current = groups.FirstOrDefault(group => group.Slug == category);
+        var pageCount = current is null ? 1 : Math.Max(1, (current.Articles.Count + pageSize - 1) / pageSize);
+        page = Math.Clamp(page, 1, pageCount);
+        return new RelaxPageModel
+        {
         Sounds =
         [
             new("rain", "Tiếng mưa",
@@ -22,8 +41,15 @@ public sealed class RelaxPageModel
                 "<svg viewBox=\"0 0 24 24\" class=\"i\"><path d=\"M11 5 6 9H3v6h3l5 4z\"/><path d=\"m22 9-6 6M16 9l6 6\"/></svg>",
                 null, null, "Yên lặng, chỉ có ánh nến")
         ],
-        Articles = articles
-    };
+            Articles = current is null ? articles : current.Articles.Skip((page - 1) * pageSize).Take(pageSize).ToArray(),
+            Categories = groups,
+            FeaturedArticle = current is null ? articles.FirstOrDefault() : null,
+            SelectedCategory = current?.Slug,
+            TotalArticles = articles.Count,
+            ArticlePage = page,
+            ArticlePageCount = pageCount
+        };
+    }
 }
 
 public sealed record RelaxSound(
@@ -43,4 +69,11 @@ public sealed record RelaxArticle(
     int ReadMinutes,
     bool IsFeatured,
     int CategoryOrder = 0,
-    string CategoryColor = "sand");
+    string CategoryColor = "sand",
+    string? CategorySlug = null,
+    string Author = "Đội ngũ Lumi")
+{
+    public string FilterSlug => CategorySlug ?? BlogSlug.FromTitle(Category, 100);
+}
+
+public sealed record RelaxArticleCategory(string Slug, string Name, string Color, IReadOnlyList<RelaxArticle> Articles);

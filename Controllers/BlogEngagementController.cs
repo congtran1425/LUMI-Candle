@@ -15,13 +15,16 @@ public sealed class BlogEngagementController(BlogAudienceService audience, BlogC
     private string? UserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
     [HttpGet("Engagement")]
-    public async Task<IActionResult> Engagement(string slug, CancellationToken token)
+    public async Task<IActionResult> Engagement(string slug, CancellationToken token, int page = 1, string? sort = null)
     {
         var id = await audience.PublicIdAsync(slug, token);
         var visitor = BlogAudienceService.VisitorKey(HttpContext, UserId);
+        var discussion = await comments.PublicCommentsAsync(id, visitor, page, sort == "oldest", token);
         return Ok(new
         {
-            comments = await comments.PublicCommentsAsync(id, visitor, token),
+            comments = discussion.Items,
+            commentTotal = discussion.Total,
+            remaining = discussion.Remaining,
             reactions = await audience.ReactionsAsync(id, visitor, token)
         });
     }

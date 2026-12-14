@@ -42,7 +42,7 @@ public sealed record BlogReplyInput(string? Content);
 public sealed record BlogModerationInput(bool BlockUser);
 public sealed record BlogSettingsInput(bool RequireApproval, bool AutoApproveBuyers, bool HoldCommentsWithLinks,
     bool AllowGuestComments, string? BlockedKeywords);
-public sealed record BlogReactionInput(BlogReactionType ReactionType);
+public sealed record BlogReactionInput(BlogReactionType? ReactionType);
 public sealed record BlogMedia(string Src, int Width, int Height, string? Label = null);
 
 internal static class BlogInput
