@@ -19,7 +19,6 @@
 }
 
 /* Keep potentially destructive updates visually distinct from ordinary saves. */
-#order-form:has(#order-status option[value="cancelled"]:checked) [type="submit"],
 #product-form:has(#product-status option[value="inactive"]:checked) [type="submit"] {
     --lumi-button-primary: var(--lumi-danger);
     --lumi-button-hover: var(--lumi-danger-dark);

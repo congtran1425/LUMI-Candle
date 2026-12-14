@@ -1,4 +1,5 @@
 @model bool
+@inject CustomerChatLinks CustomerChat
 @{
     ViewData["Title"] = "Liên hệ";
     ViewData["IsContactPage"] = true;
@@ -38,6 +39,13 @@
                     </div>
                 </dl>
                 <p class="customer-contact-note customer-note">Thông tin liên hệ mẫu của đồ án.</p>
+                @if (CustomerChat.HasChannels)
+                {
+                    <section class="lumi-contact-chat" aria-labelledby="lumi-contact-chat-title">
+                        <h3 id="lumi-contact-chat-title" class="lumi-contact-chat-title">Nhắn tin với Lumi</h3>
+                        <partial name="_CustomerChatChannels" model="CustomerChat" />
+                    </section>
+                }
                 <a class="customer-button" asp-controller="Home" asp-action="Privacy" asp-fragment="mua-hang">
                     Xem chính sách mua hàng <span aria-hidden="true">→</span>
                 </a>

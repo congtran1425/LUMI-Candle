@@ -6,6 +6,7 @@
     var isBlog = controller == "AdminBlog";
     var isCatalog = action is "Products" or "ProductDetail";
     var isAnalytics = controller == "Admin" && action == "Analytics";
+    var isOrders = controller == "Admin" && action == "Orders";
     var navigation = new (string Controller, string Action, string Label, string Icon)[]
     {
         ("Admin", "Analytics", "Thống kê", "fa-chart-line"),
@@ -82,7 +83,7 @@
             </aside>
 
             <main class="admin-content px-3 px-md-4 px-xl-5 py-4 py-xl-5">
-                @if (!isCatalog && !isAnalytics && !isBlog)
+                @if (!isCatalog && !isAnalytics && !isOrders && !isBlog)
                 {
                     <header class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-4">
                         <div>
