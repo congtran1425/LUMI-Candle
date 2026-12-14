@@ -1,0 +1,104 @@
+@model AdminProductReviewRow
+@{
+    var review = Model.Review;
+    var replied = !string.IsNullOrEmpty(review.AdminReply);
+    var editor = $"review-editor-{review.Id}";
+    var replyInput = $"review-reply-{review.Id}";
+    var help = $"review-reply-help-{review.Id}";
+    var feedback = $"review-reply-error-{review.Id}";
+    var count = $"review-reply-count-{review.Id}";
+    var reply = Model.Draft ?? review.AdminReply ?? string.Empty;
+    var vietnamTime = review.CreatedAt.AddHours(7);
+}
+
+<tr class="@(!replied ? "review-awaiting-reply" : null)" data-review-row>
+    <td class="review-customer">
+        <strong>@review.ReviewerName</strong>
+        <span class="admin-review-muted">Đơn @review.OrderCode</span>
+        <time class="admin-review-muted" datetime="@review.CreatedAt.ToString("O")">@vietnamTime.ToString("dd/MM/yyyy HH:mm")</time>
+        <span class="admin-review-muted">@review.VariantName</span>
+    </td>
+    <td class="review-body">
+        <span class="admin-review-stars" role="img" aria-label="@review.Rating trên 5 sao">
+            @for (var star = 1; star <= 5; star++)
+            {
+                <span class="@(star <= review.Rating ? null : "star-empty")" aria-hidden="true">★</span>
+            }
+        </span>
+        @if (!string.IsNullOrWhiteSpace(review.Comment))
+        {
+            <p class="admin-review-comment">@review.Comment</p>
+        }
+        @if (review.ImagePaths.Count > 0)
+        {
+            <div class="admin-review-photos">
+                @for (var index = 0; index < review.ImagePaths.Count; index++)
+                {
+                    var picture = Url.Content(review.ImagePaths[index]);
+                    var description = $"Ảnh {index + 1} của đánh giá";
+                    <a href="@picture" target="_blank" rel="noopener noreferrer" data-review-photo-link>
+                        <img src="@picture" width="48" height="48" loading="lazy" alt="@description" />
+                    </a>
+                }
+            </div>
+        }
+        @if (replied)
+        {
+            <div class="admin-review-reply" hidden="@Model.EditorOpen" data-review-reply-preview>
+                <strong>Đã phản hồi</strong><span aria-hidden="true"> · </span><span class="admin-review-reply-text">@review.AdminReply</span>
+                <button type="button" class="review-inline-edit" aria-controls="@editor" aria-expanded="false" data-review-toggle>Sửa</button>
+            </div>
+        }
+        <div id="@editor" hidden="@(!Model.EditorOpen)" data-review-editor>
+            <form asp-action="ReplyToProductReview" asp-route-reviewId="@review.Id" method="post" class="admin-review-reply-form">
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                <input type="hidden" name="productId" value="@Model.ProductId" />
+                <label for="@replyInput" class="visually-hidden">Phản hồi công khai cho @review.ReviewerName</label>
+                <textarea id="@replyInput" name="reply" maxlength="1000" required rows="3"
+                          placeholder="Nhập phản hồi công khai cho khách…" data-review-reply-input
+                          aria-describedby="@help @(Model.Error is null ? null : feedback)"
+                          aria-invalid="@(Model.Error is not null ? "true" : null)">@reply</textarea>
+                <div id="@help" class="admin-review-muted review-character-count">
+                    <output id="@count" for="@replyInput" data-review-count>@reply.Length</output>/1000
+                </div>
+                @if (Model.Error is not null)
+                {
+                    <p id="@feedback" class="admin-review-error" role="alert">@Model.Error</p>
+                }
+                <div class="review-editor-actions">
+                    @if (replied)
+                    {
+                        <button class="review-remove-reply" type="submit" form="review-remove-reply-@review.Id">Gỡ phản hồi</button>
+                    }
+                    <button type="button" class="btn lumi-btn-outline btn-sm" data-review-cancel>Hủy</button>
+                    <button type="submit" class="btn lumi-btn-primary btn-sm">Gửi phản hồi</button>
+                </div>
+            </form>
+            @if (replied)
+            {
+                <form id="review-remove-reply-@review.Id" asp-action="RemoveProductReviewReply" asp-route-reviewId="@review.Id" method="post"
+                      data-review-confirm-message="Gỡ phản hồi của LUMI Candle cho đánh giá này?">
+                    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                </form>
+            }
+        </div>
+    </td>
+    <td class="review-status">
+        <span class="admin-review-badge @(replied ? "review-replied" : "review-needs-reply")">@(replied ? "Đã phản hồi" : "Chưa phản hồi")</span>
+        <span class="admin-review-muted review-helpful"><i class="fa-regular fa-thumbs-up" aria-hidden="true"></i> @review.HelpfulCount hữu ích</span>
+    </td>
+    <td>
+        <div class="review-row-actions">
+            <button type="button" class="btn btn-sm @(replied ? "lumi-btn-outline" : "lumi-btn-primary")"
+                    aria-controls="@editor" aria-expanded="@(Model.EditorOpen ? "true" : "false")" data-review-toggle>
+                <i class="fa-solid @(replied ? "fa-pen" : "fa-reply")" aria-hidden="true"></i>
+                @(replied ? "Sửa phản hồi" : "Phản hồi")
+            </button>
+            <form asp-action="DeleteProductReview" asp-route-reviewId="@review.Id" method="post"
+                  data-review-confirm-message="Xóa đánh giá này? Khách sẽ không thể gửi lại đánh giá cho lần mua này.">
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                <button type="submit" class="btn btn-sm review-button-danger"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa</button>
+            </form>
+        </div>
+    </td>
+</tr>

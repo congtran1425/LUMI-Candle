@@ -24,6 +24,11 @@ public sealed record BlogProductInput(int ProductId, bool IsMentioned);
 public sealed record BlogProductChoice(int ProductId, string Sku, string Name,
     [property: JsonNumberHandling(JsonNumberHandling.WriteAsString)] decimal? Price, int Stock, string? Image, int ScentGroupId);
 
+public sealed record BlogReactionCount(int Type, int Count);
+public sealed record BlogPublicReactions(IReadOnlyList<BlogReactionCount> Counts, int? Selected);
+public sealed record BlogPublicDiscussion(IReadOnlyList<BlogPublicComment> Comments, int CommentTotal,
+    int Remaining, BlogPublicReactions Reactions);
+
 public sealed record BlogArticleInput(
     string? Title, string? Slug, string? Excerpt, string? CoverImagePath, int? CategoryId,
     BlogBlock[]? Content, BlogProductInput[]? Products, bool ShowToc = true, bool IsFeatured = false,
@@ -42,7 +47,7 @@ public sealed record BlogReplyInput(string? Content);
 public sealed record BlogModerationInput(bool BlockUser);
 public sealed record BlogSettingsInput(bool RequireApproval, bool AutoApproveBuyers, bool HoldCommentsWithLinks,
     bool AllowGuestComments, string? BlockedKeywords);
-public sealed record BlogReactionInput(BlogReactionType ReactionType);
+public sealed record BlogReactionInput(BlogReactionType? ReactionType);
 public sealed record BlogMedia(string Src, int Width, int Height, string? Label = null);
 
 internal static class BlogInput

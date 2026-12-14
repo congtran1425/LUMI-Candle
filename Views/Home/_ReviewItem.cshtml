@@ -1,0 +1,68 @@
+@model LUMI_Candle.Services.ProductReviewEntry
+@using System.Globalization
+@using LUMI_Candle.Models.Identity
+@{
+    var productId = (int)ViewData["ProductId"]!;
+    var filter = (ProductReviewFilter)ViewData["ReviewFilter"]!;
+    var signInUrl = ViewData["ReviewSignInUrl"] as string;
+    var date = Model.CreatedAt.AddHours(7);
+    var route = filter.RouteValues(productId);
+    route.Remove("id");
+    route["reviewId"] = Model.Id;
+    var voteUrl = Url.Action("Helpful", "ProductReviews", route) + "#danh-gia";
+    var avatar = string.IsNullOrEmpty(Model.ReviewerName) ? "K" : StringInfo.GetNextTextElement(Model.ReviewerName);
+}
+<article class="review-entry" aria-label="Đánh giá của @Model.ReviewerName">
+    <span class="review-avatar" aria-hidden="true">@avatar</span>
+    <div class="review-entry-body">
+        <div class="review-entry-author">
+            <strong>@Model.ReviewerName</strong>
+            <span class="review-badge">✓ Đã mua hàng</span>
+        </div>
+        <div class="review-entry-meta">
+            <partial name="~/Views/Home/_ReviewStars.cshtml" model="(decimal)Model.Rating" />
+            <span>
+                <time datetime="@date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)</time>
+                <span> · Phân loại: @Model.VariantName</span>
+            </span>
+        </div>
+        <p class="review-comment">@Model.Comment</p>
+
+        @if (Model.ImagePaths.Count > 0)
+        {
+            <div class="review-photos">
+                @for (var index = 0; index < Model.ImagePaths.Count; index++)
+                {
+                    var label = $"Ảnh {index + 1} của đánh giá";
+                    <a href="@Model.ImagePaths[index]" target="_blank" rel="noopener" data-review-photo>
+                        <img src="@Model.ImagePaths[index]" alt="@label" width="64" height="64" loading="lazy" />
+                    </a>
+                }
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.AdminReply))
+        {
+            <div class="review-reply"><strong>Phản hồi từ LUMI Candle</strong> · <span>@Model.AdminReply</span></div>
+        }
+
+        @if (Model.IsOwn || (User.Identity?.IsAuthenticated == true && !User.IsInRole(CustomerAccountDefaults.Role)))
+        {
+            <span class="review-helpful"><span aria-hidden="true">👍</span> Hữu ích (@Model.HelpfulCount)</span>
+        }
+        else if (User.IsInRole(CustomerAccountDefaults.Role))
+        {
+            <form method="post" action="@voteUrl" class="review-vote">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="productId" value="@productId" />
+                <button type="submit" class="review-helpful" aria-pressed="@(Model.LikedByUser ? "true" : "false")">
+                    <span aria-hidden="true">👍</span> Hữu ích (@Model.HelpfulCount)
+                </button>
+            </form>
+        }
+        else
+        {
+            <a class="review-helpful" href="@signInUrl"><span aria-hidden="true">👍</span> Hữu ích (@Model.HelpfulCount)</a>
+        }
+    </div>
+</article>

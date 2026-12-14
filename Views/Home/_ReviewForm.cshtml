@@ -1,0 +1,75 @@
+@model ProductDetailPageModel
+@{
+    var purchases = Model.Reviews!.EligibleItems;
+    var filter = Model.Filter;
+    var draft = Model.Draft;
+    var target = filter.RouteValues(Model.Product.Id);
+    var action = Url.Action("Create", "ProductReviews", target) + "#danh-gia";
+    var hints = new[] { "Rất tệ", "Không hài lòng", "Bình thường", "Hài lòng", "Tuyệt vời" };
+    var picked = draft?.Rating ?? 0;
+    var hint = picked is >= 1 and <= 5 ? hints[picked - 1] : "Chọn số sao";
+}
+<form method="post" action="@action" enctype="multipart/form-data" class="review-panel review-write" data-review-form>
+    @Html.AntiForgeryToken()
+    <div class="review-write-head">
+        <h3>Viết đánh giá của bạn</h3>
+        @if (purchases.Count == 1)
+        {
+            var purchase = purchases[0];
+            <input type="hidden" name="OrderItemId" value="@purchase.OrderItemId" />
+            <span class="review-badge">✓ Bạn đã mua · Đơn @purchase.OrderCode · @purchase.VariantName</span>
+        }
+        else
+        {
+            <label class="review-purchase-picker">
+                <span>✓ Bạn đã mua</span>
+                <select name="OrderItemId" aria-label="Chọn đơn và phân loại bạn muốn đánh giá" required>
+                    @foreach (var purchase in purchases)
+                    {
+                        <option value="@purchase.OrderItemId" selected="@(purchase.OrderItemId == draft?.OrderItemId)">
+                            Đơn @purchase.OrderCode · @purchase.VariantName
+                        </option>
+                    }
+                </select>
+            </label>
+        }
+    </div>
+
+    <div class="review-write-body">
+        <fieldset class="review-rating">
+            <legend class="review-muted">Chất lượng sản phẩm</legend>
+            <div class="review-star-picker">
+                @for (var star = 1; star <= 5; star++)
+                {
+                    <label title="@hints[star - 1]">
+                        <input class="visually-hidden" type="radio" name="Rating" value="@star" required
+                               aria-label="@($"{star} sao, {hints[star - 1]}")" data-rating-hint="@hints[star - 1]" checked="@(picked == star)" />
+                        <span aria-hidden="true">★</span>
+                    </label>
+                }
+            </div>
+            <p class="review-rating-hint" data-rating-description aria-live="polite">@hint</p>
+        </fieldset>
+        <div class="review-compose">
+            <label for="review-comment" class="visually-hidden">Nội dung đánh giá</label>
+            <textarea id="review-comment" name="Comment" rows="3" minlength="10" maxlength="1000" required
+                      aria-describedby="review-comment-count"
+                      placeholder="Chia sẻ cảm nhận về mùi hương, độ lan toả, thời gian cháy… (tối thiểu 10 ký tự)">@draft?.Comment</textarea>
+            <small id="review-comment-count" class="review-comment-count" data-review-count>@(draft?.Comment?.Length ?? 0) / 1000</small>
+            <div class="review-compose-actions">
+                <div class="review-upload">
+                    <label class="review-upload-label">
+                        <input class="visually-hidden" type="file" name="Images" multiple
+                               accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                               aria-label="Thêm ảnh đánh giá" aria-describedby="review-upload-caption" />
+                        <span aria-hidden="true">+</span>
+                    </label>
+                    <small id="review-upload-caption" class="review-muted">Thêm tối đa 3 ảnh (JPG/PNG/WebP)</small>
+                </div>
+                <button type="submit" class="review-primary">Gửi đánh giá</button>
+            </div>
+            <div class="review-upload-previews" data-review-previews hidden></div>
+            <p class="review-upload-error" data-review-file-message role="alert" hidden></p>
+        </div>
+    </div>
+</form>

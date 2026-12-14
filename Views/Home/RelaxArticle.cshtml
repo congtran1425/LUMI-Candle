@@ -1,29 +1,66 @@
+@using System.Globalization
+@using System.Text.Json
 @model BlogReadingPage
-
+@{
+    var hasProducts = Model?.SuggestedProducts.Count > 0;
+    var showToc = Model is { ShowToc: true, Headings.Count: >= 2 };
+    var canonical = Model is null ? null : Url.RouteUrl("blog-public-alias", new { slug = Model.Slug }, Context.Request.Scheme);
+    var coverUrl = Model is { ImageUrl.Length: > 0 } ? new Uri(new Uri(canonical!), Url.Content(Model.ImageUrl)).AbsoluteUri : null;
+    var description = Model?.SeoDescription ?? Model?.Excerpt;
+    var articleJson = Model is null ? null : JsonSerializer.Serialize(new Dictionary<string, object?>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "Article",
+        ["headline"] = Model.Title,
+        ["description"] = description,
+        ["image"] = coverUrl,
+        ["datePublished"] = Model.PublishedAt,
+        ["dateModified"] = Model.UpdatedAt,
+        ["mainEntityOfPage"] = canonical,
+        ["author"] = new Dictionary<string, object?> { ["@type"] = "Person", ["name"] = Model.Author },
+        ["publisher"] = new Dictionary<string, object?> { ["@type"] = "Organization", ["name"] = "LUMI Candle" }
+    });
+}
 @section Styles {
     <link rel="stylesheet" href="~/css/relax-article.css" asp-append-version="true" />
-    @if (Model?.SeoDescription is not null)
-    {
-        <meta name="description" content="@Model.SeoDescription" />
-    }
     @if (Model?.Preview == true)
     {
         <meta name="robots" content="noindex, nofollow" />
         <meta name="referrer" content="no-referrer" />
     }
+    else if (Model is not null)
+    {
+        <meta name="description" content="@description" />
+        <meta property="og:type" content="article" />
+        <meta property="og:title" content="@(Model.SeoTitle ?? Model.Title)" />
+        <meta property="og:description" content="@description" />
+        <meta property="og:url" content="@canonical" />
+        @if (coverUrl is not null)
+        {
+            <meta property="og:image" content="@coverUrl" />
+        }
+        <link rel="canonical" href="@canonical" />
+        <script type="application/ld+json">@Html.Raw(articleJson)</script>
+    }
 }
-<div class="lumi-reading-page">
-    <div class="container reading-shell">
-        <nav aria-label="Đường dẫn bài viết" class="reading-header reading-breadcrumb">
-            <a asp-controller="Home" asp-action="Relax" asp-fragment="relax-articles-title">
-                <span aria-hidden="true">←</span> Góc thư giãn
-            </a>
+
+<div class="lumi-reading-page" data-reading-page>
+    <div class="reading-shell">
+        <nav aria-label="Đường dẫn bài viết" class="reading-breadcrumb">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <span aria-hidden="true">/</span>
+            <a asp-route="relax-list" asp-fragment="relax-articles-title">Góc thư giãn</a>
+            @if (!string.IsNullOrWhiteSpace(Model?.Category))
+            {
+                <span aria-hidden="true">/</span>
+                <a asp-route="relax-list" asp-route-danh-muc="@Model.CategorySlug" asp-fragment="relax-articles-title" class="reading-current-category">@Model.Category</a>
+            }
         </nav>
         @if (Model is null)
         {
             <section class="reading-header">
                 <h1>Không tìm thấy bài viết</h1>
-                <a class="btn lumi-btn-outline rounded-pill px-4" asp-controller="Home" asp-action="Relax"
+                <a class="btn lumi-btn-outline rounded-pill px-4" asp-route="relax-list"
                    asp-fragment="relax-articles-title">Xem các bài viết của Lumi</a>
             </section>
         }
@@ -31,66 +68,114 @@
         {
             @if (Model.Preview)
             {
-                <p class="alert alert-light reading-header">Bản xem trước dành cho Admin</p>
+                <p class="reading-preview">Bản xem trước, chưa công khai</p>
             }
             <article aria-labelledby="article-title">
                 <header class="reading-header">
-                    <p class="reading-category">@Model.Category</p>
+                    @if (!string.IsNullOrWhiteSpace(Model.Category))
+                    {
+                        <a class="reading-category" data-color="@Model.CategoryColor" asp-route="relax-list"
+                           asp-route-danh-muc="@Model.CategorySlug" asp-fragment="relax-articles-title">@Model.Category</a>
+                    }
                     <h1 id="article-title">@Model.Title</h1>
                     <p class="reading-lead">@Model.Excerpt</p>
-                    <p class="reading-meta">@Model.Author <span aria-hidden="true">·</span> @Model.ReadMinutes phút đọc</p>
+                    <div class="reading-meta">
+                        <img src="~/images/lumi/logo.jpg" alt="" width="40" height="40" asp-append-version="true" />
+                        <strong>@Model.Author</strong>
+                        @if (Model.PublishedAt is { } published)
+                        {
+                            <span aria-hidden="true">·</span>
+                            <time datetime="@published.ToString("O")">@published.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)</time>
+                        }
+                        <span aria-hidden="true">·</span>
+                        <span>@Model.ReadMinutes phút đọc</span>
+                    </div>
                 </header>
-                @if (!string.IsNullOrEmpty(Model.ImageUrl))
+                @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
                 {
                     <div class="reading-cover">
-                        <img src="@Url.Content(Model.ImageUrl)" alt="@Model.CoverAlt" asp-append-version="true" fetchpriority="high" />
+                        <img src="@Url.Content(Model.ImageUrl)" alt="@(Model.CoverAlt ?? "")" asp-append-version="true" fetchpriority="high" width="1120" height="480" />
                     </div>
                 }
-                <div class="reading-copy">
-                    @if (Model.ShowToc && Model.Headings.Count != 0)
+                <div class="reading-layout @(showToc ? "reading-layout-with-toc" : null)">
+                    @if (showToc)
                     {
-                        <nav class="reading-toc" aria-label="Mục lục">
-                            <h2>Mục lục</h2>
-                            <ol>
-                                @foreach (var heading in Model.Headings)
-                                {
-                                    <li class="reading-toc-level-@heading.Level"><a href="#@heading.Id">@heading.Text</a></li>
-                                }
-                            </ol>
+                        <details class="reading-toc reading-toc-mobile" data-reading-mobile-toc>
+                            <summary>Trong bài này · @Model.Headings.Count mục <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                            <partial name="~/Views/Home/_BlogReadingToc.cshtml" model="(Model, hasProducts)" />
+                        </details>
+                    }
+                    <div class="reading-main">
+                        <div class="reading-copy">
+                            @foreach (var block in Model.Blocks)
+                            {
+                                <partial name="~/Views/Home/_BlogContentBlock.cshtml" model="(block, Model.Products)" />
+                            }
+                        </div>
+                        @if (!Model.Preview)
+                        {
+                            <partial name="~/Views/Home/_BlogEngagement.cshtml" model="Model" />
+                        }
+                    </div>
+                    @if (showToc)
+                    {
+                        <nav class="reading-toc reading-toc-desktop" aria-label="Mục lục">
+                            <h2>Trong bài này</h2>
+                            <partial name="~/Views/Home/_BlogReadingToc.cshtml" model="(Model, hasProducts)" />
                         </nav>
                     }
-                    @foreach (var block in Model.Blocks)
-                    {
-                        <partial name="~/Views/Home/_BlogContentBlock.cshtml" model="(block, Model.Products)" />
-                    }
-                    @if (Model.Recommendations.Any(p => Model.Products.ContainsKey(p.ProductId)))
-                    {
-                        <section class="reading-related" aria-label="Sản phẩm gợi ý">
-                            <h2>Sản phẩm gợi ý</h2>
+                </div>
+                @if (hasProducts)
+                {
+                    <section class="reading-suggested" id="san-pham" aria-labelledby="reading-suggested-title">
+                        <div class="reading-suggested-inner">
+                            <header>
+                                <h2 id="reading-suggested-title">Sản phẩm gợi ý</h2>
+                                <a asp-controller="Home" asp-action="Products">Xem tất cả sản phẩm <span aria-hidden="true">→</span></a>
+                            </header>
                             <div class="reading-products">
-                                @foreach (var item in Model.Recommendations.Where(p => Model.Products.ContainsKey(p.ProductId)))
+                                @foreach (var item in Model.SuggestedProducts)
                                 {
-                                    <partial name="~/Views/Home/_BlogProduct.cshtml" model="(Model.Products[item.ProductId], item.IsMentioned)" />
+                                    var product = item.Product;
+                                    var cheapest = product.Variants.FirstOrDefault(variant => variant.Stock > 0);
+                                    var image = Url.Content(product.ImagePath);
+                                    <article class="reading-suggested-card">
+                                        <a class="reading-suggested-photo" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id" tabindex="-1" aria-hidden="true">
+                                            <img src="@image" width="260" height="260" loading="lazy" decoding="async" alt="" />
+                                            @if (item.IsMentioned)
+                                            {
+                                                <span>Trong bài viết</span>
+                                            }
+                                        </a>
+                                        <div class="reading-suggested-copy">
+                                            <h3><a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">@product.Name</a></h3>
+                                            <p>@string.Join(" · ", new[] { product.Notes.Top, product.Notes.Heart, product.Notes.Base }.Where(note => !string.IsNullOrWhiteSpace(note)))</p>
+                                            <div class="reading-suggested-actions">
+                                                <strong>Từ @CustomerCatalog.FormatPrice(product.BasePrice)</strong>
+                                                @if (cheapest is not null && !Model.Preview)
+                                                {
+                                                    <button type="button" class="reading-add" aria-label="Thêm @product.Name vào giỏ hàng"
+                                                            data-reading-add data-product-id="@product.Id" data-sku="@product.Sku" data-name="@product.Name"
+                                                            data-image="@Url.Content(cheapest.ImagePath ?? product.ImagePath)" data-variant-id="@cheapest.Id"
+                                                            data-variant="@cheapest.Name" data-price="@cheapest.Price.ToString("0", CultureInfo.InvariantCulture)"
+                                                            data-stock="@cheapest.Stock"><span aria-hidden="true">+</span></button>
+                                                }
+                                            </div>
+                                        </div>
+                                    </article>
                                 }
                             </div>
-                        </section>
-                    }
-                    <div class="reading-footer">
-                        <a class="btn lumi-btn-outline rounded-pill px-4" asp-controller="Home" asp-action="Relax"
-                           asp-fragment="relax-articles-title">Xem thêm bài viết</a>
-                    </div>
-                    @if (!Model.Preview)
-                    {
-                        <partial name="~/Views/Home/_BlogEngagement.cshtml" model="Model" />
-                    }
-                </div>
+                            <p class="reading-cart-notice" role="status" aria-live="polite" data-reading-cart-notice hidden></p>
+                        </div>
+                    </section>
+                }
             </article>
         }
     </div>
 </div>
 
 @section Scripts {
-    @if (Model?.Preview == false)
+    @if (Model is not null)
     {
         <script type="module" src="~/js/blog-reading.js" asp-append-version="true"></script>
     }

@@ -3,10 +3,11 @@ using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
 using LUMI_Candle.Models.Database.Blog;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace LUMI_Candle.Services.Blog;
 
-public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage media, TimeProvider clock)
+public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage media, TimeProvider clock, IMemoryCache cache)
 {
     private const int PageSize = 20;
     private static readonly string[] ReservedSlugs = ["articles", "new", "categories", "comments", "preview"];
@@ -170,6 +171,7 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
         article.UpdatedAt = now;
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+        cache.Remove(BlogCategoryService.PublicCategoriesKey);
         return article.Id;
     }
 
@@ -218,6 +220,7 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
         article.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+        cache.Remove(BlogCategoryService.PublicCategoriesKey);
     }
 
     public async Task ChangeStatusAsync(int id, BlogArticleStatusInput input, CancellationToken token)
@@ -228,6 +231,7 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
         ApplyState(article, input.Status, input.PublishedAt?.ToUniversalTime(), clock.GetUtcNow());
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+        cache.Remove(BlogCategoryService.PublicCategoriesKey);
     }
 
     public async Task BulkAsync(BlogBulkInput input, CancellationToken token)
@@ -254,6 +258,7 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
         }
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+        cache.Remove(BlogCategoryService.PublicCategoriesKey);
     }
 
     public async Task<int> DuplicateAsync(int id, string? userId, CancellationToken token)
@@ -277,6 +282,7 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
             .Select(x => new BlogProductInput(x.ProductId, x.IsMentioned)).ToArray());
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+        cache.Remove(BlogCategoryService.PublicCategoriesKey);
         return article.Id;
     }
 
@@ -288,6 +294,7 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
         db.RelaxArticles.Remove(article);
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+        cache.Remove(BlogCategoryService.PublicCategoriesKey);
     }
 
     public async Task<IReadOnlyList<BlogProductChoice>> SearchProductsAsync(string? q, CancellationToken token)

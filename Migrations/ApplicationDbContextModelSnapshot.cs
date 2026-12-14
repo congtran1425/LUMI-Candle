@@ -765,6 +765,103 @@ namespace LUMI_Candle.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.ProductReview", b =>
+                {
+                    b.Property<int>("ProductReviewId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ProductReviewId"));
+
+                    b.Property<DateTime?>("AdminRepliedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AdminReply")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("CustomerUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("HelpfulCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ImagePaths")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<int>("OrderItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Rating")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("ReviewerName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("VariantNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("ProductReviewId");
+
+                    b.HasIndex("CustomerUserId");
+
+                    b.HasIndex("OrderItemId")
+                        .IsUnique();
+
+                    b.HasIndex("ProductId", "Rating");
+
+                    b.HasIndex("ProductId", "DeletedAt", "CreatedAt");
+
+                    b.ToTable("ProductReviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductReviews_HelpfulCount", "[HelpfulCount] >= 0");
+
+                            t.HasCheckConstraint("CK_ProductReviews_Rating", "[Rating] BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.ProductReviewVote", b =>
+                {
+                    b.Property<int>("ProductReviewId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CustomerUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("ProductReviewId", "CustomerUserId");
+
+                    b.HasIndex("CustomerUserId");
+
+                    b.ToTable("ProductReviewVotes");
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.ProductVariant", b =>
                 {
                     b.Property<int>("VariantId")
@@ -1515,6 +1612,44 @@ namespace LUMI_Candle.Migrations
                     b.Navigation("ScentGroup");
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.ProductReview", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Database.OrderItem", "OrderItem")
+                        .WithMany()
+                        .HasForeignKey("OrderItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Database.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OrderItem");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.ProductReviewVote", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Database.ProductReview", null)
+                        .WithMany("Votes")
+                        .HasForeignKey("ProductReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.ProductVariant", b =>
                 {
                     b.HasOne("LUMI_Candle.Models.Database.Product", "Product")
@@ -1607,6 +1742,11 @@ namespace LUMI_Candle.Migrations
             modelBuilder.Entity("LUMI_Candle.Models.Database.Product", b =>
                 {
                     b.Navigation("Variants");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.ProductReview", b =>
+                {
+                    b.Navigation("Votes");
                 });
 
             modelBuilder.Entity("LUMI_Candle.Models.Database.ProductVariant", b =>

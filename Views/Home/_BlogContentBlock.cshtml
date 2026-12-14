@@ -57,7 +57,7 @@
         </blockquote>
         break;
     case "steps":
-        <section class="reading-callout">
+        <section class="reading-callout reading-steps">
             <h3>
                 @if (Text("icon") is { Length: > 0 } icon)
                 {
@@ -68,7 +68,7 @@
             <ol>
                 @foreach (var step in data.GetProperty("items").EnumerateArray())
                 {
-                    <li><strong>@step.GetProperty("bold").GetString()</strong> @step.GetProperty("text").GetString()</li>
+                    <li><span><strong>@step.GetProperty("bold").GetString()</strong> @step.GetProperty("text").GetString()</span></li>
                 }
             </ol>
         </section>
@@ -100,7 +100,7 @@
         break;
     case "breathing":
         <p class="reading-breathing">
-            <a class="btn lumi-btn-outline rounded-pill" asp-controller="Home" asp-action="Relax" asp-fragment="breath">Thử bài tập thở</a>
+            <a class="btn lumi-btn-outline rounded-pill" asp-route="relax-list" asp-fragment="breath">Thử bài tập thở</a>
         </p>
         break;
     case "list":

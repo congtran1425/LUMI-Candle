@@ -1,0 +1,32 @@
+@model (RelaxArticle Article, bool Featured)
+@{
+    var article = Model.Article;
+    var tagClass = article.Category switch
+    {
+        "Mẹo dùng nến" => "t-tips",
+        "Chăm sóc tinh thần" => "t-mind",
+        _ => "t-story"
+    };
+}
+<article id="@article.Slug" class="relax-article @(Model.Featured ? "featured" : null)" aria-labelledby="title-@article.Slug">
+    <a class="article-photo" asp-route="relax-article" asp-route-slug="@article.Slug" tabindex="-1" aria-hidden="true">
+        <img src="@article.ImageUrl" asp-append-version="true" alt="" loading="lazy" decoding="async" width="640" height="400" />
+    </a>
+    <div class="article-body">
+        <span class="tag @tagClass" data-category-color="@article.CategoryColor">@article.Category</span>
+        <h3 id="title-@article.Slug"><a asp-route="relax-article" asp-route-slug="@article.Slug">@article.Title</a></h3>
+        <p>@article.Excerpt</p>
+        <p class="article-meta">
+            @if (Model.Featured)
+            {
+                @article.Author <span aria-hidden="true">·</span>
+            }
+            @article.ReadMinutes phút đọc
+        </p>
+        @if (Model.Featured)
+        {
+            <a class="article-link" asp-route="relax-article" asp-route-slug="@article.Slug"
+               aria-describedby="title-@article.Slug">Đọc câu chuyện <span aria-hidden="true">→</span></a>
+        }
+    </div>
+</article>

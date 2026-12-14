@@ -6,6 +6,7 @@ using LUMI_Candle.Services.Blog;
 using System.Security.Claims;
 using LUMI_Candle.Models.Identity;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,7 @@ var adminAccess = new AdminAccessOptions(
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddMemoryCache();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
@@ -33,6 +35,22 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, cancellationToken) =>
+    {
+        var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+        if (policy is not ("review-submit" or "blog-write" or "blog-reaction"))
+            return ValueTask.CompletedTask;
+
+        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        return new ValueTask(context.HttpContext.Response.WriteAsync(
+            "Bạn thao tác hơi nhanh, thử lại sau ít phút nhé.", cancellationToken));
+    };
+    options.AddPolicy("review-submit", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    options.AddPolicy("blog-reaction", context => RateLimitPartition.GetFixedWindowLimiter(
+        BlogAudienceService.VisitorKey(context, context.User.FindFirstValue(ClaimTypes.NameIdentifier)),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("blog-write", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -62,6 +80,13 @@ builder.Services.AddSingleton<BlogPreview>();
 builder.Services.AddScoped<BlogArticleService>();
 builder.Services.AddScoped<BlogCategoryService>();
 builder.Services.AddScoped<BlogCommentModerationService>();
+builder.Services.AddScoped<ProductReviewService>();
+builder.Services.AddSingleton(services =>
+{
+    var environment = services.GetRequiredService<IWebHostEnvironment>();
+    var configured = builder.Configuration["ReviewImages:Directory"] ?? "App_Data/review-images";
+    return new ReviewImageStore(Path.GetFullPath(configured, environment.ContentRootPath));
+});
 builder.Services.AddScoped<BlogAudienceService>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
@@ -153,6 +178,8 @@ app.MapGet("/uploads/blog/{year:int}/{month:int}/{fileName}",
     (int year, int month, string fileName, BlogMediaStorage images, HttpContext context) => images.Open(year, month, fileName, context));
 app.MapGet("/images/products/defaults/{fileName}", (string fileName, ProductImageStore images) => images.OpenBundled(fileName));
 app.MapGet("/media/products/{key:guid}.webp", (Guid key, ProductImageStore images) => images.Open(key));
+app.MapGet("/media/reviews/{key:guid}.webp", (Guid key, ProductReviewService reviews, CancellationToken token) =>
+    reviews.OpenImageAsync(key, token));
 
 app.MapControllerRoute(
     name: "default",

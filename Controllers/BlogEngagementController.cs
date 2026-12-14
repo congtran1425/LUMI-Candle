@@ -11,17 +11,20 @@ namespace LUMI_Candle.Controllers;
 [BlogRequest]
 public sealed class BlogEngagementController(BlogAudienceService audience, BlogCommentModerationService comments) : Controller
 {
-    public sealed record CommentInput(string? Content, int? ParentId, string? GuestName);
+    public sealed record CommentInput(string? Content, int? ParentId, string? GuestName, string? Website);
     private string? UserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
     [HttpGet("Engagement")]
-    public async Task<IActionResult> Engagement(string slug, CancellationToken token)
+    public async Task<IActionResult> Engagement(string slug, CancellationToken token, int page = 1, string? sort = null)
     {
         var id = await audience.PublicIdAsync(slug, token);
         var visitor = BlogAudienceService.VisitorKey(HttpContext, UserId);
+        var discussion = await comments.PublicCommentsAsync(id, visitor, page, sort == "oldest", token);
         return Ok(new
         {
-            comments = await comments.PublicCommentsAsync(id, visitor, token),
+            comments = discussion.Items,
+            commentTotal = discussion.Total,
+            remaining = discussion.Remaining,
             reactions = await audience.ReactionsAsync(id, visitor, token)
         });
     }
@@ -31,6 +34,8 @@ public sealed class BlogEngagementController(BlogAudienceService audience, BlogC
     public async Task<IActionResult> AddComment(string slug, [FromBody] CommentInput input, CancellationToken token)
     {
         var id = await audience.PublicIdAsync(slug, token);
+        if (!string.IsNullOrWhiteSpace(input.Website))
+            return Ok(new { approved = false });
         var approved = await comments.SubmitAsync(id, input.ParentId, UserId, input.GuestName, input.Content,
             BlogAudienceService.HashIp(HttpContext), token);
         return Ok(new { approved });
@@ -46,7 +51,7 @@ public sealed class BlogEngagementController(BlogAudienceService audience, BlogC
     }
 
     [HttpPost("Reaction")]
-    [EnableRateLimiting("blog-write")]
+    [EnableRateLimiting("blog-reaction")]
     public async Task<IActionResult> React(string slug, [FromBody] BlogReactionInput input, CancellationToken token)
     {
         var articleId = await audience.PublicIdAsync(slug, token);
