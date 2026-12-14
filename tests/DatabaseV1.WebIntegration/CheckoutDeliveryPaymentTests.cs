@@ -211,7 +211,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         const string oldHistoryNote = "Đơn thử ZaloPay Sandbox, không giữ tồn kho và không giao hàng.";
         await db.OrderStatusHistories.Where(entry => entry.OrderId == interactive.OrderId && entry.OldStatus == null)
             .ExecuteUpdateAsync(update => update.SetProperty(entry => entry.Note, oldHistoryNote));
-        var admin = scope.ServiceProvider.GetRequiredService<AdminOrderQueryService>();
+        var admin = scope.ServiceProvider.GetRequiredService<IAdminOrderQueryService>();
         var detail = Assert.IsType<AdminOrderDetail>(await admin.GetOrderAsync(interactive.OrderId));
         Assert.Equal("Đơn ZaloPay được tạo, không giữ tồn kho và không giao hàng.", Assert.Single(detail.StatusHistory).Note);
     }
