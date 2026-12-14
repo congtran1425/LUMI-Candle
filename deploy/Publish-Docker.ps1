@@ -39,7 +39,7 @@ try {
         throw 'Missing native Linux image library in the published application.'
     }
     Get-Content -LiteralPath (Join-Path $source 'appsettings.json') -Raw | ConvertFrom-Json |
-        Select-Object Database, Logging, AllowedHosts | ConvertTo-Json -Depth 10 |
+        Select-Object Database, Logging, AllowedHosts, CustomerChat | ConvertTo-Json -Depth 10 |
         Set-Content -LiteralPath (Join-Path $web 'appsettings.json') -Encoding utf8NoBOM
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Dockerfile') -Destination $context
     Set-Content -LiteralPath (Join-Path $destination 'revision.txt') -Value $revision -Encoding ascii
