@@ -336,7 +336,15 @@
     border-radius: 50%;
     background: #eef2e9;
     color: #415941;
-    font-size: 1.35rem;
+}
+
+.lumi-payment-success-mark::before {
+    content: '';
+    width: 1.14rem;
+    height: .65rem;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-.12rem) rotate(-45deg);
 }
 
 .lumi-payment-success .customer-title { margin-bottom: .4rem; }
