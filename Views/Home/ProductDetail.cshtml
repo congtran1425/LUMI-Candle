@@ -1,14 +1,19 @@
-@model CustomerProduct
+@model ProductDetailPageModel
 @{
-    ViewData["Title"] = Model.Name;
-    var selected = Model.Variants.FirstOrDefault(v => v.IsCover) ?? Model.Variants[0];
-    var gallery = new ProductGallery(Model.Name, Model.ImagePath,
-        Model.Variants.Select(v => new VariantPhoto(v.Name, v.ImagePath, v == selected)).ToArray());
+    var product = Model.Product;
+    ViewData["Title"] = product.Name;
+    var selected = product.Variants.FirstOrDefault(v => v.IsCover) ?? product.Variants[0];
+    var gallery = new ProductGallery(product.Name, product.ImagePath,
+        product.Variants.Select(v => new VariantPhoto(v.Name, v.ImagePath, v == selected)).ToArray());
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/catalog.css" asp-append-version="true" />
+    @if (Model.Reviews is not null)
+    {
+        <link rel="stylesheet" href="~/css/reviews.css" asp-append-version="true" />
+    }
 }
 
 <div class="lumi-customer-page">
@@ -16,38 +21,57 @@
         <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
             <a asp-controller="Home" asp-action="Index">Trang chủ</a><span aria-hidden="true">/</span>
             <a asp-controller="Home" asp-action="Products">Sản phẩm</a><span aria-hidden="true">/</span>
-            <span aria-current="page">@Model.Name</span>
+            <span aria-current="page">@product.Name</span>
         </nav>
 
-        <div class="catalog-detail" id="catalog-detail" data-product-id="@Model.Id"
-             data-product-sku="@Model.Sku" data-product-name="@Model.Name">
+        <div class="catalog-detail" id="catalog-detail" data-product-id="@product.Id"
+             data-product-sku="@product.Sku" data-product-name="@product.Name">
             <partial name="_ProductGallery" model="gallery" />
             <div>
                 <div class="catalog-detail-meta">
-                    <span class="catalog-tag">@Model.ScentText</span>
-                    <span class="catalog-sku">SKU @Model.Sku</span>
+                    <span class="catalog-tag">@product.ScentText</span>
+                    <span class="catalog-sku">SKU @product.Sku</span>
                 </div>
-                <h1 class="customer-title">@Model.Name</h1>
+                <h1 class="customer-title">@product.Name</h1>
+                @if (Model.Reviews is { } reviewPage)
+                {
+                    var stats = reviewPage.Stats;
+                    <div class="product-reviews review-inline-summary">
+                        @if (stats.Count > 0)
+                        {
+                            <strong>@stats.Average.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)</strong>
+                            <partial name="~/Views/Home/_ReviewStars.cshtml" model="stats.Average" />
+                            <span class="review-separator" aria-hidden="true">|</span>
+                            <a href="#danh-gia">@stats.Count đánh giá</a>
+                        }
+                        else
+                        {
+                            <a href="#danh-gia">Chưa có đánh giá</a>
+                        }
+                        <span class="review-separator" aria-hidden="true">|</span>
+                        <span class="review-muted">Đã bán @stats.Sold</span>
+                    </div>
+                }
                 <p id="detail-price" class="catalog-detail-price" aria-live="polite">@CustomerCatalog.FormatPrice(selected.Price)</p>
                 @if (selected.Id > 0)
                 {
                     <p id="detail-stock" class="customer-note" aria-live="polite">Tồn kho: @selected.Stock</p>
                 }
-                <p class="customer-intro mb-4">@Model.Description</p>
+                <p class="customer-intro mb-4">@product.Description</p>
 
                 <section class="catalog-notes" aria-labelledby="catalog-notes-title">
                     <h2 id="catalog-notes-title">Cấu trúc tầng hương đặc trưng</h2>
                     <ul class="list-unstyled mb-0">
-                        <li><strong>Hương đầu (Top)</strong> · @Model.Notes.Top</li>
-                        <li><strong>Hương giữa (Heart)</strong> · @Model.Notes.Heart</li>
-                        <li><strong>Hương cuối (Base)</strong> · @Model.Notes.Base</li>
+                        <li><strong>Hương đầu (Top)</strong> · @product.Notes.Top</li>
+                        <li><strong>Hương giữa (Heart)</strong> · @product.Notes.Heart</li>
+                        <li><strong>Hương cuối (Base)</strong> · @product.Notes.Base</li>
                     </ul>
                 </section>
 
                 <fieldset id="catalog-options" disabled>
                     <legend class="catalog-option-label">Chọn phân loại</legend>
                     <div id="catalog-variants" class="catalog-variants">
-                        @foreach (var variant in Model.Variants)
+                        @foreach (var variant in product.Variants)
                         {
                             <button type="button" class="customer-chip" data-variant-id="@variant.Id" data-variant="@variant.Name"
                                     data-price="@variant.Price.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" data-stock="@variant.Stock"
@@ -66,15 +90,31 @@
                         <button type="button" id="detail-add" class="customer-button">Thêm vào giỏ hàng</button>
                     </div>
                 </fieldset>
+                @if (Model.Reviews is not null)
+                {
+                    <ul class="product-reviews review-perks" aria-label="Cam kết của LUMI">
+                        <li><span aria-hidden="true">🚚</span> Giao toàn quốc, COD</li>
+                        <li><span aria-hidden="true">🌱</span> 100% sáp đậu nành</li>
+                        <li><span aria-hidden="true">↩️</span> Đổi trả 7 ngày nếu lỗi</li>
+                    </ul>
+                }
                 <a class="customer-text-link d-inline-block mt-3" asp-controller="Home" asp-action="Cart">
                     Xem giỏ hàng <span data-cart-count></span> <span aria-hidden="true">→</span>
                 </a>
                 <p id="detail-notice" class="catalog-toast" role="status"></p>
             </div>
         </div>
+        @if (Model.Reviews is not null)
+        {
+            <partial name="~/Views/Home/_ProductReviews.cshtml" model="Model" />
+        }
     </div>
 </div>
 
 @section Scripts {
     <script type="module" src="~/js/customer/product-detail.js" asp-append-version="true"></script>
+    @if (Model.Reviews is not null)
+    {
+        <script type="module" src="~/js/customer/review-form.js" asp-append-version="true"></script>
+    }
 }

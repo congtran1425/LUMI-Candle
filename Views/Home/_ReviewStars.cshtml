@@ -1,0 +1,11 @@
+@model decimal
+@using System.Globalization
+@{
+    var rating = Math.Clamp(Math.Round(Model * 2m, MidpointRounding.AwayFromZero) / 2m, 0m, 5m);
+    var percent = (rating * 20m).ToString("0", CultureInfo.InvariantCulture);
+    var label = $"{Model.ToString("0.#", CultureInfo.GetCultureInfo("vi-VN"))} trên 5 sao";
+}
+<span class="review-stars" role="img" aria-label="@label">
+    <span aria-hidden="true">★★★★★</span>
+    <span aria-hidden="true" class="review-stars-filled" style="width: @(percent)%">★★★★★</span>
+</span>

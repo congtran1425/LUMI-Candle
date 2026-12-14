@@ -1,0 +1,77 @@
+@model RelaxPageModel
+<section class="article-section" aria-labelledby="relax-articles-title" data-relax-articles>
+    <div class="container">
+        <div class="sec-head">
+            <h2 id="relax-articles-title">Những trang viết ấm áp</h2>
+            <p>Câu chuyện của Lumi, mẹo để nến cháy đẹp hơn và những thói quen nhỏ giúp bạn chăm sóc tinh thần mỗi ngày.</p>
+        </div>
+
+        @if (Model.TotalArticles == 0)
+        {
+            <p>Lumi đang chuẩn bị bài viết mới.</p>
+        }
+        else
+        {
+            <nav class="filters" aria-label="Danh mục bài viết">
+                <a class="chip" asp-route="relax-list" asp-fragment="relax-articles-title" data-relax-filter
+                   aria-current="@(Model.SelectedCategory is null ? "page" : null)">Tất cả <small>@Model.TotalArticles</small></a>
+                @foreach (var category in Model.Categories)
+                {
+                    <a class="chip" asp-route="relax-list" asp-route-danh-muc="@category.Slug" asp-fragment="relax-articles-title"
+                       data-category-color="@category.Color" data-relax-filter
+                       aria-current="@(Model.SelectedCategory == category.Slug ? "page" : null)">@category.Name <small>@category.PublishedCount</small></a>
+                }
+            </nav>
+            @if (Model.SelectedCategory is null)
+            {
+                @if (Model.FeaturedArticle is { } featured)
+                {
+                    <partial name="~/Views/Home/_RelaxArticleCard.cshtml" model="(featured, true)" />
+                }
+                @foreach (var category in Model.Categories)
+                {
+                    var articles = category.Articles.Where(article => article != Model.FeaturedArticle).Take(3).ToArray();
+                    if (articles.Length == 0) { continue; }
+                    <section class="relax-category-group" aria-labelledby="relax-category-@category.Slug">
+                        <header class="relax-group-heading">
+                            <h3 id="relax-category-@category.Slug">@category.Name</h3>
+                            <a asp-route="relax-list" asp-route-danh-muc="@category.Slug" asp-fragment="relax-articles-title"
+                               data-relax-filter aria-label="Xem tất cả bài viết @category.Name">Xem tất cả <span aria-hidden="true">→</span></a>
+                        </header>
+                        <div class="article-list article-list-rail">
+                            @foreach (var article in articles)
+                            {
+                                <partial name="~/Views/Home/_RelaxArticleCard.cshtml" model="(article, false)" />
+                            }
+                        </div>
+                    </section>
+                }
+            }
+            else
+            {
+                <div class="article-list">
+                    @foreach (var article in Model.Articles)
+                    {
+                        <partial name="~/Views/Home/_RelaxArticleCard.cshtml" model="(article, false)" />
+                    }
+                </div>
+                @if (Model.ArticlePageCount > 1)
+                {
+                    <nav class="relax-article-pages" aria-label="Trang bài viết">
+                        @if (Model.ArticlePage > 1)
+                        {
+                            <a class="chip" asp-route="relax-list" asp-route-danh-muc="@Model.SelectedCategory"
+                               asp-route-trang="@(Model.ArticlePage - 1)" asp-fragment="relax-articles-title" data-relax-filter>Trang trước</a>
+                        }
+                        <span>Trang @Model.ArticlePage / @Model.ArticlePageCount</span>
+                        @if (Model.ArticlePage < Model.ArticlePageCount)
+                        {
+                            <a class="chip" asp-route="relax-list" asp-route-danh-muc="@Model.SelectedCategory"
+                               asp-route-trang="@(Model.ArticlePage + 1)" asp-fragment="relax-articles-title" data-relax-filter>Trang sau</a>
+                        }
+                    </nav>
+                }
+            }
+        }
+    </div>
+</section>

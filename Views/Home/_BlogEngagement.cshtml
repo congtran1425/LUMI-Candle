@@ -1,36 +1,70 @@
 @model BlogReadingPage
-<section class="reading-community" data-blog-reading data-base="@Url.Content($"~/Home/Relax/{Model.Slug}")">
-    <h2>Bạn thấy bài viết thế nào?</h2>
-    <form data-engagement-form>
+@using System.Security.Claims
+@{
+    var authenticated = User.Identity?.IsAuthenticated == true;
+    var displayName = User.FindFirstValue("DisplayName") ?? User.Identity?.Name ?? "bạn";
+    if (displayName.Contains('@')) { displayName = "bạn"; }
+}
+<section class="reading-community" id="binh-luan" data-blog-reading data-base="@Url.Content($"~/Home/Relax/{Model.Slug}")"
+         data-initial-discussion="@System.Text.Json.JsonSerializer.Serialize(Model.Discussion, System.Text.Json.JsonSerializerOptions.Web)">
+    <form class="reading-reaction-panel" data-engagement-form>
         @Html.AntiForgeryToken()
+        <h2>Bạn thấy bài viết này thế nào?</h2>
         <div class="reading-reactions" role="group" aria-label="Cảm xúc">
-            <button type="button" data-reaction="0" aria-pressed="false">❤️ Yêu thích <span></span></button>
-            <button type="button" data-reaction="1" aria-pressed="false">🕯️ Ấm áp <span></span></button>
-            <button type="button" data-reaction="2" aria-pressed="false">💡 Hữu ích <span></span></button>
-            <button type="button" data-reaction="3" aria-pressed="false">😌 Thư thái <span></span></button>
+            <button type="button" data-reaction="0" aria-pressed="false"><span aria-hidden="true">❤️</span> Yêu thích <small data-reaction-count></small></button>
+            <button type="button" data-reaction="1" aria-pressed="false"><span aria-hidden="true">🕯️</span> Ấm lòng <small data-reaction-count></small></button>
+            <button type="button" data-reaction="2" aria-pressed="false"><span aria-hidden="true">💡</span> Hữu ích <small data-reaction-count></small></button>
+            <button type="button" data-reaction="3" aria-pressed="false"><span aria-hidden="true">😌</span> Thư thái <small data-reaction-count></small></button>
         </div>
     </form>
-    <p data-community-status role="status"></p>
-    <h2>Bình luận</h2>
-    @if (Model.AllowComments && (User.Identity?.IsAuthenticated == true || Model.AllowGuests))
+    <header class="reading-community-header">
+        <h2>Bình luận <span data-comment-total></span></h2>
+        <div>
+            <label class="visually-hidden" for="blog-comments-sort">Sắp xếp bình luận</label>
+            <select id="blog-comments-sort" data-comment-sort>
+                <option value="newest">Mới nhất</option>
+                <option value="oldest">Cũ nhất</option>
+            </select>
+        </div>
+    </header>
+    @if (Model.AllowComments && (authenticated || Model.AllowGuests))
     {
-        <form class="reading-comment-form" data-comment-form>
-            @if (User.Identity?.IsAuthenticated != true)
-            {
-                <label for="blog-guest-name">Tên hiển thị</label>
-                <input class="form-control" id="blog-guest-name" name="guestName" maxlength="100" required />
-            }
-            <p class="reading-reply-to" data-reply-to hidden>
-                <span></span> <button type="button" class="btn btn-link" data-cancel-reply>Hủy trả lời</button>
-            </p>
-            <label for="blog-comment-text">Nội dung bình luận</label>
-            <textarea class="form-control" id="blog-comment-text" name="content" rows="4" maxlength="2000" required></textarea>
-            <button class="btn lumi-btn-primary rounded-pill" type="submit">Gửi bình luận</button>
+        <form class="reading-comment-form" data-comment-form data-author="@(authenticated ? displayName : "")">
+            <span class="reading-avatar reading-avatar-self" aria-hidden="true">@(authenticated && displayName != "bạn" ? displayName[..1].ToUpperInvariant() : "L")</span>
+            <div class="reading-comment-editor">
+                @if (!authenticated)
+                {
+                    <label class="visually-hidden" for="blog-guest-name">Tên hiển thị</label>
+                    <input class="form-control" id="blog-guest-name" name="guestName" maxlength="100" placeholder="Tên hiển thị" required />
+                }
+                <p class="reading-reply-to" data-reply-to hidden>
+                    <span></span> <button type="button" class="btn btn-link" data-cancel-reply>Hủy trả lời</button>
+                </p>
+                <input name="website" type="text" tabindex="-1" autocomplete="off" hidden />
+                <label class="visually-hidden" for="blog-comment-text">Nội dung bình luận</label>
+                <textarea id="blog-comment-text" name="content" rows="3" minlength="2" maxlength="2000"
+                          placeholder="Chia sẻ cảm nhận hoặc mẹo dùng nến của bạn..." required></textarea>
+                <div class="reading-editor-actions">
+                    <span class="reading-comment-hint">@(authenticated ? "Bình luận với tên " + displayName : "Bình luận với tên hiển thị")</span>
+                    <span class="reading-comment-hint" data-character-count>0 / 2000</span>
+                    <button class="btn lumi-btn-primary rounded-pill" type="submit">Gửi bình luận</button>
+                </div>
+            </div>
         </form>
     }
     else if (Model.AllowComments)
     {
-        <p><a asp-controller="Home" asp-action="SignIn" asp-route-returnUrl="@Context.Request.Path">Đăng nhập để bình luận</a></p>
+        <p class="reading-comment-empty"><a class="btn lumi-btn-outline rounded-pill" asp-controller="Home" asp-action="SignIn"
+           asp-route-returnUrl="@(Context.Request.Path + "#binh-luan")">Đăng nhập để bình luận</a></p>
     }
+    else
+    {
+        <p class="reading-comment-empty">Bình luận đã đóng.</p>
+    }
+    <p data-community-status role="status"></p>
+    <div data-pending-comments></div>
     <div data-public-comments aria-busy="true"></div>
+    <div class="reading-more-comments">
+        <button type="button" class="btn lumi-btn-outline rounded-pill" data-more-comments hidden></button>
+    </div>
 </section>

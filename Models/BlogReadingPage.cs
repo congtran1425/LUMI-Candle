@@ -7,4 +7,6 @@ public sealed record BlogReadingPage(
     string Author, int ReadMinutes, bool ShowToc, bool AllowComments, bool AllowGuests, bool Preview,
     DateTimeOffset? PublishedAt, string? SeoTitle, string? SeoDescription, IReadOnlyList<BlogBlock> Blocks,
     IReadOnlyList<BlogHeading> Headings, IReadOnlyDictionary<int, BlogProductChoice> Products,
-    IReadOnlyList<BlogProductInput> Recommendations);
+    IReadOnlyList<BlogSuggestedProduct> SuggestedProducts, string? CategorySlug, string? CategoryColor, DateTimeOffset UpdatedAt, BlogPublicDiscussion? Discussion);
+
+public sealed record BlogSuggestedProduct(CustomerProduct Product, bool IsMentioned);

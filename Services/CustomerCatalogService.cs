@@ -9,6 +9,7 @@ public interface ICustomerCatalogService
 {
     Task<IReadOnlyList<CustomerProduct>> GetActiveProductsAsync(CancellationToken cancellationToken = default);
     Task<CustomerProduct?> GetActiveProductAsync(int productId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CustomerProduct>> GetActiveProductsAsync(IReadOnlyCollection<int> productIds, CancellationToken cancellationToken);
 }
 
 public sealed class CustomerCatalogService(ApplicationDbContext db, ProductImageStore images) : ICustomerCatalogService
@@ -23,6 +24,13 @@ public sealed class CustomerCatalogService(ApplicationDbContext db, ProductImage
     {
         var product = await ActiveProducts().SingleOrDefaultAsync(x => x.ProductId == productId, cancellationToken);
         return product is null ? null : Map(product);
+    }
+
+    public async Task<IReadOnlyList<CustomerProduct>> GetActiveProductsAsync(IReadOnlyCollection<int> productIds, CancellationToken cancellationToken)
+    {
+        if (productIds.Count == 0) return [];
+        var products = await ActiveProducts().Where(product => productIds.Contains(product.ProductId)).ToListAsync(cancellationToken);
+        return products.Select(Map).ToArray();
     }
 
     private IQueryable<Product> ActiveProducts() => db.Products.AsNoTracking()

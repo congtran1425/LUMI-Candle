@@ -4,6 +4,7 @@
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/password-peek.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
 }
@@ -33,7 +34,13 @@
                 </div>
                 <div class="customer-field">
                     <label asp-for="Password">Mật khẩu</label>
-                    <input asp-for="Password" class="form-control customer-control" autocomplete="current-password" />
+                    <div class="lumi-password-field">
+                        <input asp-for="Password" class="form-control customer-control" autocomplete="current-password" />
+                        <button type="button" class="lumi-password-peek" data-password-peek
+                                aria-controls="Password" aria-pressed="false" aria-label="Xem mật khẩu">
+                            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     <span asp-validation-for="Password" class="lumi-auth-error"></span>
                 </div>
                 <div class="lumi-signin-options">
@@ -51,5 +58,6 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/password-peek.js" asp-append-version="true"></script>
     <partial name="_ValidationScriptsPartial" />
 }

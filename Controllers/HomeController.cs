@@ -25,6 +25,8 @@ namespace LUMI_Candle.Controllers
         SignInManager<CustomerUser> signInManager,
         ApplicationDbContext dbContext,
         BlogArticleService blogArticles,
+        BlogCategoryService blogCategories,
+        ProductReviewService productReviews,
         TimeProvider clock,
         IPasswordResetEmailSender passwordResetEmailSender,
         ILogger<HomeController> logger) : Controller
@@ -108,9 +110,11 @@ namespace LUMI_Candle.Controllers
             return View();
         }
 
-        [HttpGet]
+        [HttpGet("Home/Relax")]
+        [HttpGet("goc-thu-gian", Name = "relax-list")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public async Task<IActionResult> Relax(CancellationToken cancellationToken)
+        public async Task<IActionResult> Relax(CancellationToken cancellationToken,
+            [FromQuery(Name = "danh-muc")] string? category, [FromQuery(Name = "trang")] int page = 1)
         {
             var articles = await blogArticles.PublicArticles(clock.GetUtcNow())
                 .Where(article => article.BlogCategory == null || article.BlogCategory.IsVisible)
@@ -121,12 +125,14 @@ namespace LUMI_Candle.Controllers
                     article.BlogCategory == null ? article.Category : article.BlogCategory.Name, article.Excerpt,
                     article.CoverPath, article.ReadMinutes, article.IsFeatured,
                     article.BlogCategory == null ? int.MaxValue : article.BlogCategory.SortOrder,
-                    article.BlogCategory == null ? "sand" : article.BlogCategory.ColorKey))
+                    article.BlogCategory == null ? "sand" : article.BlogCategory.ColorKey,
+                    article.BlogCategory == null ? null : article.BlogCategory.Slug, article.AuthorName))
                 .ToListAsync(cancellationToken);
 
             ViewData["Title"] = "Góc thư giãn";
             ViewData["IsRelaxPage"] = true;
-            return View(RelaxPageModel.Create(articles));
+            var counts = await blogCategories.PublicCountsAsync(cancellationToken);
+            return View(RelaxPageModel.Create(articles, category, page, counts));
         }
 
         [HttpGet]
@@ -178,7 +184,15 @@ namespace LUMI_Candle.Controllers
             var product = UseDatabaseCatalog
                 ? await customerCatalog.GetActiveProductAsync(productId, cancellationToken)
                 : CustomerCatalog.Products.FirstOrDefault(item => item.Id == productId);
-            return ModelState.IsValid && product is not null ? View(product) : NotFound();
+            if (!ModelState.IsValid || product is null)
+                return NotFound();
+
+            var filter = ProductReviewFilter.Read(Request.Query);
+            var customerId = User.IsInRole(CustomerAccountDefaults.Role) ? userManager.GetUserId(User) : null;
+            var reviews = UseDatabaseCatalog
+                ? await productReviews.GetPublicAsync(productId, customerId, filter.Rating, filter.WithImages, filter.Sort, filter.Page, cancellationToken)
+                : null;
+            return View(new ProductDetailPageModel(product, reviews, filter));
         }
 
         [HttpGet]

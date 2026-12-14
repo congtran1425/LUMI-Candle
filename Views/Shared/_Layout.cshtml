@@ -84,7 +84,7 @@
                         <li class="nav-item">
                             <a class="nav-link @(isRelaxPage ? "active" : "")"
                                aria-current="@(isRelaxPage ? "page" : null)"
-                               asp-controller="Home" asp-action="Relax">Góc thư giãn</a>
+                               asp-route="relax-list">Góc thư giãn</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(isContactPage ? "active" : "")"
@@ -141,7 +141,7 @@
                     <ul class="list-unstyled d-grid gap-2 mb-0">
                         <li><a asp-controller="Home" asp-action="Index" asp-fragment="products">Sản phẩm</a></li>
                         <li><a asp-controller="Home" asp-action="About">Câu chuyện Lumi</a></li>
-                        <li><a asp-controller="Home" asp-action="Relax">Góc thư giãn</a></li>
+                        <li><a asp-route="relax-list">Góc thư giãn</a></li>
                         <li><a asp-controller="Home" asp-action="Contact">Liên hệ</a></li>
                     </ul>
                 </div>

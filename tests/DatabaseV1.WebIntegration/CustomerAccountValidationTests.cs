@@ -1,10 +1,38 @@
 using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
 namespace LUMI_Candle.WebIntegrationTests;
 
 public sealed partial class CustomerAdminDatabaseFlowTests
 {
+    [Fact]
+    public async Task Password_fields_include_hold_to_reveal_controls_on_customer_and_admin_login_pages()
+    {
+        using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        foreach (var (path, label) in new[]
+        {
+            ("/Home/SignIn", "Xem mật khẩu"),
+            ("/Home/SignUp", "Xem mật khẩu"),
+            ("/Admin/Login", "Xem mật khẩu quản trị")
+        })
+        {
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync(path));
+            Assert.Contains("data-password-peek", html, StringComparison.Ordinal);
+            Assert.Contains("aria-controls=\"Password\"", html, StringComparison.Ordinal);
+            Assert.Contains($"aria-label=\"{label}\"", html, StringComparison.Ordinal);
+            Assert.Contains("/js/password-peek.js", html, StringComparison.Ordinal);
+            if (path == "/Home/SignUp")
+            {
+                Assert.Contains("aria-controls=\"ConfirmPassword\"", html, StringComparison.Ordinal);
+                Assert.Contains("aria-label=\"Xem mật khẩu xác nhận\"", html, StringComparison.Ordinal);
+            }
+        }
+    }
+
     [Theory]
     [InlineData("/Home/SignIn")]
     [InlineData("/Home/SignUp")]

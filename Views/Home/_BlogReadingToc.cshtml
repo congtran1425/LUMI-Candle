@@ -1,0 +1,20 @@
+@model (BlogReadingPage Page, bool ShowProducts)
+<ol class="reading-toc-links">
+    @foreach (var heading in Model.Page.Headings)
+    {
+        <li class="reading-toc-level-@heading.Level"><a href="#@heading.Id" data-reading-heading>@heading.Text</a></li>
+    }
+</ol>
+@if (!Model.Page.Preview || Model.ShowProducts)
+{
+    <ul class="reading-toc-links reading-toc-shortcuts">
+        @if (!Model.Page.Preview)
+        {
+            <li><a href="#binh-luan"><i class="fa-regular fa-comment" aria-hidden="true"></i> Bình luận <span data-comment-total></span></a></li>
+        }
+        @if (Model.ShowProducts)
+        {
+            <li><a href="#san-pham"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i> Sản phẩm gợi ý</a></li>
+        }
+    </ul>
+}

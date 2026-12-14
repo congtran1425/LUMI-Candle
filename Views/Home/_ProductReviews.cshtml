@@ -1,0 +1,200 @@
+@model ProductDetailPageModel
+@using System.Globalization
+@using LUMI_Candle.Models.Identity
+@{
+    var reviews = Model.Reviews!;
+    var stats = reviews.Stats;
+    var filter = Model.Filter;
+    var productId = Model.Product.Id;
+    var action = Url.Action("ProductDetail", "Home", new { id = productId }) + "#danh-gia";
+    string ReviewUrl(ProductReviewFilter options) => Url.Action("ProductDetail", "Home", options.RouteValues(productId)) + "#danh-gia";
+    var signInUrl = Url.Action("SignIn", "Home", new { returnUrl = ReviewUrl(filter) });
+    var sortLabel = ProductReviewFilter.SortOptions.First(option => option.Key == filter.Sort).Value;
+    var feedback = TempData["ReviewFeedback"] as string;
+    var error = Model.Error ?? TempData["ReviewError"] as string;
+    var shownPages = new SortedSet<int> { 1, reviews.PageCount };
+    for (var page = Math.Max(1, reviews.Page - 1); page <= Math.Min(reviews.PageCount, reviews.Page + 1); page++)
+        shownPages.Add(page);
+    var chips = new[] { (Rating: (int?)null, Label: "Tất cả") }.Concat(Enumerable.Range(1, 5).Reverse()
+        .Select(rating => (Rating: (int?)rating, Label: $"{rating} sao ({stats.ByRating.GetValueOrDefault(rating)})")));
+}
+
+<section id="danh-gia" class="product-reviews review-section" aria-labelledby="product-review-title">
+    <h2 id="product-review-title">Đánh giá sản phẩm</h2>
+
+    @if (stats.Count > 0)
+    {
+        <div class="review-panel review-overview">
+            <div class="review-average">
+                <div class="review-big-score">@stats.Average.ToString("0.0", CultureInfo.InvariantCulture)<small>/5</small></div>
+                <partial name="~/Views/Home/_ReviewStars.cshtml" model="stats.Average" />
+                <p class="review-muted">@stats.Count đánh giá</p>
+            </div>
+            <div class="review-distribution" aria-label="Thống kê đánh giá theo số sao">
+                @for (var rating = 5; rating >= 1; rating--)
+                {
+                    var count = stats.ByRating.GetValueOrDefault(rating);
+                    var percent = ((decimal)count / stats.Count * 100m).ToString("0.##", CultureInfo.InvariantCulture);
+                    <div class="review-bar">
+                        <span aria-label="@($"{rating} sao")">@rating ★</span>
+                        <span class="review-bar-track" aria-hidden="true"><span style="width: @(percent)%"></span></span>
+                        <span>@count</span>
+                    </div>
+                }
+            </div>
+            <div class="review-filters">
+                <div class="review-chips" role="group" aria-label="Lọc đánh giá">
+                    @foreach (var chip in chips)
+                    {
+                        var active = filter.Rating == chip.Rating && (chip.Rating.HasValue || !filter.WithImages);
+                        <form method="get" action="@action">
+                            @if (chip.Rating.HasValue)
+                            {
+                                <input type="hidden" name="sao" value="@chip.Rating.Value" />
+                                @if (filter.WithImages)
+                                {
+                                    <input type="hidden" name="anh" value="1" />
+                                }
+                            }
+                            @if (filter.Sort != ProductReviewFilter.Newest)
+                            {
+                                <input type="hidden" name="sap-xep" value="@filter.Sort" />
+                            }
+                            <button type="submit" class="review-chip" aria-pressed="@(active ? "true" : "false")">@chip.Label</button>
+                        </form>
+                    }
+                    <form method="get" action="@action">
+                        @if (filter.Rating.HasValue)
+                        {
+                            <input type="hidden" name="sao" value="@filter.Rating.Value" />
+                        }
+                        @if (!filter.WithImages)
+                        {
+                            <input type="hidden" name="anh" value="1" />
+                        }
+                        @if (filter.Sort != ProductReviewFilter.Newest)
+                        {
+                            <input type="hidden" name="sap-xep" value="@filter.Sort" />
+                        }
+                        <button type="submit" class="review-chip" aria-pressed="@(filter.WithImages ? "true" : "false")">
+                            Có hình ảnh (@stats.WithImages)
+                        </button>
+                    </form>
+                </div>
+
+                <div class="review-sort">
+                    <span class="review-muted">Sắp xếp</span>
+                    <details>
+                        <summary>@sortLabel <span aria-hidden="true">▾</span></summary>
+                        <ul>
+                            @foreach (var option in ProductReviewFilter.SortOptions)
+                            {
+                                <li><a href="@ReviewUrl(filter with { Sort = option.Key, Page = 1 })" aria-current="@(option.Key == filter.Sort ? "true" : null)">@option.Value</a></li>
+                            }
+                        </ul>
+                    </details>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <p class="review-panel review-empty">Sản phẩm chưa có đánh giá nào. Hãy là người đầu tiên!</p>
+    }
+
+    @if (feedback is not null)
+    {
+        <p class="review-feedback" role="status">@feedback</p>
+    }
+    @if (error is not null)
+    {
+        <p class="review-feedback review-feedback-error" role="alert">@error</p>
+    }
+
+    @if (reviews.EligibleItems.Count > 0)
+    {
+        <partial name="~/Views/Home/_ReviewForm.cshtml" model="Model" />
+    }
+    else if (!User.IsInRole(CustomerAccountDefaults.Role))
+    {
+        <div class="review-panel review-write review-write-message">
+            <h3>Viết đánh giá của bạn</h3>
+            @if (User.Identity?.IsAuthenticated != true)
+            {
+                <a href="@signInUrl" class="review-primary">Đăng nhập để đánh giá</a>
+            }
+            else
+            {
+                <p class="review-muted">Bạn có thể đánh giá bằng tài khoản khách hàng đã mua sản phẩm.</p>
+            }
+        </div>
+    }
+    else if (!reviews.HasCompletedPurchase)
+    {
+        <div class="review-panel review-write review-write-message">
+            <h3>Viết đánh giá của bạn</h3>
+            <p class="review-muted">Bạn có thể đánh giá sau khi nhận hàng thành công.</p>
+        </div>
+    }
+
+    @if (reviews.Reviews.Count > 0)
+    {
+        <div class="review-list">
+            @foreach (var item in reviews.Reviews)
+            {
+                <partial name="~/Views/Home/_ReviewItem.cshtml" model="item"
+                         view-data='new ViewDataDictionary(ViewData) { ["ProductId"] = productId, ["ReviewFilter"] = filter, ["ReviewSignInUrl"] = signInUrl }' />
+            }
+        </div>
+    }
+    else if (stats.Count > 0)
+    {
+        <p class="review-empty">Không tìm thấy đánh giá phù hợp với bộ lọc đang chọn.</p>
+    }
+
+    @if (reviews.PageCount > 1)
+    {
+        <nav class="review-pagination" aria-label="Trang đánh giá">
+            @if (reviews.Page > 1)
+            {
+                <a href="@ReviewUrl(filter with { Page = reviews.Page - 1 })" aria-label="Trang đánh giá trước">‹</a>
+            }
+            else
+            {
+                <span aria-hidden="true">‹</span>
+            }
+            @{ var previous = 0; }
+            @foreach (var page in shownPages)
+            {
+                if (page > previous + 1)
+                {
+                    <span aria-hidden="true">…</span>
+                }
+                if (page == reviews.Page)
+                {
+                    <span aria-current="page" aria-label="Trang đánh giá @(page)">@(page)</span>
+                }
+                else
+                {
+                    <a href="@ReviewUrl(filter with { Page = page })" aria-label="Trang đánh giá @(page)">@(page)</a>
+                }
+                previous = page;
+            }
+            @if (reviews.Page < reviews.PageCount)
+            {
+                <a href="@ReviewUrl(filter with { Page = reviews.Page + 1 })" aria-label="Trang đánh giá tiếp">›</a>
+            }
+            else
+            {
+                <span aria-hidden="true">›</span>
+            }
+        </nav>
+    }
+
+    <dialog class="review-photo-dialog" aria-label="Ảnh đánh giá" data-review-lightbox>
+        <form method="dialog">
+            <button type="submit" aria-label="Đóng ảnh đánh giá">×</button>
+        </form>
+        <img alt="" />
+    </dialog>
+</section>
