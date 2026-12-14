@@ -27,7 +27,7 @@ public sealed class CheckoutPaymentController(
     [HttpGet("status")]
     public async Task<IActionResult> Status(string? key, CancellationToken cancellationToken)
     {
-        var payment = await FindAsync(key, cancellationToken);
+        var payment = access.ReadKey(key) is { } requestId ? await checkout.ReadStatusAsync(requestId, cancellationToken) : null;
         return payment is null ? NotFound() : Ok(Describe(payment));
     }
 
