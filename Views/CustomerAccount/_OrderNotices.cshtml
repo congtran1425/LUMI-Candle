@@ -1,0 +1,8 @@
+@if (TempData["CustomerOrderMessage"] is string message)
+{
+    <p class="lumi-account-notice lumi-account-notice-error" role="alert">@message</p>
+}
+@if (TempData["CustomerOrderSuccess"] is string success)
+{
+    <p class="lumi-account-notice" role="status">@success</p>
+}

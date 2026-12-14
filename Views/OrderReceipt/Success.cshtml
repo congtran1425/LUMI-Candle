@@ -1,0 +1,147 @@
+@using LUMI_Candle.Models.Database
+@model CustomerOrderReceipt
+@{
+    ViewData["Title"] = "Đặt hàng thành công";
+    var order = Model.Order;
+    var firstName = Model.RecipientName.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+    var steps = new[] { OrderStatuses.Pending, OrderStatuses.Processing, OrderStatuses.Shipping, OrderStatuses.Completed };
+    var step = Array.IndexOf(steps, order.Status);
+    var pending = order.Status == OrderStatuses.Pending;
+    var heading = Model.IsOwned && !string.IsNullOrEmpty(firstName)
+        ? $"Cảm ơn {firstName}, đặt hàng thành công!" : "Đặt hàng thành công!";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/order-success.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page">
+    <div class="customer-width customer-content lumi-order-success">
+        <header class="lumi-order-success-intro">
+            <span class="lumi-order-success-view @(Model.IsOwned ? "is-owned" : "")">
+                @(Model.IsOwned ? "Khách đã đăng nhập" : User.Identity?.IsAuthenticated == true ? "Đơn mua vãng lai" : "Khách chưa đăng nhập")
+            </span>
+            <div class="lumi-order-success-mark" aria-hidden="true"></div>
+            <h1 class="customer-title">@heading</h1>
+            <div class="lumi-order-reference">
+                <span>Mã đơn</span> <strong id="receipt-code">@order.OrderCode</strong>
+                <button class="customer-text-link" type="button" id="receipt-copy" hidden>Sao chép</button>
+                <span class="visually-hidden" role="status" id="receipt-copy-status"></span>
+            </div>
+            @if (Model.IsOwned)
+            {
+                <p class="customer-note">Đơn hàng đã được lưu vào tài khoản của bạn.</p>
+            }
+            else if (pending && !string.IsNullOrEmpty(Model.Phone))
+            {
+                <p class="customer-note">LUMI sẽ liên hệ xác nhận qua số <strong>@Model.Phone</strong>.</p>
+            }
+        </header>
+
+        <div class="lumi-order-success-grid">
+            <section class="customer-panel customer-panel-raised lumi-order-success-panel" aria-labelledby="receipt-items-title">
+                <div class="lumi-order-success-panel-heading">
+                    <h2 class="customer-section-title" id="receipt-items-title">Đơn của bạn</h2>
+                    <span class="lumi-order-status" data-order-status="@order.Status">@OrderStatuses.Label(order.Status)</span>
+                </div>
+                <ul class="lumi-order-success-items">
+                    @foreach (var item in order.Items)
+                    {
+                        <li>
+                            @if (item.Image is not null)
+                            {
+                                <img src="@item.Image" width="52" height="59" alt="" />
+                            }
+                            <div>
+                                <strong>@item.ProductName</strong>
+                                <span class="customer-note">@item.VariantName · ×@item.Quantity</span>
+                            </div>
+                            <span>@CustomerOrderDisplay.Money(item.LineTotal)</span>
+                        </li>
+                    }
+                </ul>
+                <dl class="lumi-order-success-details">
+                    <div><dt>Tạm tính</dt><dd>@CustomerOrderDisplay.Money(order.Subtotal)</dd></div>
+                    @if (order.ShippingFee is decimal fee)
+                    {
+                        <div><dt>Phí giao hàng</dt><dd>@CustomerOrderDisplay.Money(fee)</dd></div>
+                        <div class="lumi-order-success-total"><dt>Tổng cộng (COD)</dt><dd>@CustomerOrderDisplay.Money(order.TotalAmount ?? order.Subtotal + fee)</dd></div>
+                    }
+                    else
+                    {
+                        <div><dt>Thanh toán</dt><dd>Khi nhận hàng (COD)</dd></div>
+                    }
+                </dl>
+                @if (order.ShippingFee is null && pending)
+                {
+                    <p class="customer-note">Phí giao hàng sẽ được LUMI báo khi gọi xác nhận đơn.</p>
+                }
+                @if (!Model.IsOwned)
+                {
+                    <a class="customer-button customer-button-outline" asp-controller="Home" asp-action="Products">Tiếp tục mua sắm</a>
+                }
+            </section>
+
+            @if (Model.IsOwned)
+            {
+                <section class="customer-panel customer-panel-raised lumi-order-success-panel" aria-labelledby="receipt-progress-title">
+                    <h2 class="customer-section-title" id="receipt-progress-title">Tiến trình đơn</h2>
+                    @if (step >= 0)
+                    {
+                        <ol class="lumi-order-success-progress">
+                            @for (var i = 0; i < steps.Length; i++)
+                            {
+                                <li class="@(i == step ? "is-current" : i < step ? "is-past" : "")"
+                                    aria-current="@(i == step ? "step" : null)">@OrderStatuses.Label(steps[i])</li>
+                            }
+                        </ol>
+                    }
+                    else
+                    {
+                        <p class="customer-note">@OrderStatuses.Label(order.Status)</p>
+                    }
+                    @if (pending)
+                    {
+                        <p class="customer-note">LUMI sẽ gọi xác nhận qua số <strong>@Model.Phone</strong>.
+                            Bạn có thể hủy đơn khi đơn còn chờ xác nhận.</p>
+                    }
+                    <dl class="lumi-order-success-details">
+                        <div><dt>Người nhận</dt><dd>@Model.RecipientName</dd></div>
+                        <div><dt>Giao đến</dt><dd>@Model.ShippingAddress</dd></div>
+                    </dl>
+                    <div class="lumi-order-success-actions">
+                        <a class="customer-button" asp-controller="CustomerAccount" asp-action="OrderDetail"
+                           asp-route-orderCode="@order.OrderCode">Xem đơn trong tài khoản</a>
+                        <a class="customer-button customer-button-outline" asp-controller="Home" asp-action="Products">Tiếp tục mua sắm</a>
+                    </div>
+                </section>
+            }
+            else
+            {
+                <section class="lumi-order-success-signup" aria-labelledby="receipt-signup-title">
+                    <h2 class="customer-section-title" id="receipt-signup-title">Muốn xem lại đơn này sau?</h2>
+                    <p>Lưu đường dẫn trang này để mở lại đơn hàng.</p>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a class="customer-button" asp-controller="CustomerAccount" asp-action="Orders">Đến Đơn mua</a>
+                    }
+                    else
+                    {
+                        <p>Đăng nhập khi mua sắm để lưu đơn mới vào tài khoản.</p>
+                        <ul>
+                            <li>Xem tiến trình giao hàng</li>
+                            <li>Xem lại lịch sử mua hàng</li>
+                        </ul>
+                        <a class="customer-button" asp-controller="Home" asp-action="SignUp" asp-route-orderCode="@order.OrderCode">Tạo tài khoản</a>
+                        <p class="lumi-order-success-signin">Đã có tài khoản? <a asp-controller="Home" asp-action="SignIn">Đăng nhập</a></p>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script type="module" src="~/js/customer/order-success.js" asp-append-version="true"></script>
+}

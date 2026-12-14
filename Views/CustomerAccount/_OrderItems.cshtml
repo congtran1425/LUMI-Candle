@@ -1,0 +1,32 @@
+@model IReadOnlyList<CustomerOrderLine>
+@{
+    var currency = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var compact = ViewData["CompactOrderItems"] is true;
+}
+<ul class="lumi-order-items @(compact ? "lumi-order-items-compact" : "")">
+    @for (var i = 0; i < Model.Count; i++)
+    {
+        var item = Model[i];
+        <li class="lumi-order-item">
+            @if (!string.IsNullOrWhiteSpace(item.Image))
+            {
+                <img class="lumi-order-thumb" src="@item.Image" alt="" width="64" height="64" loading="lazy" />
+            }
+            else
+            {
+                <span class="lumi-order-thumb lumi-order-thumb-placeholder" aria-hidden="true"><i class="fa-solid fa-box"></i></span>
+            }
+            <div class="lumi-order-item-info">
+                <strong>@item.ProductName</strong>
+                <p class="customer-note">
+                    @item.VariantName <span aria-hidden="true">·</span> ×@item.Quantity
+                    @if (compact && i == 0 && Model.Count > 1)
+                    {
+                        <span class="lumi-order-mobile-only"> · +@(Model.Count - 1) sản phẩm</span>
+                    }
+                </p>
+            </div>
+            <span class="lumi-order-item-price">@item.LineTotal.ToString("N0", currency)đ</span>
+        </li>
+    }
+</ul>

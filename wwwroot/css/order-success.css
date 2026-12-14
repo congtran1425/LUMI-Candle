@@ -1,0 +1,161 @@
+.lumi-order-success {
+    max-width: 1076px;
+    padding-inline: clamp(1rem, 4%, 3rem);
+    font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+    padding-block: clamp(2rem, 4vw, 3.85rem) clamp(3rem, 7vw, 6rem);
+}
+
+.lumi-order-success-intro { margin-bottom: 1.7rem; text-align: center; }
+.lumi-order-success-intro .customer-title { margin-bottom: .5rem; }
+.lumi-order-success-view {
+    display: inline-block;
+    margin-bottom: .7rem;
+    padding: .32rem .8rem;
+    border-radius: 999px;
+    color: #795313;
+    background: #fbeccc;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .045em;
+    text-transform: uppercase;
+}
+.lumi-order-success-view.is-owned { background: #e4ecdc; color: #435e30; }
+
+.lumi-order-success-mark {
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    aspect-ratio: 1;
+    margin: 0 auto .8rem;
+    border-radius: 50%;
+    color: #4d6634;
+    background: #e4ecdc;
+}
+
+.lumi-order-success-mark::before {
+    content: '';
+    width: 1.35rem;
+    height: .78rem;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-.1rem) rotate(-45deg);
+}
+
+.lumi-order-reference {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: .15rem .45rem;
+    margin-bottom: .3rem;
+    color: var(--text-muted);
+    font-size: .87rem;
+}
+.lumi-order-reference strong { color: var(--wine-dark); overflow-wrap: anywhere; min-width: 0; }
+.lumi-order-reference button { padding: .25rem; border: 0; background: transparent; font: inherit; }
+
+.lumi-order-success-grid { display: grid; grid-template-columns: 1.2fr 1fr; align-items: stretch; gap: 1.2rem; }
+.lumi-order-success-panel, .lumi-order-success-signup {
+    min-width: 0;
+    padding: clamp(1rem, 2.9vw, 1.75rem);
+    border-radius: 1.35rem;
+}
+.lumi-order-success-panel-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.lumi-order-success-panel .customer-section-title { margin: 0; }
+.lumi-order-success-panel-heading, .lumi-order-success-panel > h2 {
+    border-bottom: 1px solid var(--border-soft);
+    padding-bottom: .8rem;
+}
+.lumi-order-success-panel .customer-button { justify-content: center; }
+.lumi-order-status { background: #efe9e1; color: #57453b; padding: .27rem .65rem; border-radius: 30px; font-size: .72rem; font-weight: 650; }
+.lumi-order-status[data-order-status=pending] { background: #faebd0; color: #805719; }
+.lumi-order-status[data-order-status=processing] { background: #f1dfd2; color: #6f3c24; }
+.lumi-order-status[data-order-status=shipping] { background: #e2eaf3; color: #304d67; }
+.lumi-order-status[data-order-status=completed] { background: #e2ebd8; color: #3b552a; }
+
+.lumi-order-success-items { list-style: none; margin: .4rem 0 0; padding: 0; }
+.lumi-order-success-items li {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .65rem 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: .86rem;
+}
+.lumi-order-success-items img { width: 3.25rem; height: 3.7rem; object-fit: cover; border-radius: .55rem; }
+.lumi-order-success-items li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lumi-order-success-items li span { display: block; }
+.lumi-order-success-items li > span { white-space: nowrap; }
+
+.lumi-order-success-details { margin: .55rem 0 0; }
+.lumi-order-success-details div {
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .5rem 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: .84rem;
+}
+.lumi-order-success-details div:last-child { border: 0; }
+.lumi-order-success-details dt { color: var(--text-muted); font-weight: 500; }
+.lumi-order-success-details dd { margin: 0; max-width: 65%; text-align: end; overflow-wrap: anywhere; }
+.lumi-order-success-details .lumi-order-success-total { font-weight: 700; color: var(--wine-dark); }
+.lumi-order-success-details .lumi-order-success-total dd { font-size: 1.07rem; }
+.lumi-order-success-panel .customer-button { margin-top: .8rem; }
+.lumi-order-success-actions { display: flex; gap: .55rem; flex-wrap: wrap; }
+.lumi-order-success-actions a { flex: 1 1 auto; }
+
+.lumi-order-success-signup { background: linear-gradient(150deg, #784630, #4a1c1c); color: #fff3e6; }
+.lumi-order-success-signup .customer-section-title { color: inherit; margin-bottom: .6rem; }
+.lumi-order-success-signup p { margin-bottom: .55rem; font-size: .86rem; }
+.lumi-order-success-signup ul { list-style: none; margin: .8rem 0; padding: 0; font-size: .86rem; }
+.lumi-order-success-signup li { margin: .35rem 0; }
+.lumi-order-success-signup li::before { content: '✓'; margin-inline-end: .4rem; }
+.lumi-order-success-signup .customer-button {
+    width: 100%;
+    margin-top: .6rem;
+    background: #fff3e6;
+    color: #4a1c1c;
+    border-color: #fff3e6;
+}
+.lumi-order-success-signup .customer-button:hover { background: #efcfb7; color: #4a1c1c; }
+.lumi-order-success-signup .lumi-order-success-signin { margin: .7rem 0 0; text-align: center; }
+.lumi-order-success-signin a { color: inherit; text-underline-offset: .2em; }
+
+.lumi-order-success-progress {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    text-align: center;
+    margin: 1rem 0 .85rem;
+    padding: 0;
+}
+.lumi-order-success-progress li { position: relative; padding: 1.4rem .15rem 0; font-size: .72rem; color: var(--text-muted); }
+.lumi-order-success-progress li::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    left: calc(50% - .4rem);
+    top: .15rem;
+    width: .8rem;
+    aspect-ratio: 1;
+    background: #e6d5c6;
+    border-radius: 50%;
+}
+.lumi-order-success-progress li + li::after {
+    content: '';
+    position: absolute;
+    top: .49rem;
+    left: -50%;
+    width: 100%;
+    height: 2px;
+    background: #e6d5c6;
+}
+.lumi-order-success-progress .is-past::before, .lumi-order-success-progress .is-past::after { background: #784630; }
+.lumi-order-success-progress .is-current { color: var(--wine-dark); font-weight: 650; }
+.lumi-order-success-progress .is-current::before { background: #c58d60; box-shadow: 0 0 0 .25rem #efddce; }
+
+@media (max-width: 767px) {
+    .lumi-order-success-grid { grid-template-columns: minmax(0, 1fr); }
+    .lumi-order-success-actions { flex-direction: column; align-items: stretch; }
+}

@@ -141,8 +141,9 @@ async function verifyAddress(input) {
 }
 
 function displayReceipt(receipt, cartUpdated) {
-    if (receipt.paymentUrl) {
-        window.location.assign(receipt.paymentUrl);
+    const nextUrl = receipt.paymentUrl ?? receipt.successUrl;
+    if (nextUrl) {
+        window.location.assign(nextUrl);
         return;
     }
 

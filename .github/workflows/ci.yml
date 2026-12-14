@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: LumiCI_${{ github.run_id }}_${{ github.run_attempt }}_test!42
+        ports:
+          - '127.0.0.1:1433:1433'
+    env:
+      ConnectionStrings__DefaultConnection: Server=127.0.0.1,1433;Database=LumiCandleCI;User ID=sa;Password=LumiCI_${{ github.run_id }}_${{ github.run_attempt }}_test!42;TrustServerCertificate=True;MultipleActiveResultSets=True
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Build application and integration tests
+        run: dotnet build tests/DatabaseV1.WebIntegration/DatabaseV1.WebIntegration.csproj --configuration Release --nologo
+
+      - name: Wait for SQL Server
+        env:
+          SQL_CONTAINER_ID: ${{ job.services.sql.id }}
+        run: |
+          for attempt in {1..30}; do
+            if docker exec "$SQL_CONTAINER_ID" bash -c '/opt/mssql-tools18/bin/sqlcmd -S 127.0.0.1,1433 -U sa -P "$MSSQL_SA_PASSWORD" -C -b -l 3 -Q "SELECT 1"' >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'SQL Server did not accept connections.' >&2
+          exit 1
+
+      - name: Apply migrations to the test database
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --configuration Release --no-build
+          dotnet ef database update --configuration Release --no-build
+
+      - name: Run web integration tests
+        run: dotnet test tests/DatabaseV1.WebIntegration/DatabaseV1.WebIntegration.csproj --configuration Release --no-build --nologo
+
+      - name: Run browser module tests
+        run: node --test tests/DatabaseV1.Browser/*.test.mjs
+
+  release:
+    name: Package Docker release
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build image and prepare migration files
+        shell: pwsh
+        run: ./deploy/Publish-Docker.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'lumi-package')
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: lumi-release-${{ github.sha }}
+          path: ${{ runner.temp }}/lumi-package/release/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

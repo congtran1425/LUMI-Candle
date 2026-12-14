@@ -15,8 +15,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] | LUMI Candle</title>
-    <link rel="icon" type="image/jpeg" href="~/images/lumi/logo.jpg" />
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="icon" type="image/jpeg" href="~/images/lumi/logo.jpg" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@@400;500;600&family=Cormorant+Garamond:ital,wght@@0,400;0,600;0,700;1,500&display=swap" />
@@ -43,7 +43,9 @@
                     <a class="btn lumi-icon-button" asp-controller="Home" asp-action="Search" aria-label="Tìm kiếm sản phẩm">
                         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                     </a>
-                    <a class="btn lumi-icon-button" asp-controller="Home" asp-action="Profile" aria-label="Tài khoản">
+                    <a class="btn lumi-icon-button"
+                       asp-controller="@(User.IsInRole(CustomerAccountDefaults.Role) ? "CustomerAccount" : "Home")"
+                       asp-action="@(User.IsInRole(CustomerAccountDefaults.Role) ? "Account" : "SignIn")" aria-label="Tài khoản">
                         <i class="fa-regular fa-user" aria-hidden="true"></i>
                     </a>
                     <a class="btn lumi-icon-button position-relative" asp-controller="Home" asp-action="Cart" aria-label="Giỏ hàng">
@@ -184,7 +186,7 @@
         </details>
     }
 
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script type="module" src="~/js/customer/cart-badge.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

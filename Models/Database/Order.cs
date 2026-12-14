@@ -8,6 +8,22 @@ public static class OrderStatuses
     public const string Completed = "completed";
     public const string Cancelled = "cancelled";
 
+    public static IReadOnlyList<string> All { get; } = Array.AsReadOnly(
+        new[] { Pending, Processing, Shipping, Completed, Cancelled });
+
+    public static IReadOnlyList<string> Progress { get; } = Array.AsReadOnly(
+        new[] { Pending, Processing, Shipping, Completed });
+
+    public static string Label(string status) => status switch
+    {
+        Pending => "Chờ xác nhận",
+        Processing => "Đang xử lý",
+        Shipping => "Đang giao",
+        Completed => "Đã hoàn thành",
+        Cancelled => "Đã hủy",
+        _ => "Chưa rõ trạng thái"
+    };
+
     public static IReadOnlyList<string> AllowedTransitions(Order order) =>
         AllowedTransitions(order.Status, order.PaymentMethod);
 
@@ -31,6 +47,7 @@ public sealed class Order
     public string? CustomerUserId { get; set; }
     public string RecipientName { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
+    public string? PhoneNormalized { get; set; }
     public string ShippingAddress { get; set; } = string.Empty;
     public DateTime OrderDate { get; set; }
     public string? RecipientEmail { get; set; }

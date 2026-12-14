@@ -420,6 +420,10 @@ namespace LUMI_Candle.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("nvarchar(24)");
 
+                    b.Property<string>("PhoneNormalized")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("ShippingAddress")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -428,6 +432,10 @@ namespace LUMI_Candle.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("UserId");
+
+                    b.HasIndex("PhoneNormalized")
+                        .IsUnique()
+                        .HasFilter("[PhoneNormalized] IS NOT NULL");
 
                     b.ToTable("CustomerProfiles", (string)null);
                 });
@@ -467,6 +475,10 @@ namespace LUMI_Candle.Migrations
 
                     b.Property<string>("Phone")
                         .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("PhoneNormalized")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -519,6 +531,8 @@ namespace LUMI_Candle.Migrations
                         .IsUnique();
 
                     b.HasIndex("CustomerUserId", "Status");
+
+                    b.HasIndex("PhoneNormalized", "CustomerUserId");
 
                     b.HasIndex("Status", "OrderDate");
 

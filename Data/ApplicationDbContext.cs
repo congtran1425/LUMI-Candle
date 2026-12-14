@@ -170,6 +170,8 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         entity.Property(x => x.CheckoutRequestId).IsRequired();
         entity.Property(x => x.RecipientName).HasMaxLength(150).IsRequired();
         entity.Property(x => x.Phone).HasMaxLength(20).IsRequired();
+        entity.Property(x => x.PhoneNormalized).HasMaxLength(20);
+        entity.HasIndex(x => new { x.PhoneNormalized, x.CustomerUserId });
         entity.Property(x => x.ShippingAddress).HasMaxLength(500).IsRequired();
         entity.Property(x => x.RecipientEmail).HasMaxLength(256);
         entity.Property(x => x.ShippingMethodCode).HasColumnType("varchar(24)");
@@ -243,6 +245,9 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         entity.Property(profile => profile.UserId).HasMaxLength(450);
         entity.Property(profile => profile.FullName).HasMaxLength(100).IsRequired();
         entity.Property(profile => profile.Phone).HasMaxLength(24);
+        entity.Property(profile => profile.PhoneNormalized).HasMaxLength(20);
+        entity.HasIndex(profile => profile.PhoneNormalized)
+            .IsUnique().HasFilter("[PhoneNormalized] IS NOT NULL");
         entity.Property(profile => profile.ShippingAddress).HasMaxLength(300);
         entity.Property(profile => profile.UpdatedAt).HasColumnType("datetime2");
         entity.HasOne<CustomerUser>().WithOne().HasForeignKey<CustomerProfile>(profile => profile.UserId)

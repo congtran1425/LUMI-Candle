@@ -74,3 +74,24 @@ sudo sh sqlcmd.sh -d master -Q "RESTORE VERIFYONLY FROM DISK=N'$bak' WITH CHECKS
 Kiểm tra SHA-256, nạp image mới, xem lại script SQL và lên lịch tạm dừng ghi khi migration yêu cầu. Chạy `sudo python3 migrate.py "$RELEASE/lumi-migrations.sql"` cho bản mới rồi cập nhật `LUMI_IMAGE` trong `.env`. Dùng `sudo docker compose up -d --no-deps web` để thay riêng web. Không chạy lại `init-files.py` trên dữ liệu đã tồn tại.
 
 Nếu schema cũ còn tương thích, có thể đổi lại tag web trước đó và tạo lại riêng web. Nếu schema không tương thích, cần kế hoạch phục hồi riêng để tránh ghi đè đơn hàng mới.
+
+## Triển khai bằng GitHub Actions
+
+Workflow [CI](../../.github/workflows/ci.yml) kiểm thử ứng dụng và migration bằng SQL Server trên GitHub. Khi cập nhật `main`, job đóng gói chỉ chạy sau khi kiểm thử đạt. Artifact `lumi-release-<full-sha>` chứa image, danh sách migration, SQL và checksum.
+
+Trên server LUMI, `lumi-release.timer` chạy bộ tải định kỳ. Bộ tải lấy SHA hiện tại của `main` và đối chiếu lượt CI, tên artifact và checksum trước khi chuyển cho script rollout. Trong lúc nâng cấp schema, script dừng riêng web, tạo và kiểm tra backup SQL rồi thay image. Khi khởi động web mới thất bại, script cố gắng khôi phục image web trước đó. Tương thích của web cũ với schema mới vẫn cần được kiểm tra khi thiết kế migration.
+
+Cài các tệp đã duyệt từ checkout trên máy chủ. Dùng GitHub fine-grained token giới hạn vào repo LUMI với quyền đọc Actions và Contents. Lưu token vào `/etc/lumi-release/github.token` do root quản lý và đặt quyền 0600.
+
+~~~bash
+sudo install -d -m 0755 /usr/local/libexec
+sudo install -d -m 0700 /etc/lumi-release
+sudo install -m 0755 deploy/server/pull-release.py /usr/local/libexec/lumi-pull-release
+sudo install -m 0755 deploy/server/rollout-release.sh /usr/local/libexec/lumi-rollout-release
+sudo install -m 0644 deploy/server/lumi-release.service deploy/server/lumi-release.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now lumi-release.timer
+sudo systemctl start lumi-release.service
+~~~
+
+Theo dõi lần triển khai gần nhất bằng `sudo journalctl -u lumi-release.service -n 80 --no-pager` và xem lịch chạy bằng `systemctl list-timers lumi-release.timer`. Để tạm dừng tự động cập nhật, chạy `sudo systemctl stop lumi-release.timer`. Khi token hết hạn, thay tệp credential rồi chạy lại service.

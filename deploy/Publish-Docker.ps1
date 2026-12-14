@@ -56,11 +56,33 @@ try {
         Assert-LastCommand
         dotnet ef migrations script --idempotent --configuration Release --output (Join-Path $release 'lumi-migrations.sql')
         Assert-LastCommand
+        $migrationOutput = dotnet ef migrations list --no-connect --json --prefix-output --configuration Release --no-build
+        Assert-LastCommand
+        $migrationJson = ($migrationOutput | Where-Object { $_.StartsWith('data:') } |
+            ForEach-Object { $_.Substring(5) }) -join "`n"
+        $migrationIds = [string[]]@((ConvertFrom-Json -InputObject $migrationJson -ErrorAction Stop).id)
+        if ($migrationIds.Count -eq 0 -or ($migrationIds -notmatch '^\d{14}_[a-zA-Z0-9_]+$')) {
+            throw 'Could not read the migration IDs from the compiled application.'
+        }
+        [Array]::Sort($migrationIds, [StringComparer]::Ordinal)
+        [IO.File]::WriteAllText((Join-Path $release 'migrations.txt'), ($migrationIds -join "`n") + "`n")
     }
     finally { Pop-Location }
 
     docker build --platform linux/amd64 --build-arg "REVISION=$revision" --tag $tag $context
     Assert-LastCommand
+    # Open representative published assets as the image's default non-root user.
+    $verifyStaticFiles = @'
+set -eu
+test "$(id -u)" -ne 0
+for asset in css/site.css css/home.css js/home.js images/lumi/banner.jpg images/lumi/logo.jpg; do
+    test -s "/app/wwwroot/$asset"
+    head -c 1 "/app/wwwroot/$asset" >/dev/null
+done
+'@
+    docker run --rm --entrypoint /bin/sh $tag -c ($verifyStaticFiles -replace '\r', '')
+    Assert-LastCommand
+
     $tar = Join-Path $destination 'image.tar'
     docker image save --output $tar $tag
     Assert-LastCommand
@@ -74,6 +96,7 @@ try {
     foreach ($name in 'compose.yaml', 'preview.conf', 'README.md') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $release
     }
+    Copy-Item -LiteralPath (Join-Path $destination 'revision.txt') -Destination $release
     "LUMI_IMAGE=$tag", 'LUMI_WEB_ENV=./preview.conf' |
         Set-Content -LiteralPath (Join-Path $release 'preview.env') -Encoding ascii
     $checksums = Get-ChildItem -LiteralPath $release -File | Sort-Object Name | ForEach-Object {
