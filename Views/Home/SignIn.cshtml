@@ -44,7 +44,7 @@
                     <a class="lumi-auth-forgot" asp-controller="Home" asp-action="RequestPasswordReset">Quên mật khẩu?</a>
                 </div>
                 <button class="customer-button lumi-auth-submit" type="submit">Đăng nhập</button>
-                <p class="lumi-auth-switch">Bạn chưa có tài khoản? <a class="d-inline-block" asp-controller="Home" asp-action="SignUp">Tạo tài khoản</a></p>
+                <p class="lumi-auth-switch">Bạn chưa có tài khoản? <a class="d-inline-block" asp-controller="Home" asp-action="SignUp" asp-route-returnUrl="@Model.ReturnUrl">Tạo tài khoản</a></p>
             </form>
         </section>
     </div>

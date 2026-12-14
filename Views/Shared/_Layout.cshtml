@@ -47,11 +47,11 @@
                     </a>
                     <a class="btn lumi-icon-button position-relative" asp-controller="Home" asp-action="Cart" aria-label="Giỏ hàng">
                         <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
-                        <span class="lumi-cart-count badge rounded-pill position-absolute" aria-hidden="true">0</span>
+                        <span class="lumi-cart-count badge rounded-pill position-absolute" data-signed-in="@(User.IsInRole(CustomerAccountDefaults.Role) ? "true" : "false")" aria-hidden="true">0</span>
                     </a>
                     @if (User.IsInRole(CustomerAccountDefaults.Role))
                     {
-                        <form asp-controller="Home" asp-action="SignOut" method="post" class="d-inline">
+                        <form asp-controller="Home" asp-action="SignOut" method="post" class="d-inline" data-sign-out-form>
                             <button class="btn btn-sm lumi-icon-button" type="submit" aria-label="Đăng xuất">
                                 <i class="fa-solid fa-arrow-right-from-bracket d-sm-none" aria-hidden="true"></i>
                                 <span class="d-none d-sm-inline">Đăng xuất</span>

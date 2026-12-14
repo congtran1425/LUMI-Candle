@@ -83,6 +83,19 @@ function withCartLock(change) {
     return next;
 }
 
+export function clearCart() {
+    try {
+        const state = readState();
+        state.cart = [];
+        state.checkoutRequestId = null;
+        state.checkoutAttempt = null;
+        writeCart(state);
+        localStorage.removeItem(legacyCartKey);
+    } catch {
+        localStorage.removeItem(legacyCartKey);
+    }
+}
+
 export function readCart() {
     try {
         return readState().cart;

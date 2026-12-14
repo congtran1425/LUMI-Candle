@@ -182,6 +182,7 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = CustomerAccountDefaults.Policy)]
         public IActionResult Cart()
         {
             ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;
@@ -234,6 +235,7 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = CustomerAccountDefaults.Policy)]
         public IActionResult Checkout()
         {
             ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;
@@ -241,6 +243,7 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = CustomerAccountDefaults.Policy)]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> CheckoutCatalog(CancellationToken cancellationToken)
         {
@@ -269,6 +272,7 @@ namespace LUMI_Candle.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = CustomerAccountDefaults.Policy)]
         public async Task<IActionResult> Checkout(
             [FromBody] CustomerCheckoutSubmission submission,
             CancellationToken cancellationToken)
@@ -468,7 +472,10 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult SignUp() => View(new CustomerSignUpInput());
+        public IActionResult SignUp(string? returnUrl = null) => View(new CustomerSignUpInput
+        {
+            ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null
+        });
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -505,7 +512,7 @@ namespace LUMI_Candle.Controllers
             }
 
             await signInManager.SignInAsync(user, isPersistent: false);
-            return RedirectToAction(nameof(Index));
+            return LocalRedirect(Url.IsLocalUrl(input.ReturnUrl) ? input.ReturnUrl! : Url.Action(nameof(Index))!);
         }
 
         private void AddSignUpErrors(IEnumerable<IdentityError> errors)

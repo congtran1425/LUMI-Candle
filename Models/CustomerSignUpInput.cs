@@ -13,4 +13,6 @@ public sealed class CustomerSignUpInput : CustomerCredentialsInput
     [DataType(DataType.Password)]
     [Compare(nameof(Password), ErrorMessage = "Mật khẩu xác nhận không khớp.")]
     public string ConfirmPassword { get; set; } = "";
+
+    public string? ReturnUrl { get; set; }
 }

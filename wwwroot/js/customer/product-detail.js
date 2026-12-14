@@ -21,7 +21,7 @@ function showQuantity() {
     const stock = selected ? Number(selected.dataset.stock) : 0;
     plus.disabled = quantity >= maxQuantity || quantity >= stock;
     add.disabled = adding || !selected || stock <= 0;
-    add.textContent = stock <= 0 ? 'Hết hàng' : 'Thêm vào giỏ hàng';
+    add.textContent = stock <= 0 ? 'Hết hàng' : detail.dataset.signedIn === 'true' ? 'Thêm vào giỏ hàng' : 'Đăng nhập để mua';
 }
 
 function showCartCount(cart) {
@@ -50,6 +50,10 @@ plus.addEventListener('click', () => {
 });
 
 add.addEventListener('click', async () => {
+    if (detail.dataset.signedIn !== 'true') {
+        window.location.href = detail.dataset.signInUrl;
+        return;
+    }
     if (!selected || adding || Number(selected.dataset.stock) <= 0) {
         return;
     }

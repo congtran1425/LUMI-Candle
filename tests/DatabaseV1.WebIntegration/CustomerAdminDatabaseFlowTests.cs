@@ -24,6 +24,52 @@ namespace LUMI_Candle.WebIntegrationTests;
 public sealed partial class CustomerAdminDatabaseFlowTests
 {
     [Fact]
+    public async Task Anonymous_storefront_access_is_public_but_cart_and_checkout_require_customer_login()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Home/Products")).StatusCode);
+        var product = await client.GetAsync("/Home/ProductDetail/1");
+        Assert.Equal(HttpStatusCode.OK, product.StatusCode);
+        var productHtml = await product.Content.ReadAsStringAsync();
+        Assert.Contains("data-signed-in=\"false\"", productHtml, StringComparison.Ordinal);
+        Assert.Contains("returnUrl=%2FHome%2FProductDetail%2F1", productHtml, StringComparison.OrdinalIgnoreCase);
+
+        foreach (var page in new[] { "/Home/Cart", "/Home/Checkout" })
+        {
+            using var response = await client.GetAsync(page);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.StartsWith("/Home/SignIn?", response.Headers.Location!.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(Uri.EscapeDataString(page), response.Headers.Location!.ToString(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var ordersBefore = await db.Orders.CountAsync();
+        using var catalog = await client.GetAsync("/Home/CheckoutCatalog");
+        Assert.Equal(HttpStatusCode.Unauthorized, catalog.StatusCode);
+        using var order = await client.PostAsJsonAsync("/Home/Checkout", new
+        {
+            checkoutRequestId = Guid.NewGuid(), recipientName = "Anonymous", phone = "0900000011",
+            shippingAddress = "Anonymous address", items = new[] { new { variantId = 1, quantity = 1 } }
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, order.StatusCode);
+        Assert.Equal(ordersBefore, await db.Orders.CountAsync());
+    }
+
+    [Fact]
+    public async Task Signup_return_url_is_local_only_and_survives_signup()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var localClient = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        await RegisterCustomerAsync(localClient, $"return-local-{Guid.NewGuid():N}@example.com", "/Home/ProductDetail/1");
+
+        using var externalClient = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        await RegisterCustomerAsync(externalClient, $"return-external-{Guid.NewGuid():N}@example.com", "https://evil.com");
+    }
+
+    [Fact]
     public async Task Customer_can_reset_password_with_single_use_identity_email_token()
     {
         var email = $"reset-{Guid.NewGuid():N}@example.com";
@@ -302,6 +348,12 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Contains($"data-variant-id=\"{variantId}\"", detailHtml, StringComparison.Ordinal);
         Assert.Contains($"data-stock=\"{initialStock}\"", detailHtml, StringComparison.Ordinal);
         Assert.Contains("76.543", detailHtml, StringComparison.Ordinal);
+        Assert.Contains("data-signed-in=\"false\"", detailHtml, StringComparison.Ordinal);
+        Assert.Contains($"returnUrl=%2FHome%2FProductDetail%2F{productId}", detailHtml, StringComparison.OrdinalIgnoreCase);
+
+        await RegisterCustomerAsync(client, $"checkout-{Guid.NewGuid():N}@example.com");
+        detailResponse = await client.GetAsync($"/Home/ProductDetail/{productId}");
+        Assert.Contains("data-signed-in=\"true\"", await detailResponse.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         var checkoutPage = await client.GetAsync("/Home/Checkout");
         Assert.Equal(HttpStatusCode.OK, checkoutPage.StatusCode);
@@ -375,10 +427,11 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(3, await db.OrderStatusHistories.CountAsync(x => x.OrderId == orderId));
 
         using var demoFactory = CreateDemoFactory();
-        using var demoClient = demoFactory.CreateClient();
+        using var demoClient = demoFactory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
         var demoCatalog = await demoClient.GetAsync("/Home/Products");
         Assert.Equal(HttpStatusCode.OK, demoCatalog.StatusCode);
         Assert.Contains("CANDLE-LAV-001", await demoCatalog.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        await RegisterCustomerAsync(demoClient, $"demo-checkout-{Guid.NewGuid():N}@example.com");
         var demoCheckout = await demoClient.GetAsync("/Home/Checkout");
         Assert.Contains("data-database-checkout=\"false\"", await demoCheckout.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         var demoOrders = await demoClient.GetAsync("/Admin/Orders");
@@ -495,6 +548,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     {
         using var factory = CreateDatabaseFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        await RegisterCustomerAsync(client, $"admin-flow-{Guid.NewGuid():N}@example.com");
         const string url = "/Admin/Products/Data";
         var adminToken = ReadAntiforgeryToken(await client.GetStringAsync("/Admin/Products"));
         var checkoutToken = ReadAntiforgeryToken(await client.GetStringAsync("/Home/Checkout"));
@@ -629,6 +683,29 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             }));
             builder.ConfigureTestServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
         });
+
+    private static async Task RegisterCustomerAsync(HttpClient client, string email, string? returnUrl = null, string? expectedRedirect = null)
+    {
+        var signupUrl = returnUrl is null ? "/Home/SignUp" : QueryHelpers.AddQueryString("/Home/SignUp", "returnUrl", returnUrl);
+        var page = await client.GetStringAsync(signupUrl);
+        var token = ReadAntiforgeryToken(page);
+        using var response = await PostWithToken(client, "/Home/SignUp", token,
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Name"] = "Integration Customer",
+                ["Email"] = email,
+                ["Password"] = "StrongPass123",
+                ["ConfirmPassword"] = "StrongPass123",
+                ["ReturnUrl"] = returnUrl ?? string.Empty
+            }));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        if (expectedRedirect is not null)
+            Assert.Equal(expectedRedirect, response.Headers.Location!.ToString());
+        else if (returnUrl is not null && Uri.TryCreate(returnUrl, UriKind.Absolute, out _))
+            Assert.DoesNotContain("evil.com", response.Headers.Location!.ToString(), StringComparison.OrdinalIgnoreCase);
+        else if (returnUrl is not null)
+            Assert.Equal(returnUrl, response.Headers.Location!.ToString());
+    }
 
     private static WebApplicationFactory<global::Program> CreateDatabaseFactory()
     {

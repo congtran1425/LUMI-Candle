@@ -20,7 +20,9 @@
         </nav>
 
         <div class="catalog-detail" id="catalog-detail" data-product-id="@Model.Id"
-             data-product-sku="@Model.Sku" data-product-name="@Model.Name">
+             data-product-sku="@Model.Sku" data-product-name="@Model.Name"
+             data-signed-in="@(User.IsInRole(LUMI_Candle.Models.Identity.CustomerAccountDefaults.Role) ? "true" : "false")"
+             data-sign-in-url="@Url.Action("SignIn", "Home", new { returnUrl = Context.Request.Path + Context.Request.QueryString })">
             <partial name="_ProductGallery" model="gallery" />
             <div>
                 <div class="catalog-detail-meta">

@@ -24,9 +24,13 @@ async function requestJson(url, options) {
     const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000), ...options });
     const data = response.headers.get('Content-Type')?.includes('json') ? await response.json() : null;
     if (!response.ok || data === null) {
+        if (response.status === 401) {
+            const returnUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+            window.location.href = `/Home/SignIn?returnUrl=${encodeURIComponent(returnUrl)}`;
+        }
         const details = Object.values(data?.errors ?? {}).flat()[0];
         const fallback = response.redirected ? 'Phiên truy cập đã thay đổi. Hãy tải lại trang.' : 'Không thể xử lý yêu cầu này.';
-        const error = new Error(response.status === 413 ? 'Tệp tải lên quá lớn.' : data?.message ?? details ?? data?.detail ?? fallback);
+        const error = new Error(response.status === 403 ? 'Vui lòng đăng nhập bằng tài khoản khách hàng để đặt hàng.' : response.status === 413 ? 'Tệp tải lên quá lớn.' : data?.message ?? details ?? data?.detail ?? fallback);
         error.status = response.status;
         error.code = data?.code;
         error.block = data?.block;

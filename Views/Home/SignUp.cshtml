@@ -18,6 +18,7 @@
         <section class="customer-panel customer-panel-raised lumi-auth-card" aria-labelledby="signup-title">
             <header class="lumi-auth-heading"><h1 class="customer-title" id="signup-title">Tạo tài khoản</h1></header>
             <form class="lumi-auth-form" asp-controller="Home" asp-action="SignUp" method="post" novalidate>
+                <input asp-for="ReturnUrl" type="hidden" />
                 <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
                 <div class="customer-field">
                     <label asp-for="Name">Họ và tên</label>
@@ -41,7 +42,7 @@
                     <span asp-validation-for="ConfirmPassword" class="lumi-auth-error"></span>
                 </div>
                 <button class="customer-button lumi-auth-submit" type="submit">Đăng ký</button>
-                <p class="lumi-auth-switch">Bạn đã có tài khoản? <a class="d-inline-block" asp-controller="Home" asp-action="SignIn">Đăng nhập</a></p>
+                <p class="lumi-auth-switch">Bạn đã có tài khoản? <a class="d-inline-block" asp-controller="Home" asp-action="SignIn" asp-route-returnUrl="@Model.ReturnUrl">Đăng nhập</a></p>
             </form>
         </section>
     </div>

@@ -105,21 +105,26 @@ builder.Services.ConfigureApplicationCookie(options =>
             var loginUrl = $"{context.Request.PathBase}/Admin/Login?returnUrl={Uri.EscapeDataString(returnUrl)}";
             context.Response.Redirect(loginUrl);
         }
+        else if (IsJsonRequest(context.Request))
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         else
-        {
             context.Response.Redirect(context.RedirectUri);
-        }
         return Task.CompletedTask;
     };
     options.Events.OnRedirectToAccessDenied = context =>
     {
-        if (context.Request.Path.StartsWithSegments("/Admin"))
+        if (context.Request.Path.StartsWithSegments("/Admin") || IsJsonRequest(context.Request))
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
         else
             context.Response.Redirect(context.RedirectUri);
         return Task.CompletedTask;
     };
 });
+
+static bool IsJsonRequest(HttpRequest request) =>
+    !HttpMethods.IsGet(request.Method) ||
+    request.Headers.Accept.Any(value => value?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true) ||
+    request.Path.Equals("/Home/CheckoutCatalog", StringComparison.OrdinalIgnoreCase);
 
 var app = builder.Build();
 
