@@ -1,0 +1,8 @@
+secrets/
+sql-data/
+keys/
+product-images/
+.env
+*.pem
+*.json
+*.bak
