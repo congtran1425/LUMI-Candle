@@ -1,0 +1,317 @@
+.lumi-account-page {
+    --account-brown: #784630;
+    --account-gold: #c58d60;
+    --account-wine: #4a1c1c;
+    --account-muted: #755852;
+    --account-line: rgb(74 28 28 / 15%);
+    --account-card: #fffdfb;
+    font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+    color: #3d2320;
+}
+.lumi-account-shell { --customer-width: 1240px; padding-inline: clamp(1rem, 4%, 3rem); padding-block: 1.85rem 3.5rem; }
+.lumi-account-breadcrumb { margin-bottom: 1.15rem; }
+.lumi-account-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+.lumi-account-main { min-width: 0; }
+.lumi-account-sidebar, .lumi-account-panel, .lumi-order-card, .lumi-order-cancelled {
+    border: 1px solid var(--account-line);
+    border-radius: 22px;
+    background: var(--account-card);
+}
+.lumi-account-sidebar { padding: 1.35rem .9rem 1.2rem; }
+.lumi-account-panel, .lumi-order-cancelled, .lumi-order-card { padding: clamp(1rem, 2.25vw, 1.75rem); }
+.lumi-account-sidebar, .lumi-order-card { box-shadow: 0 12px 28px rgb(74 28 28 / 5%); }
+.lumi-account-identity, .lumi-account-mobile-profile {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    color: var(--account-wine);
+    text-decoration: none;
+    min-width: 0;
+}
+.lumi-account-identity { padding: 0 .65rem 1.15rem; border-bottom: 1px solid var(--account-line); }
+.lumi-account-identity strong, .lumi-account-mobile-profile strong { display: block; overflow-wrap: anywhere; }
+.lumi-account-identity > span:last-child { min-width: 0; }
+.lumi-account-identity small, .lumi-account-mobile-profile small { display: block; color: var(--account-muted); overflow-wrap: anywhere; }
+.lumi-account-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lumi-account-avatar {
+    display: grid;
+    place-items: center;
+    flex: 0 0 3rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    font: 700 1.5rem/1 "Cormorant Garamond", Georgia, serif;
+    background: linear-gradient(135deg,#e8c39d,#c58d60);
+    color: var(--account-wine);
+}
+.lumi-account-menu-heading {
+    margin: 1.18rem .75rem .35rem;
+    color: #856854;
+    font-size: .68rem;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: .13em;
+}
+.lumi-account-menu-item {
+    display: flex;
+    align-items: center;
+    gap: .72rem;
+    width: 100%;
+    min-height: 42px;
+    padding: .65rem .75rem;
+    text-decoration: none;
+    text-align: start;
+    color: #3d2320;
+    border: 0;
+    border-radius: .75rem;
+    background: transparent;
+    font-size: .88rem;
+    font-weight: 550;
+}
+.lumi-account-menu-item > i { width: 1.1rem; text-align: center; color: var(--account-brown); }
+.lumi-account-menu-item:hover, .lumi-account-menu-item[aria-current] { background: #f2e2d2; color: var(--account-wine); }
+.lumi-account-menu-item[aria-current] { font-weight: 700; }
+.lumi-account-menu-item[aria-current]::after {
+    content: '';
+    margin-left: auto;
+    width: .4rem;
+    height: .4rem;
+    border-radius: 50%;
+    background: var(--account-gold);
+}
+.lumi-account-menu-count {
+    margin-inline-start: auto;
+    border-radius: 1rem;
+    padding: .05rem .45rem;
+    background: var(--account-brown);
+    color: #fff3e6;
+    font-size: .7rem;
+}
+.lumi-account-signout, .lumi-account-signout > i { color: #97382b; }
+.lumi-account-menu-profile .lumi-account-signout {
+    margin-top: .45rem;
+    padding-top: .85rem;
+    border-top: 1px solid var(--account-line);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+.lumi-account-mobile-profile, .lumi-account-mobile-menu, .lumi-order-mobile-only { display: none !important; }
+.lumi-account-hello, .lumi-account-panel-heading, .lumi-order-card-heading, .lumi-order-card-footer,
+.lumi-order-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+.lumi-account-hello { align-items: end; margin-bottom: 1.35rem; }
+.lumi-account-hello h1, .lumi-account-list-heading h1, .lumi-order-detail-heading h1 {
+    margin: 0;
+    font: 500 clamp(2.25rem, 3.2vw, 2.7rem)/1.08 "Cormorant Garamond", Georgia, serif;
+    color: var(--account-wine);
+}
+.lumi-account-hello p, .lumi-account-list-heading p { margin: .35rem 0 0; color: var(--account-muted); font-size: .88rem; }
+.lumi-account-panel-heading { border-bottom: 1px solid var(--account-line); padding-bottom: .75rem; margin-bottom: 1rem; }
+.lumi-account-panel-heading .customer-section-title { margin: 0; }
+.lumi-account-panel-heading a { white-space: nowrap; }
+.lumi-account-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.35rem;
+    padding: .44rem .9rem;
+    border: 1px solid var(--account-brown);
+    background: var(--account-brown);
+    color: #fff5ec;
+    border-radius: 999px;
+    font-size: .8rem; font-weight: 600; line-height: 1.2;
+    text-decoration: none;
+    text-align: center;
+    white-space: nowrap;
+}
+.lumi-account-button:hover { background: #633522; color: #fff5ec; }
+.lumi-account-button-outline { background: transparent; color: var(--account-brown); border-color: #a57c68; }
+.lumi-account-button-outline:hover { color: #633522; background: #f6e9dc; }
+.lumi-account-counters { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .75rem; list-style: none; margin: 0; padding: 0; }
+.lumi-account-counters a {
+    display: grid;
+    place-content: center;
+    place-items: center;
+    gap: .6rem;
+    position: relative;
+    min-height: 88px;
+    padding: .5rem .2rem;
+    border: 1px solid var(--account-line);
+    border-radius: 1.1rem;
+    text-align: center;
+    text-decoration: none;
+    color: var(--account-wine);
+    background: #fff;
+    font-size: .8rem;
+}
+.lumi-account-counters a:hover { background: #f9eee4; }
+.lumi-account-counters i { color: var(--account-brown); font-size: 1.36rem; }
+.lumi-account-counter-value {
+    position: absolute;
+    top: .55rem;
+    right: .55rem;
+    min-width: 1.15rem;
+    padding-inline: .2rem;
+    border-radius: 1rem;
+    line-height: 1.15rem;
+    background: #a66d47;
+    color: white;
+    font-size: .7rem;
+}
+.lumi-account-overview-grid { display: grid; grid-template-columns: 1.32fr 1fr; gap: 1.25rem; margin-top: 1.25rem; }
+.lumi-account-overview-grid > :only-child { grid-column: 1 / -1; }
+.lumi-account-latest { display: flex; align-items: center; gap: .8rem; }
+.lumi-account-latest-updated { margin: .8rem 0; }
+.lumi-account-quick-list, .lumi-order-payment { margin-bottom: 0; }
+.lumi-account-quick-list > div, .lumi-order-payment > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .8rem;
+    padding: .65rem 0;
+    border-bottom: 1px solid var(--account-line);
+    font-size: .85rem;
+}
+.lumi-account-quick-list > div:last-child, .lumi-order-payment > div:last-child { border-bottom: 0; }
+.lumi-account-quick-list dt, .lumi-order-payment dt { font-weight: 500; color: var(--account-muted); }
+.lumi-account-quick-list dd, .lumi-order-payment dd { margin: 0; min-width: 0; text-align: end; overflow-wrap: anywhere; font-weight: 650; }
+.lumi-account-list-heading { margin-bottom: .95rem; }
+.lumi-account-tabs {
+    display: flex;
+    gap: .35rem 1rem;
+    border-bottom: 1px solid var(--account-line);
+    overflow-x: auto;
+    margin-bottom: 1rem;
+}
+.lumi-account-tabs a {
+    flex-shrink: 0;
+    padding: .65rem 0;
+    color: var(--account-muted);
+    border-bottom: 2px solid transparent;
+    text-decoration: none;
+    font-size: .84rem;
+    white-space: nowrap;
+}
+.lumi-account-tabs a[aria-current] { color: var(--account-wine); border-bottom-color: var(--account-brown); font-weight: 650; }
+.lumi-account-tab-count { margin-left: .2rem; font-size: .7rem; }
+.lumi-account-order-search { position: relative; display: flex; gap: .65rem; align-items: center; margin-bottom: 1rem; }
+.lumi-account-order-search .form-control { min-height: 2.6rem; padding: .52rem .8rem .52rem 2.5rem; border-radius: .75rem; border-color: var(--account-line); font-size: .86rem; }
+.lumi-account-order-search button { position: absolute; inset-inline-start: .55rem; border: 0; background: transparent; color: var(--account-brown); height: 2.25rem; width: 1.7rem; }
+.lumi-account-order-search a { flex: none; }
+.lumi-order-card { margin-bottom: 1rem; }
+.lumi-order-card-heading { align-items: start; padding-bottom: .75rem; border-bottom: 1px solid var(--account-line); }
+.lumi-order-card-heading > div { min-width: 0; }
+.lumi-order-card-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .35rem .75rem; }
+.lumi-order-code { color: var(--account-wine); font-weight: 700; overflow-wrap: anywhere; text-decoration: none; font-size: .87rem; }
+.lumi-order-code:hover { color: var(--account-wine); }
+.lumi-order-status {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .65rem;
+    border-radius: 999px;
+    background: #efe6e3;
+    color: #715a51;
+    font-size: .74rem;
+    font-weight: 650;
+    white-space: nowrap;
+}
+.lumi-order-status::before { content: ''; width: .38rem; height: .38rem; border-radius: 50%; background: currentColor; }
+.lumi-order-status[data-status=pending] { background: #fbeccc; color: #7d5210; }
+.lumi-order-status[data-status=processing] { background: #f1e2d4; color: #784630; }
+.lumi-order-status[data-status=shipping] { background: #e3e8ef; color: #3d5573; }
+.lumi-order-status[data-status=completed] { background: #e4ecdc; color: #415e2f; }
+.lumi-order-items, .lumi-order-events { list-style: none; padding: 0; margin: 0; }
+.lumi-order-item { display: flex; align-items: center; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--account-line); }
+.lumi-order-thumb { flex: 0 0 auto; width: 64px; height: 64px; object-fit: cover; border-radius: .8rem; border: 1px solid var(--account-line); }
+.lumi-order-thumb-placeholder { display: grid; place-items: center; background: #f3e6da; color: var(--account-brown); }
+.lumi-order-item-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lumi-order-item-info > strong { color: var(--account-wine); font-size: .88rem; }
+.lumi-order-item-info p { margin: .15rem 0 0; }
+.lumi-order-item-price { white-space: nowrap; }
+.lumi-order-card-footer { margin-top: .8rem; }
+.lumi-order-total { margin: 0; color: var(--account-muted); font-size: .8rem; }
+.lumi-order-total strong { margin-left: .2rem; color: var(--account-wine); font-size: 1.02rem; }
+.lumi-account-actions, .lumi-account-pagination { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.lumi-account-actions form { margin: 0; }
+.lumi-account-pagination { justify-content: center; margin-top: 1.35rem; }
+.lumi-account-notice { border-radius: .75rem; padding: .7rem 1rem; background: #e4ecdc; color: #334c24; }
+.lumi-account-notice-error { background: #f6e2dc; color: #792b20; }
+.lumi-account-dialog { width: min(24rem, calc(100vw - 2rem)); }
+.lumi-account-dialog::backdrop { background: rgb(39 25 20 / 55%); }
+.lumi-account-dialog .lumi-account-actions { justify-content: end; }
+.lumi-order-detail-heading { margin-bottom: 1rem; align-items: end; }
+.lumi-order-detail-heading h1 { margin-block: .3rem; }
+.lumi-order-reference { display: flex; flex-wrap: wrap; gap: .3rem; align-items: baseline; color: var(--account-muted); font-size: .82rem; }
+.lumi-order-icon-button { border: 0; background: none; color: var(--account-brown); min-width: 32px; min-height: 32px; }
+.lumi-order-progress { list-style: none; padding: 0; margin: .45rem 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); text-align: center; }
+.lumi-order-step { position: relative; min-width: 0; font-size: .82rem; color: #745d4e; }
+.lumi-order-step + .lumi-order-step::after { content: ''; position: absolute; top: 1.25rem; left: -50%; background: #e6d5c6; height: 2px; width: 100%; }
+.lumi-order-step-icon {
+    position: relative; z-index: 1; display: grid; place-items: center; border-radius: 50%;
+    background: #f0e5da; width: 2.5rem; height: 2.5rem; margin: 0 auto .55rem;
+}
+.lumi-order-step-reached .lumi-order-step-icon, .lumi-order-step-reached::after { background: var(--account-brown) !important; color: #fff5ec; }
+.lumi-order-step[aria-current] .lumi-order-step-icon { background: #c58d60 !important; color: #3d2320; box-shadow: 0 0 0 .26rem #eeded0; }
+.lumi-order-step small { display: block; margin-top: .15rem; }
+.lumi-order-progress-compact .lumi-order-step-icon { width: .78rem; height: .78rem; margin-bottom: .45rem; }
+.lumi-order-progress-compact .lumi-order-step-icon i { display: none; }
+.lumi-order-progress-compact .lumi-order-step + .lumi-order-step::after { top: .33rem; }
+.lumi-order-progress-note { margin: .95rem 0 0; padding: .65rem .9rem; background: #f9efe6; border-radius: .8rem; color: var(--account-muted); font-size: .83rem; }
+.lumi-order-detail-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 1rem; margin-block: 1.15rem; }
+.lumi-order-events li { position: relative; padding: 0 0 .8rem 1.1rem; border-inline-start: 2px solid #e6d5c6; }
+.lumi-order-events li::before { content: ''; position: absolute; inset-inline-start: -.36rem; top: .3rem; width: .62rem; height: .62rem; background: var(--account-brown); border-radius: 50%; }
+.lumi-order-events li:last-child { padding-bottom: 0; }
+.lumi-order-events p, .lumi-order-address p { margin: .18rem 0; }
+.lumi-order-payment-heading { margin-top: 1.2rem; }
+.lumi-order-payment-total { color: var(--account-wine); }
+.lumi-order-detail-actions { margin-top: .95rem; }
+.lumi-order-footnote { margin: .65rem 0 0; }
+.lumi-order-cancelled { background: #f0e9e4; }
+.lumi-order-cancelled p { margin-bottom: 0; }
+.lumi-account-page [hidden] { display: none !important; }
+
+@media (max-width: 1024px) {
+    .lumi-account-layout { grid-template-columns: 220px minmax(0,1fr); gap: 1rem; }
+    .lumi-order-card-meta .lumi-order-desktop-only { display: none; }
+}
+
+@media (max-width: 767px) {
+    .lumi-account-shell { padding-block: 1rem 2rem; }
+    .lumi-account-sidebar, .lumi-account-breadcrumb, .lumi-account-hello, .lumi-account-overview-grid,
+    .lumi-order-desktop-only { display: none !important; }
+    .lumi-order-mobile-only { display: inline !important; }
+    .lumi-account-layout, .lumi-order-detail-grid { display: block; }
+    .lumi-account-mobile-profile { display: flex !important; margin-bottom: .9rem; padding: .9rem; }
+    .lumi-account-mobile-profile i { margin-inline-start: auto; }
+    .lumi-account-mobile-menu { display: block !important; margin-top: .85rem; padding: .45rem .85rem; }
+    .lumi-account-mobile-menu a { border-bottom: 1px solid var(--account-line); border-radius: 0; }
+    .lumi-account-mobile-menu a i:last-child { margin-inline-start: auto; }
+    .lumi-account-counters { gap: .25rem; }
+    .lumi-account-counters a { min-height: 4.7rem; border: 0; background: transparent; padding: .3rem .15rem; line-height: 1.3; font-size: .69rem; }
+    .lumi-account-counters i { font-size: 1.1rem; }
+    .lumi-account-counter-value { top: -.12rem; right: 0; }
+    .lumi-account-list-heading { display: flex; align-items: center; gap: .65rem; margin-bottom: .4rem; }
+    .lumi-order-back, .lumi-order-detail-back { color: var(--account-brown); }
+    .lumi-order-card-heading { align-items: center; padding-bottom: .4rem; border-bottom: 0; }
+    .lumi-order-items-compact .lumi-order-item:not(:first-child), .lumi-order-items-compact .lumi-order-item-price { display: none; }
+    .lumi-order-card-footer { align-items: start; }
+    .lumi-order-card-footer .lumi-account-actions { justify-content: end; gap: .3rem; }
+    .lumi-account-button { min-height: 2.35rem; }
+    .lumi-order-detail-heading { margin-bottom: .7rem; }
+    .lumi-order-detail-heading > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+    .lumi-order-detail-heading .lumi-order-reference { width: 100%; }
+    .lumi-order-current { display: block !important; padding: 1rem; margin-bottom: .8rem; border-radius: 1.15rem; background: var(--account-brown); color: #fff2e7; }
+    .lumi-order-current h2 { color: inherit; margin: .15rem 0; }
+    .lumi-order-current p { margin: 0; font-size: .83rem; }
+    .lumi-account-detail .lumi-order-progress { display: flex; flex-direction: column-reverse; text-align: start; padding-left: .05rem; }
+    .lumi-account-detail .lumi-order-step { display: flex; gap: .75rem; min-height: 3rem; }
+    .lumi-account-detail .lumi-order-step-icon { width: .85rem; height: .85rem; margin: .21rem 0 0; flex: 0 0 auto; }
+    .lumi-account-detail .lumi-order-step-icon i { display: none; }
+    .lumi-account-detail .lumi-order-step + .lumi-order-step::after { top: .48rem; left: .38rem; width: 2px; height: 100%; background: #e6d5c6 !important; }
+    .lumi-order-detail-grid { display: flex; flex-direction: column; gap: .8rem; margin-block: .8rem; }
+    .lumi-order-delivery { order: -1; }
+    .lumi-account-detail { padding-bottom: 4.1rem; }
+    .lumi-order-detail-actions { position: fixed; z-index: 6; inset: auto 0 0; padding: .7rem 1rem max(.7rem,env(safe-area-inset-bottom)); background: #fffdfb; border-top: 1px solid var(--account-line); }
+    .lumi-order-detail-actions > * { flex: 1; }
+    .lumi-order-detail-actions button { width: 100%; }
+    body:has(.lumi-account-detail) .lumi-chat-launcher { display: none; }
+}

@@ -105,6 +105,7 @@ builder.Services.AddScoped<BlogAudienceService>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
+builder.Services.AddScoped<CustomerOrderQueryService>();
 builder.Services.AddScoped<CustomerCommunicationStore>();
 builder.Services.AddSingleton<CustomerChatLinks>();
 builder.Services.AddScoped<AdminDashboardQueryService>();

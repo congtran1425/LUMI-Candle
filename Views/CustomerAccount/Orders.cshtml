@@ -1,0 +1,160 @@
+@using LUMI_Candle.Models.Database
+@model CustomerOrdersPage
+@{
+    ViewData["Title"] = "Đơn mua";
+    ViewData["AccountSection"] = "orders";
+    ViewData["CompactOrderItems"] = true;
+    var currency = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var tabs = new string?[] { null }.Concat(OrderStatuses.All);
+    var filter = string.IsNullOrEmpty(Model.Query) ? null : Model.Query;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/customer-account.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page lumi-account-page lumi-account-orders">
+    <div class="customer-width lumi-account-shell">
+        <nav class="customer-breadcrumb lumi-account-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a><span aria-hidden="true">/</span>
+            <a asp-action="Account">Tài khoản</a><span aria-hidden="true">/</span>
+            <span aria-current="page">Đơn mua</span>
+        </nav>
+        <div class="lumi-account-layout">
+            <partial name="_AccountSidebar" model="Model.Navigation" />
+            <div class="lumi-account-main">
+                <header class="lumi-account-list-heading">
+                    <a asp-action="Account" class="lumi-order-mobile-only lumi-order-back" aria-label="Quay lại Tổng quan">
+                        <i class="fa-solid fa-angle-left" aria-hidden="true"></i>
+                    </a>
+                    <div>
+                        <h1>Đơn mua</h1>
+                        <p class="lumi-order-desktop-only">Theo dõi trạng thái và xem chi tiết các đơn hàng của bạn.</p>
+                    </div>
+                </header>
+                <partial name="_OrderNotices" />
+
+                <nav class="lumi-account-tabs" aria-label="Lọc đơn theo trạng thái">
+                    @foreach (var status in tabs)
+                    {
+                        var count = status is null ? Model.Counts.Values.Sum() : Model.Counts.GetValueOrDefault(status);
+                        <a asp-action="Orders" asp-route-status="@status" asp-route-q="@filter"
+                           aria-current="@(Model.Status == status ? "page" : null)">
+                            @(status is null ? "Tất cả" : OrderStatuses.Label(status))
+                            @if (count > 0)
+                            {
+                                <span class="lumi-account-tab-count">@count</span>
+                            }
+                        </a>
+                    }
+                </nav>
+                <form asp-action="Orders" method="get" class="lumi-account-order-search" role="search" aria-label="Tìm đơn hàng">
+                    @if (Model.Status is not null)
+                    {
+                        <input type="hidden" name="status" value="@Model.Status" />
+                    }
+                    <label for="lumi-order-query" class="visually-hidden">Tìm theo mã đơn hoặc tên sản phẩm</label>
+                    <input id="lumi-order-query" name="q" type="search" value="@filter"
+                           class="form-control" placeholder="Tìm theo mã đơn hoặc tên sản phẩm…" maxlength="100" />
+                    <button type="submit" aria-label="Tìm đơn hàng"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button>
+                    @if (filter is not null)
+                    {
+                        <a asp-action="Orders" asp-route-status="@Model.Status" class="customer-text-link">Xóa tìm kiếm</a>
+                    }
+                </form>
+
+                @if (Model.Orders.Count == 0)
+                {
+                    <section class="lumi-account-panel lumi-account-empty customer-panel customer-panel-raised">
+                        <h2 class="customer-section-title">@(filter is null && Model.Status is null ? "Bạn chưa có đơn nào" : "Không tìm thấy đơn phù hợp")</h2>
+                        @if (filter is null && Model.Status is null)
+                        {
+                            <a asp-controller="Home" asp-action="Products" class="lumi-account-button">Mua sắm ngay</a>
+                        }
+                        else
+                        {
+                            <a asp-action="Orders" class="lumi-account-button lumi-account-button-outline">Xem tất cả đơn</a>
+                        }
+                    </section>
+                }
+                @foreach (var order in Model.Orders)
+                {
+                    var latest = order.History.FirstOrDefault();
+                    var orderNote = order.Status switch
+                    {
+                        OrderStatuses.Pending => "Có thể hủy trước khi LUMI xác nhận",
+                        OrderStatuses.Shipping when latest is not null => $"Đã gửi đi ngày {CustomerOrderDisplay.Date(latest.ChangedAt)[..5]}",
+                        OrderStatuses.Completed when latest is not null => $"Hoàn thành ngày {CustomerOrderDisplay.Date(latest.ChangedAt)[..5]}",
+                        _ => null
+                    };
+                    <article class="lumi-order-card">
+                        <div class="lumi-order-card-heading">
+                            <div>
+                                <a asp-action="OrderDetail" asp-route-orderCode="@order.OrderCode" class="lumi-order-code" title="@order.OrderCode">
+                                    <span class="lumi-order-desktop-only">@order.OrderCode</span>
+                                    <span class="lumi-order-mobile-only" aria-hidden="true">…@(order.OrderCode[^Math.Min(order.OrderCode.Length, 12)..])</span>
+                                    <span class="lumi-order-mobile-only visually-hidden">@order.OrderCode</span>
+                                </a>
+                                <span class="customer-note lumi-order-desktop-only"> · Đặt ngày @CustomerOrderDisplay.Date(order.OrderDate)</span>
+                            </div>
+                            <div class="lumi-order-card-meta">
+                                @if (orderNote is not null)
+                                {
+                                    <span class="customer-note lumi-order-desktop-only">@orderNote</span>
+                                }
+                                <partial name="_OrderStatus" model="order.Status" />
+                            </div>
+                        </div>
+                        <partial name="_OrderItems" model="order.Items" />
+                        <div class="lumi-order-card-footer">
+                            <p class="lumi-order-total">
+                                @(order.TotalAmount.HasValue ? "Thành tiền" : "Tạm tính")
+                                <strong>@((order.TotalAmount ?? order.Subtotal).ToString("N0", currency))đ</strong>
+                            </p>
+                            <div class="lumi-account-actions">
+                                @if (order.CanCancel)
+                                {
+                                    <form asp-action="CancelOrder" asp-route-orderCode="@order.OrderCode" method="post" data-order-cancel>
+                                        <input type="hidden" name="returnTo" value="list" />
+                                        <input type="hidden" name="status" value="@Model.Status" />
+                                        <input type="hidden" name="q" value="@Model.Query" />
+                                        <input type="hidden" name="page" value="@Model.Page" />
+                                        <button type="submit" class="lumi-account-button lumi-account-button-outline">Hủy đơn</button>
+                                    </form>
+                                }
+                                @if (order.Status is OrderStatuses.Processing or OrderStatuses.Shipping)
+                                {
+                                    <a asp-controller="Home" asp-action="Contact" class="lumi-account-button lumi-account-button-outline lumi-order-desktop-only">Liên hệ LUMI</a>
+                                }
+                                <a asp-action="OrderDetail" asp-route-orderCode="@order.OrderCode" class="lumi-account-button">
+                                    <span class="lumi-order-desktop-only">Xem chi tiết</span>
+                                    <span class="lumi-order-mobile-only">Chi tiết</span>
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                }
+                @if (Model.PageCount > 1)
+                {
+                    <nav class="lumi-account-pagination" aria-label="Trang đơn mua">
+                        @if (Model.Page > 1)
+                        {
+                            <a asp-action="Orders" asp-route-page="@(Model.Page - 1)" asp-route-status="@Model.Status" asp-route-q="@filter" class="lumi-account-button lumi-account-button-outline">Trang trước</a>
+                        }
+                        <span>Trang @Model.Page / @Model.PageCount</span>
+                        @if (Model.Page < Model.PageCount)
+                        {
+                            <a asp-action="Orders" asp-route-page="@(Model.Page + 1)" asp-route-status="@Model.Status" asp-route-q="@filter" class="lumi-account-button lumi-account-button-outline">Trang sau</a>
+                        }
+                    </nav>
+                }
+            </div>
+        </div>
+    </div>
+    <partial name="_CancelOrderDialog" />
+</div>
+
+@section Scripts {
+    <script src="~/js/customer/account-orders.js" asp-append-version="true" defer></script>
+}

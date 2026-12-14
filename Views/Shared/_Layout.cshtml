@@ -43,7 +43,9 @@
                     <a class="btn lumi-icon-button" asp-controller="Home" asp-action="Search" aria-label="Tìm kiếm sản phẩm">
                         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                     </a>
-                    <a class="btn lumi-icon-button" asp-controller="Home" asp-action="Profile" aria-label="Tài khoản">
+                    <a class="btn lumi-icon-button"
+                       asp-controller="@(User.IsInRole(CustomerAccountDefaults.Role) ? "CustomerAccount" : "Home")"
+                       asp-action="@(User.IsInRole(CustomerAccountDefaults.Role) ? "Account" : "SignIn")" aria-label="Tài khoản">
                         <i class="fa-regular fa-user" aria-hidden="true"></i>
                     </a>
                     <a class="btn lumi-icon-button position-relative" asp-controller="Home" asp-action="Cart" aria-label="Giỏ hàng">

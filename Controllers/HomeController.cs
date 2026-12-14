@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using System.Globalization;
@@ -208,6 +209,7 @@ namespace LUMI_Candle.Controllers
 
         [HttpGet]
         [Authorize(Policy = CustomerAccountDefaults.Policy)]
+        [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> Profile()
         {
             var user = await userManager.GetUserAsync(User);
@@ -225,6 +227,7 @@ namespace LUMI_Candle.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Policy = CustomerAccountDefaults.Policy)]
+        [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> Profile(CustomerProfileInput input)
         {
             var user = await userManager.GetUserAsync(User);
@@ -233,9 +236,24 @@ namespace LUMI_Candle.Controllers
             input.Phone = string.IsNullOrWhiteSpace(input.Phone) ? null : input.Phone.Trim();
             input.Address = string.IsNullOrWhiteSpace(input.Address) ? null : input.Address.Trim();
             input.Email = user.Email ?? string.Empty;
-            if (!ModelState.IsValid) { ViewData["ProfileEditing"] = true; return View(input); }
+            if (!ModelState.IsValid) return EditProfileWithErrors(input);
 
             var profile = await dbContext.CustomerProfiles.FindAsync([user.Id]);
+            var phoneChanged = !string.Equals(profile?.Phone, input.Phone, StringComparison.Ordinal);
+            var normalizedPhone = phoneChanged ? PhoneNumber.Normalize(input.Phone) : profile?.PhoneNormalized;
+            if (phoneChanged && input.Phone is not null && normalizedPhone is null)
+            {
+                ModelState.AddModelError(nameof(input.Phone), PhoneNumber.InvalidMessage);
+                return EditProfileWithErrors(input);
+            }
+
+            if (phoneChanged && normalizedPhone is not null && await dbContext.CustomerProfiles.AnyAsync(other =>
+                other.UserId != user.Id && other.PhoneNormalized == normalizedPhone, HttpContext.RequestAborted))
+            {
+                ModelState.AddModelError(nameof(input.Phone), PhoneNumber.DuplicateMessage);
+                return EditProfileWithErrors(input);
+            }
+
             if (profile is null)
             {
                 profile = new CustomerProfile { UserId = user.Id };
@@ -244,12 +262,31 @@ namespace LUMI_Candle.Controllers
             profile.FullName = input.Name;
             user.DisplayName = input.Name;
             profile.Phone = input.Phone;
+            profile.PhoneNormalized = normalizedPhone;
             profile.ShippingAddress = input.Address;
-            profile.UpdatedAt = DateTime.UtcNow;
-            await dbContext.SaveChangesAsync();
+            profile.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+            try
+            {
+                await dbContext.SaveChangesAsync(HttpContext.RequestAborted);
+            }
+            catch (DbUpdateException exception) when (IsDuplicatePhone(exception))
+            {
+                ModelState.AddModelError(nameof(input.Phone), PhoneNumber.DuplicateMessage);
+                return EditProfileWithErrors(input);
+            }
             TempData["ProfileSaved"] = true;
             return RedirectToAction(nameof(Profile));
         }
+
+        private IActionResult EditProfileWithErrors(CustomerProfileInput input)
+        {
+            ViewData["ProfileEditing"] = true;
+            return View(nameof(Profile), input);
+        }
+
+        private static bool IsDuplicatePhone(DbUpdateException exception) =>
+            exception.InnerException is SqlException { Number: 2601 or 2627 } sql &&
+            sql.Message.Contains("IX_CustomerProfiles_PhoneNormalized", StringComparison.Ordinal);
 
         [HttpGet]
         [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
@@ -340,6 +377,20 @@ namespace LUMI_Candle.Controllers
                         new { key = paymentAccess.CreateKey(order.CheckoutRequestId) });
                 }
 
+                string? successUrl = null;
+                if (order.PaymentMethod == OrderPaymentMethods.Cod)
+                {
+                    var guest = order.CustomerUserId is null;
+                    if (guest)
+                    {
+                        TempData["SignUpOrderCode"] = order.OrderCode;
+                        TempData["SignUpName"] = order.RecipientName;
+                        TempData["SignUpPhone"] = order.Phone;
+                    }
+                    successUrl = Url.Action(nameof(OrderReceiptController.Success), "OrderReceipt",
+                        new { orderCode = order.OrderCode, key = guest ? paymentAccess.CreateReceiptKey(order.CheckoutRequestId) : null });
+                }
+
                 return Ok(new
                 {
                     order.OrderId,
@@ -351,7 +402,8 @@ namespace LUMI_Candle.Controllers
                     totalAmountText = order.TotalAmount?.ToString("0", CultureInfo.InvariantCulture),
                     order.PaymentMethod,
                     order.Status,
-                    paymentUrl
+                    paymentUrl,
+                    successUrl
                 });
             }
             catch (InsufficientStockException)
@@ -542,14 +594,39 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult SignUp() => View(new CustomerSignUpInput());
+        [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult SignUp(string? orderCode, string? returnUrl)
+        {
+            var input = new CustomerSignUpInput { ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null };
+            if (!string.IsNullOrEmpty(orderCode) && TempData.Peek("SignUpOrderCode") is string purchase &&
+                string.Equals(orderCode, purchase, StringComparison.Ordinal))
+            {
+                input.Name = TempData["SignUpName"] as string ?? string.Empty;
+                input.Phone = TempData["SignUpPhone"] as string ?? string.Empty;
+                TempData.Remove("SignUpOrderCode");
+            }
+
+            return View(input);
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> SignUp(CustomerSignUpInput input)
         {
+            var normalizedPhone = PhoneNumber.Normalize(input.Phone);
+            if (!string.IsNullOrWhiteSpace(input.Phone) && normalizedPhone is null)
+                ModelState.AddModelError(nameof(input.Phone), PhoneNumber.InvalidMessage);
             if (!ModelState.IsValid)
             {
+                ClearSignUpPasswords();
+                return View(input);
+            }
+
+            var cancellationToken = HttpContext.RequestAborted;
+            if (await dbContext.CustomerProfiles.AnyAsync(profile => profile.PhoneNormalized == normalizedPhone, cancellationToken))
+            {
+                ModelState.AddModelError(nameof(input.Phone), PhoneNumber.DuplicateMessage);
                 ClearSignUpPasswords();
                 return View(input);
             }
@@ -561,25 +638,48 @@ namespace LUMI_Candle.Controllers
                 Email = email,
                 DisplayName = input.Name.Trim()
             };
-            var createResult = await userManager.CreateAsync(user, input.Password);
-            if (!createResult.Succeeded)
+            await using (var registration = await dbContext.Database.BeginTransactionAsync(cancellationToken))
             {
-                AddSignUpErrors(createResult.Errors);
-                ClearSignUpPasswords();
-                return View(input);
-            }
+                var createResult = await userManager.CreateAsync(user, input.Password);
+                if (!createResult.Succeeded)
+                {
+                    AddSignUpErrors(createResult.Errors);
+                    ClearSignUpPasswords();
+                    return View(input);
+                }
 
-            var addRoleResult = await userManager.AddToRoleAsync(user, CustomerAccountDefaults.Role);
-            if (!addRoleResult.Succeeded)
-            {
-                await userManager.DeleteAsync(user);
-                ModelState.AddModelError(string.Empty, SignUpFailedMessage);
-                ClearSignUpPasswords();
-                return View(input);
+                var addRoleResult = await userManager.AddToRoleAsync(user, CustomerAccountDefaults.Role);
+                if (!addRoleResult.Succeeded)
+                {
+                    ModelState.AddModelError(string.Empty, SignUpFailedMessage);
+                    ClearSignUpPasswords();
+                    return View(input);
+                }
+
+                dbContext.CustomerProfiles.Add(new CustomerProfile
+                {
+                    UserId = user.Id,
+                    FullName = user.DisplayName,
+                    Phone = input.Phone.Trim(),
+                    PhoneNormalized = normalizedPhone,
+                    UpdatedAt = clock.GetUtcNow().UtcDateTime
+                });
+                try
+                {
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await registration.CommitAsync(cancellationToken);
+                }
+                catch (DbUpdateException exception) when (IsDuplicatePhone(exception))
+                {
+                    ModelState.AddModelError(nameof(input.Phone), PhoneNumber.DuplicateMessage);
+                    ClearSignUpPasswords();
+                    return View(input);
+                }
             }
 
             await signInManager.SignInAsync(user, isPersistent: false);
-            return RedirectToAction(nameof(Index));
+            return Url.IsLocalUrl(input.ReturnUrl)
+                ? LocalRedirect(input.ReturnUrl!) : RedirectToAction("Orders", "CustomerAccount");
         }
 
         private void AddSignUpErrors(IEnumerable<IdentityError> errors)

@@ -1,0 +1,153 @@
+@using LUMI_Candle.Models.Database
+@model CustomerAccountPage
+@{
+    ViewData["Title"] = "Tổng quan tài khoản";
+    ViewData["AccountSection"] = "account";
+    ViewData["CompactOrderProgress"] = true;
+    var name = Model.Navigation.Name.Trim();
+    var greetingName = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "bạn";
+    var initial = string.IsNullOrWhiteSpace(name) ? "L" : System.Globalization.StringInfo.GetNextTextElement(name).ToUpperInvariant();
+    var currency = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/customer-account.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page lumi-account-page lumi-account-overview">
+    <div class="customer-width lumi-account-shell">
+        <nav class="customer-breadcrumb lumi-account-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a><span aria-hidden="true">/</span>
+            <a asp-action="Account">Tài khoản</a><span aria-hidden="true">/</span>
+            <span aria-current="page">Tổng quan</span>
+        </nav>
+        <div class="lumi-account-layout">
+            <partial name="_AccountSidebar" model="Model.Navigation" />
+            <div class="lumi-account-main">
+                <header class="lumi-account-hello">
+                    <div>
+                        <h1>Chào @greetingName,</h1>
+                        <p>Cảm ơn bạn đã để LUMI thắp sáng những buổi tối của mình.</p>
+                    </div>
+                    <a asp-controller="Home" asp-action="Products" class="lumi-account-button lumi-account-button-outline">Tiếp tục mua sắm</a>
+                </header>
+                <a class="lumi-account-mobile-profile customer-panel" asp-controller="Home" asp-action="Profile">
+                    <span class="lumi-account-avatar" aria-hidden="true">@initial</span>
+                    <span><strong>@name</strong><small>@Model.Email</small></span>
+                    <i class="fa-solid fa-angle-right" aria-hidden="true"></i>
+                </a>
+
+                <section class="lumi-account-panel customer-panel customer-panel-raised" aria-labelledby="lumi-account-orders-title">
+                    <div class="lumi-account-panel-heading">
+                        <h2 id="lumi-account-orders-title" class="customer-section-title">
+                            <span class="lumi-order-desktop-only">Đơn mua của tôi</span>
+                            <span class="lumi-order-mobile-only">Đơn mua</span>
+                        </h2>
+                        <a asp-action="Orders" class="customer-text-link">
+                            <span class="lumi-order-desktop-only">Xem tất cả đơn</span>
+                            <span class="lumi-order-mobile-only">Xem tất cả</span>
+                        </a>
+                    </div>
+                    <ul class="lumi-account-counters">
+                        @foreach (var status in OrderStatuses.All)
+                        {
+                            var count = Model.Counts.GetValueOrDefault(status);
+                            var icon = status switch
+                            {
+                                OrderStatuses.Pending => "fa-regular fa-clock",
+                                OrderStatuses.Processing => "fa-solid fa-gift",
+                                OrderStatuses.Shipping => "fa-solid fa-truck",
+                                OrderStatuses.Completed => "fa-regular fa-circle-check",
+                                _ => "fa-regular fa-circle-xmark"
+                            };
+                            <li>
+                                <a asp-action="Orders" asp-route-status="@status" aria-label="@OrderStatuses.Label(status): @count đơn">
+                                    <i class="@icon" aria-hidden="true"></i><strong>@OrderStatuses.Label(status)</strong>
+                                    @if (count > 0)
+                                    {
+                                        <span class="lumi-account-counter-value">@count</span>
+                                    }
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </section>
+
+                <nav class="lumi-account-mobile-menu customer-panel" aria-label="Hồ sơ tài khoản">
+                    <a asp-controller="Home" asp-action="Profile" class="lumi-account-menu-item">
+                        <i class="fa-regular fa-user" aria-hidden="true"></i><span>Thông tin cá nhân</span>
+                        <i class="fa-solid fa-angle-right" aria-hidden="true"></i>
+                    </a>
+                    <form asp-controller="Home" asp-action="SignOut" method="post">
+                        <button class="lumi-account-menu-item lumi-account-signout" type="submit">
+                            <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Đăng xuất</span>
+                        </button>
+                    </form>
+                </nav>
+
+                <div class="lumi-account-overview-grid">
+                    @if (Model.LatestOrder is { } latest)
+                    {
+                        var item = latest.Items.FirstOrDefault();
+                        var lastEvent = latest.History.FirstOrDefault();
+                        <section class="lumi-account-panel customer-panel customer-panel-raised" aria-labelledby="lumi-latest-order-title">
+                            <div class="lumi-account-panel-heading">
+                                <h2 id="lumi-latest-order-title" class="customer-section-title">@(latest.Status == OrderStatuses.Shipping ? "Đơn đang giao" : "Đơn đang xử lý")</h2>
+                                <partial name="_OrderStatus" model="latest.Status" />
+                            </div>
+                            <div class="lumi-account-latest">
+                                @if (item?.Image is { } image)
+                                {
+                                    <img class="lumi-order-thumb" src="@image" alt="" width="64" height="64" loading="lazy" />
+                                }
+                                <div class="lumi-order-item-info">
+                                    <a asp-action="OrderDetail" asp-route-orderCode="@latest.OrderCode" class="lumi-order-code">@latest.OrderCode</a>
+                                    @if (item is not null)
+                                    {
+                                        <p class="customer-note">
+                                            @item.ProductName · @item.VariantName ×@item.Quantity
+                                            @if (latest.Items.Count > 1)
+                                            {
+                                                @: và @(latest.Items.Count - 1) sản phẩm khác
+                                            }
+                                        </p>
+                                    }
+                                </div>
+                                <strong class="lumi-order-item-price">@((latest.TotalAmount ?? latest.Subtotal).ToString("N0", currency))đ</strong>
+                            </div>
+                            <partial name="_OrderProgress" model="latest" />
+                            <p class="customer-note lumi-account-latest-updated">
+                                Cập nhật lúc <strong>@CustomerOrderDisplay.Time(latest.LastUpdated), @(CustomerOrderDisplay.Date(latest.LastUpdated)[..5])</strong>
+                                @if (lastEvent is not null)
+                                {
+                                    @: · @lastEvent.Message
+                                }
+                            </p>
+                            <div class="lumi-account-actions">
+                                <a asp-action="OrderDetail" asp-route-orderCode="@latest.OrderCode" class="lumi-account-button">Xem chi tiết</a>
+                                <a asp-controller="Home" asp-action="Contact" class="lumi-account-button lumi-account-button-outline">Liên hệ LUMI</a>
+                            </div>
+                        </section>
+                    }
+                    <section class="lumi-account-panel lumi-account-quick-profile customer-panel customer-panel-raised" aria-labelledby="lumi-account-profile-title">
+                        <div class="lumi-account-panel-heading">
+                            <h2 id="lumi-account-profile-title" class="customer-section-title">Hồ sơ nhanh</h2>
+                            <a asp-controller="Home" asp-action="Profile" class="customer-text-link">Sửa</a>
+                        </div>
+                        <dl class="lumi-account-quick-list">
+                            <div><dt>Họ và tên</dt><dd>@name</dd></div>
+                            <div><dt>Email</dt><dd>@Model.Email</dd></div>
+                            <div><dt>Số điện thoại</dt><dd>@(Model.Phone ?? "Chưa cập nhật")</dd></div>
+                            <div><dt>Địa chỉ mặc định</dt><dd>@(Model.Address ?? "Chưa cập nhật")</dd></div>
+                        </dl>
+                        @if (string.IsNullOrWhiteSpace(Model.Phone))
+                        {
+                            <p class="customer-note lumi-account-profile-note">Thêm số điện thoại trong Thông tin cá nhân để LUMI có thể liên hệ khi cần.</p>
+                        }
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

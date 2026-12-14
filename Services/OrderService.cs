@@ -27,6 +27,7 @@ public interface IOrderService
     Task<Order> CreateCodOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default);
     Task<Order> CreateOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default);
     Task ExpireZaloPayAsync(int orderId, CancellationToken cancellationToken = default);
+    Task CancelCustomerOrderAsync(string userId, string orderCode, CancellationToken cancellationToken = default);
     Task ConfirmAsync(int orderId, decimal shippingFee, string? note = null, CancellationToken cancellationToken = default);
     Task TransitionAsync(int orderId, string newStatus, string? note = null, CancellationToken cancellationToken = default);
 }
@@ -41,6 +42,7 @@ public sealed class CheckoutReplayNotFoundException : InvalidOperationException;
 public sealed class OrderService(ApplicationDbContext db) : IOrderService
 {
     internal const string ZaloPayOrderCreatedNote = "Đơn ZaloPay được tạo, không giữ tồn kho và không giao hàng.";
+    internal const string CustomerCancelledNote = "Khách hủy đơn.";
 
     public Task<Order> CreateCodOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default) =>
         CreateOrderAsync(request, cancellationToken);
@@ -95,6 +97,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             CustomerUserId = request.CustomerUserId,
             RecipientName = request.RecipientName.Trim(),
             Phone = request.Phone.Trim(),
+            PhoneNormalized = PhoneNumber.Normalize(request.Phone),
             ShippingAddress = request.ShippingAddress.Trim(),
             OrderDate = now,
             PaymentMethod = request.Delivery?.PaymentMethod ?? OrderPaymentMethods.Cod,
@@ -271,6 +274,19 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         await transaction.CommitAsync(cancellationToken);
     }
 
+    public async Task CancelCustomerOrderAsync(string userId, string orderCode, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var order = await db.Orders.AsNoTracking().Include(row => row.Items).SingleOrDefaultAsync(row =>
+            row.OrderCode == orderCode && row.CustomerUserId == userId && row.PaymentMethod == OrderPaymentMethods.Cod,
+            cancellationToken) ?? throw new KeyNotFoundException("Order was not found.");
+        if (order.Status != OrderStatuses.Pending)
+            throw new InvalidOrderTransitionException("Only a pending customer order can be cancelled.");
+
+        await ApplyTransitionAsync(order, OrderStatuses.Cancelled, CustomerCancelledNote, cancellationToken, userId);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     public async Task ExpireZaloPayAsync(int orderId, CancellationToken cancellationToken = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -294,10 +310,12 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             .SingleOrDefaultAsync(order => order.OrderId == orderId, cancellationToken)
         ?? throw new KeyNotFoundException($"Order {orderId} was not found.");
 
-    private async Task ApplyTransitionAsync(Order order, string newStatus, string? note, CancellationToken cancellationToken)
+    private async Task ApplyTransitionAsync(Order order, string newStatus, string? note, CancellationToken cancellationToken,
+        string? requiredCustomerUserId = null)
     {
         var oldStatus = order.Status;
-        var affected = await db.Orders.Where(x => x.OrderId == order.OrderId && x.Status == oldStatus)
+        var affected = await db.Orders.Where(x => x.OrderId == order.OrderId && x.Status == oldStatus &&
+            (requiredCustomerUserId == null || x.CustomerUserId == requiredCustomerUserId))
             .ExecuteUpdateAsync(update => update.SetProperty(x => x.Status, newStatus), cancellationToken);
         if (affected != 1)
         {
