@@ -59,6 +59,7 @@ services:
     volumes:
       - ./keys:/home/app/.aspnet/DataProtection-Keys
       - ./product-images:/app/App_Data/product-images
+      - ./review-images:/app/App_Data/review-images
       - ./secrets/web.json:/app/appsettings.Production.json:ro
     read_only: true
     tmpfs:

@@ -39,7 +39,9 @@ Kiểm tra trang chủ, `/Home/CheckoutCatalog`, hồ sơ và đơn COD từ má
 
 ## Ảnh sản phẩm khi nâng cấp từ bản cũ
 
-Image web phải chứa `libSkiaSharp.so` cho Linux x64. Các ảnh mặc định trong `wwwroot/images/products/defaults` đi cùng image. Ảnh do Admin tải lên nằm trong `runtime/product-images`, gắn vào `/app/App_Data/product-images` để dữ liệu tồn tại qua các lần thay container.
+Image web phải chứa `libSkiaSharp.so` cho Linux x64. Các ảnh mặc định trong `wwwroot/images/products/defaults` đi cùng image. Ảnh do Admin tải lên nằm trong `runtime/product-images`, gắn vào `/app/App_Data/product-images` để dữ liệu tồn tại qua các lần thay container. Ảnh đánh giá được lưu riêng trong
+`runtime/review-images` và gắn vào `/app/App_Data/review-images`. Khi nâng cấp một
+runtime cũ, tạo thư mục này với UID/GID 1654 và quyền 0700 trước khi chạy Compose.
 
 Với máy đã chạy trước khi có thư viện ảnh, sao lưu cơ sở dữ liệu, tệp ảnh nếu có và cấu hình hiện tại. Trong `runtime/`, kiểm tra UID của tài khoản `app` trong image mới. Nếu là 1654 và chưa có thư mục ảnh, chạy `sudo install -d -m 700 -o 1654 -g 1654 product-images` rồi cập nhật Compose. Giữ nguyên thư mục nếu đã có ảnh và kiểm tra quyền ghi từ container. Không chạy lại `init-files.py` trên hệ thống đang dùng.
 
