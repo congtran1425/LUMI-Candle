@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Data;
 
-public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<CustomerUser>(options)
+public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<CustomerUser>(options)
 {
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<ScentGroup> ScentGroups => Set<ScentGroup>();
@@ -34,6 +34,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         ConfigureCustomerCommunications(modelBuilder);
         ConfigureCustomerProfiles(modelBuilder);
         ConfigureRelaxArticles(modelBuilder);
+        ConfigureBlog(modelBuilder);
+        ConfigureProductReviews(modelBuilder);
         SeedCatalog(modelBuilder);
     }
 

@@ -1,69 +1,95 @@
 (() => {
-    const buttons = document.querySelectorAll('[data-password-peek]');
-    const hideAll = () => buttons.forEach(button => button.hidePassword());
+    const peekDuration = 3000;
+    const hideControls = [];
 
-    buttons.forEach(button => {
-        const inputId = button.getAttribute('aria-controls');
-        const input = inputId ? document.getElementById(inputId) : null;
+    document.querySelectorAll('[data-password-peek]').forEach(button => {
+        const input = document.getElementById(button.getAttribute('aria-controls'));
         const icon = button.querySelector('i');
-        let activePointerId = null;
-
         if (!input || !icon) return;
 
-        const hide = () => {
-            input.type = 'password';
-            button.setAttribute('aria-pressed', 'false');
-            icon.classList.remove('fa-eye-slash');
-            icon.classList.add('fa-eye');
-            activePointerId = null;
-        };
+        let pointerId = null;
+        let heldKey = null;
+        let previewTimer;
 
-        button.hidePassword = hide;
-        const reveal = () => {
-            input.type = 'text';
-            button.setAttribute('aria-pressed', 'true');
-            icon.classList.remove('fa-eye');
-            icon.classList.add('fa-eye-slash');
-        };
+        function show(visible) {
+            input.type = visible ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(visible));
+            icon.classList.toggle('fa-eye', !visible);
+            icon.classList.toggle('fa-eye-slash', visible);
+        }
+
+        function hide() {
+            clearTimeout(previewTimer);
+            pointerId = null;
+            heldKey = null;
+            show(false);
+        }
+
+        hideControls.push(hide);
 
         button.addEventListener('pointerdown', event => {
-            if (event.button !== 0) return;
+            if (event.button !== 0 || !event.isPrimary || pointerId !== null) return;
             event.preventDefault();
-            activePointerId = event.pointerId;
-            button.setPointerCapture?.(event.pointerId);
-            reveal();
+            hide();
+            pointerId = event.pointerId;
+            button.setPointerCapture(event.pointerId);
+            show(true);
         });
-        button.addEventListener('pointermove', event => {
-            if (event.pointerId !== activePointerId) return;
-            const bounds = button.getBoundingClientRect();
-            if (event.clientX < bounds.left || event.clientX > bounds.right ||
-                event.clientY < bounds.top || event.clientY > bounds.bottom) {
-                hide();
-            }
-        });
-        ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'].forEach(type => {
-            button.addEventListener(type, () => hide());
-        });
-        button.addEventListener('contextmenu', event => event.preventDefault());
 
+        button.addEventListener('pointermove', event => {
+            if (event.pointerId !== pointerId) return;
+            const { left, right, top, bottom } = button.getBoundingClientRect();
+            if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)
+                hide();
+        });
+
+        for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) {
+            button.addEventListener(type, event => {
+                if (event.pointerId === pointerId) hide();
+            });
+        }
+
+        button.addEventListener('contextmenu', event => event.preventDefault());
         button.addEventListener('keydown', event => {
             if (event.key !== ' ' && event.key !== 'Enter') return;
             event.preventDefault();
-            if (event.repeat) return;
-            reveal();
+            if (event.repeat || heldKey !== null || pointerId !== null) return;
+            hide();
+            heldKey = event.key;
+            show(true);
         });
+
         button.addEventListener('keyup', event => {
-            if (event.key === ' ' || event.key === 'Enter') {
-                event.preventDefault();
-                hide();
-            }
+            if (event.key !== ' ' && event.key !== 'Enter') return;
+            event.preventDefault();
+            if (event.key === heldKey) hide();
         });
+
+        button.addEventListener('click', event => {
+            // Some assistive tools activate the button without a key or pointer hold.
+            if (event.detail !== 0 || pointerId !== null || heldKey !== null) return;
+            if (input.type === 'text') {
+                hide();
+                return;
+            }
+            show(true);
+            previewTimer = setTimeout(hide, peekDuration);
+        });
+
         button.addEventListener('blur', hide);
         button.closest('form')?.addEventListener('submit', hide);
     });
 
+    function hideAll() {
+        hideControls.forEach(hide => hide());
+    }
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') hideAll();
+    });
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) hideAll();
     });
     window.addEventListener('blur', hideAll);
+    window.addEventListener('pagehide', hideAll);
 })();

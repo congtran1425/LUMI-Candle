@@ -1,3 +1,4 @@
+@using Microsoft.AspNetCore.Routing
 @model AdminProductsPage
 @{
     var product = Model.Product!;
@@ -7,14 +8,17 @@
         variants.Select(v => new VariantPhoto(v.Name, v.ImagePath is null ? "~/images/lumi/logo.jpg" : "~" + v.ImagePath,
             v == selected)).ToArray());
     var category = Model.Catalog.Categories.Single(c => c.Id == product.CategoryId);
+    var stats = Model.ReviewStats;
+    var reviewTab = Model.ReviewPage is not null;
+    var filledStars = stats is null ? 0 : (int)Math.Round(stats.Average, MidpointRounding.AwayFromZero);
     string Note(string? value) => string.IsNullOrWhiteSpace(value) ? "Chưa cập nhật" : value;
 }
 
 <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
     <a asp-action="Products">Quản lý sản phẩm</a><span aria-hidden="true">/</span>
-    <span aria-current="page">@product.Name</span>
+    <strong aria-current="page">@product.Name</strong>
 </nav>
-<div class="catalog-detail" id="catalog-detail" data-product-id="@product.Id">
+<div class="catalog-detail review-product-overview" id="catalog-detail" data-product-id="@product.Id">
     <partial name="_ProductGallery" model="gallery" />
     <div>
         <div class="catalog-detail-meta">
@@ -26,22 +30,38 @@
             }
         </div>
         <h1 class="customer-title">@product.Name</h1>
+        @if (stats is not null)
+        {
+            <div class="review-product-rating">
+                <strong>@AdminProductReviewFilters.AverageDisplay(stats.Average, stats.Count)</strong>
+                <span class="admin-review-stars" aria-hidden="true">
+                    @for (var star = 1; star <= 5; star++)
+                    {
+                        <span class="@(star <= filledStars ? null : "star-empty")">★</span>
+                    }
+                </span>
+                <a href="@Url.Action("ProductDetail", new { id = product.Id, tab = "danh-gia" })#danh-gia">@stats.Count đánh giá</a>
+                @if (stats.Unanswered > 0)
+                {
+                    <a class="admin-review-badge review-needs-reply"
+                       href="@Url.Action("ProductDetail", new RouteValueDictionary { ["id"] = product.Id, ["tab"] = "danh-gia", ["phan-hoi"] = "chua" })#danh-gia">
+                        @stats.Unanswered chưa phản hồi
+                    </a>
+                }
+                <span class="admin-review-muted">Đã bán @stats.Sold</span>
+            </div>
+        }
         @if (selected is not null)
         {
             <p id="detail-price" class="catalog-detail-price" aria-live="polite">@CustomerCatalog.FormatPrice(AdminProductsPage.Price(selected))</p>
             <p id="detail-stock" class="customer-note" aria-live="polite">Tồn kho: @selected.Stock</p>
         }
-        <p class="customer-intro mb-4">@Note(product.Description)</p>
-        <section class="catalog-notes" aria-labelledby="catalog-notes-title">
-            <h2 id="catalog-notes-title">Cấu trúc tầng hương đặc trưng</h2>
-            <ul class="list-unstyled mb-0">
-                <li><strong>Hương đầu (Top)</strong> · @Note(product.Notes.Top)</li>
-                <li><strong>Hương giữa (Heart)</strong> · @Note(product.Notes.Heart)</li>
-                <li><strong>Hương cuối (Base)</strong> · @Note(product.Notes.Base)</li>
-            </ul>
-        </section>
+        @if (!string.IsNullOrWhiteSpace(product.Description))
+        {
+            <p class="review-product-description">@product.Description</p>
+        }
         <fieldset>
-            <legend class="catalog-option-label">Chọn phân loại</legend>
+            <legend class="visually-hidden">Chọn phân loại</legend>
             <div id="catalog-variants" class="catalog-variants">
                 @foreach (var variant in variants)
                 {
@@ -59,3 +79,35 @@
         </button>
     </div>
 </div>
+
+<section class="admin-review-section" id="danh-gia" aria-label="Thông tin và đánh giá sản phẩm">
+    <nav class="nav nav-tabs review-tabs" aria-label="Chi tiết sản phẩm">
+        <a class="nav-link @(!reviewTab ? "active" : null)" aria-current="@(!reviewTab ? "page" : null)"
+           asp-action="ProductDetail" asp-route-id="@product.Id" asp-fragment="danh-gia">Thông tin sản phẩm</a>
+        <a class="nav-link @(reviewTab ? "active" : null)" aria-current="@(reviewTab ? "page" : null)"
+           asp-action="ProductDetail" asp-route-id="@product.Id" asp-route-tab="danh-gia" asp-fragment="danh-gia">
+            Đánh giá &amp; bình luận (@(stats?.Count ?? 0))
+        </a>
+    </nav>
+    @if (reviewTab)
+    {
+        <partial name="_ProductReviews" model="Model" />
+    }
+    else
+    {
+        <div class="review-product-information">
+            <section>
+                <h2>Mô tả sản phẩm</h2>
+                <p>@Note(product.Description)</p>
+            </section>
+            <section class="catalog-notes" aria-labelledby="catalog-notes-title">
+                <h2 id="catalog-notes-title">Cấu trúc tầng hương đặc trưng</h2>
+                <ul class="list-unstyled mb-0">
+                    <li><strong>Hương đầu (Top)</strong> · @Note(product.Notes.Top)</li>
+                    <li><strong>Hương giữa (Heart)</strong> · @Note(product.Notes.Heart)</li>
+                    <li><strong>Hương cuối (Base)</strong> · @Note(product.Notes.Base)</li>
+                </ul>
+            </section>
+        </div>
+    }
+</section>

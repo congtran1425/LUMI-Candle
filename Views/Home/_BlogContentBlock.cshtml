@@ -1,0 +1,126 @@
+@using System.Text.Json
+@using LUMI_Candle.Services.Blog
+@model (BlogBlock Block, IReadOnlyDictionary<int, BlogProductChoice> Products)
+@{
+    var data = Model.Block.Data;
+    string Text(string key) => data.TryGetProperty(key, out var value) ? value.GetString() ?? "" : "";
+}
+@switch (Model.Block.Type)
+{
+    case "paragraph":
+        <p class="reading-align-@Text("align")">@Html.Raw(BlogContentValidator.CleanInlineHtml(Text("html")))</p>
+        break;
+    case "heading":
+        @if (Text("eyebrow") is { Length: > 0 } eyebrow)
+        {
+            <div class="reading-eyebrow">@eyebrow</div>
+        }
+        if (data.GetProperty("level").GetInt32() == 2)
+        {
+            <h2 id="@Text("id")">@Text("text")</h2>
+        }
+        else
+        {
+            <h3 id="@Text("id")">@Text("text")</h3>
+        }
+        break;
+    case "image":
+        if (Text("src") is { Length: > 0 } src)
+        {
+            <figure class="reading-figure reading-figure-@Text("width")">
+                <img src="@Url.Content(src)" alt="@Text("alt")" loading="lazy" />
+                @if (Text("caption") is { Length: > 0 } caption)
+                {
+                    <figcaption>@caption</figcaption>
+                }
+            </figure>
+        }
+        break;
+    case "gallery":
+        <div class="reading-gallery">
+            @foreach (var image in data.GetProperty("items").EnumerateArray())
+            {
+                if (image.GetProperty("src").GetString() is { Length: > 0 } gallerySrc)
+                {
+                    <img src="@Url.Content(gallerySrc)" alt="@image.GetProperty("alt").GetString()" loading="lazy" />
+                }
+            }
+        </div>
+        break;
+    case "quote":
+        <blockquote class="reading-quote">
+            <p>@Text("text")</p>
+            @if (Text("cite") is { Length: > 0 } cite)
+            {
+                <footer>@cite</footer>
+            }
+        </blockquote>
+        break;
+    case "steps":
+        <section class="reading-callout reading-steps">
+            <h3>
+                @if (Text("icon") is { Length: > 0 } icon)
+                {
+                    <i class="fa-solid fa-@icon" aria-hidden="true"></i>
+                }
+                @Text("title")
+            </h3>
+            <ol>
+                @foreach (var step in data.GetProperty("items").EnumerateArray())
+                {
+                    <li><span><strong>@step.GetProperty("bold").GetString()</strong> @step.GetProperty("text").GetString()</span></li>
+                }
+            </ol>
+        </section>
+        break;
+    case "note":
+        <aside class="reading-callout reading-callout-@Text("tone")">
+            @if (Text("title") is { Length: > 0 } label)
+            {
+                <strong>@label</strong>
+            }
+            <p>@Text("text")</p>
+        </aside>
+        break;
+    case "product":
+        if (Model.Products.TryGetValue(data.GetProperty("productId").GetInt32(), out var product))
+        {
+            <partial name="~/Views/Home/_BlogProduct.cshtml" model="(product, true)" />
+        }
+        break;
+    case "video":
+        if (Text("videoId") is { Length: 11 } videoId)
+        {
+            <iframe class="reading-video" src="@($"https://www.youtube-nocookie.com/embed/{videoId}")"
+                    title="Video YouTube trong bài viết" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        }
+        break;
+    case "divider":
+        <hr class="reading-divider" />
+        break;
+    case "breathing":
+        <p class="reading-breathing">
+            <a class="btn lumi-btn-outline rounded-pill" asp-route="relax-list" asp-fragment="breath">Thử bài tập thở</a>
+        </p>
+        break;
+    case "list":
+        if (Text("style") == "ol")
+        {
+            <ol>
+                @foreach (var item in data.GetProperty("items").EnumerateArray())
+                {
+                    <li>@Html.Raw(BlogContentValidator.CleanInlineHtml(item.GetString() ?? ""))</li>
+                }
+            </ol>
+        }
+        else
+        {
+            <ul>
+                @foreach (var item in data.GetProperty("items").EnumerateArray())
+                {
+                    <li>@Html.Raw(BlogContentValidator.CleanInlineHtml(item.GetString() ?? ""))</li>
+                }
+            </ul>
+        }
+        break;
+}

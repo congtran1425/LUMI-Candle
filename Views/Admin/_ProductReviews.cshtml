@@ -1,0 +1,117 @@
+@model AdminProductsPage
+@{
+    var reviews = Model.ReviewPage!;
+    var filters = Model.ReviewFilters!;
+    var productId = Model.Product!.Id;
+    var stats = reviews.Stats;
+    var editorId = TempData["ProductReviewEditor"] as int?;
+    var draft = TempData["ProductReviewDraft"] as string;
+    var error = TempData["ProductReviewError"] as string;
+    var returnUrl = Context.Request.PathBase.ToString() + Context.Request.Path + Context.Request.QueryString + "#danh-gia";
+    string PageUrl(int page) => Url.Action("ProductDetail", filters.ForPage(productId, page)) + "#danh-gia";
+}
+
+<div class="admin-product-reviews" data-product-reviews>
+    @if (TempData["ProductReviewMessage"] is string notice)
+    {
+        <div class="admin-review-notice" role="status">@notice</div>
+    }
+    @if (error is not null && (editorId is null || !reviews.Reviews.Any(review => review.Id == editorId)))
+    {
+        <p class="admin-review-error" role="alert">@error</p>
+    }
+
+    <dl class="admin-review-stats">
+        <div>
+            <dt>Điểm trung bình</dt>
+            <dd>@AdminProductReviewFilters.AverageDisplay(stats.Average, stats.Count) <span class="admin-review-stars" aria-hidden="true">★</span></dd>
+        </div>
+        <div><dt>Tổng đánh giá</dt><dd>@stats.Count</dd></div>
+        <div><dt>Chưa phản hồi</dt><dd class="review-count-unanswered">@stats.Unanswered</dd></div>
+        <div><dt>Có hình ảnh</dt><dd>@stats.WithImages</dd></div>
+    </dl>
+
+    <form method="get" action="@Url.Action("ProductDetail", new { id = productId })#danh-gia" class="admin-review-filters" data-review-filter>
+        <input type="hidden" name="tab" value="danh-gia" />
+        <div class="review-search">
+            <button type="submit" aria-label="Tìm đánh giá"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button>
+            <input type="search" name="q" value="@filters.Query" maxlength="120"
+                   placeholder="Tìm theo tên khách, mã đơn hoặc nội dung" aria-label="Tìm theo tên khách, mã đơn hoặc nội dung" />
+        </div>
+        <select name="phan-hoi" aria-label="Lọc theo phản hồi">
+            <option value="" selected="@(filters.Reply == "")">Phản hồi: Tất cả</option>
+            <option value="chua" selected="@(filters.Reply == "chua")">Chưa phản hồi</option>
+            <option value="da" selected="@(filters.Reply == "da")">Đã phản hồi</option>
+        </select>
+        <select name="sao" aria-label="Lọc theo số sao">
+            <option value="" selected="@(filters.Rating is null)">Số sao: Tất cả</option>
+            @for (var rating = 5; rating > 0; rating--)
+            {
+                <option value="@rating" selected="@(filters.Rating == rating)">@rating sao</option>
+            }
+        </select>
+        <select name="sap-xep" aria-label="Sắp xếp đánh giá">
+            <option value="moi-nhat" selected="@(filters.Sort == "moi-nhat")">Mới nhất</option>
+            <option value="cu-nhat" selected="@(filters.Sort == "cu-nhat")">Cũ nhất</option>
+            <option value="diem-thap" selected="@(filters.Sort == "diem-thap")">Điểm thấp nhất</option>
+        </select>
+        <noscript><button class="btn lumi-btn-outline btn-sm" type="submit">Áp dụng</button></noscript>
+    </form>
+
+    @if (reviews.Reviews.Count == 0)
+    {
+        <p class="admin-review-empty">@(stats.Count == 0 ? "Sản phẩm chưa có đánh giá nào." : "Không tìm thấy đánh giá phù hợp.")</p>
+    }
+    else
+    {
+        <div class="admin-review-table-wrap">
+            <table class="admin-review-table" aria-label="Danh sách đánh giá sản phẩm">
+                <colgroup>
+                    <col class="review-customer-column" /><col />
+                    <col class="review-status-column" /><col class="review-actions-column" />
+                </colgroup>
+                <thead>
+                    <tr><th scope="col">Khách hàng</th><th scope="col">Nội dung đánh giá</th><th scope="col">Phản hồi</th><th scope="col">Thao tác</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var review in reviews.Reviews)
+                    {
+                        var open = editorId == review.Id;
+                        <partial name="_AdminReviewRow" model="new AdminProductReviewRow(review, productId, returnUrl, open, open ? draft : null, open ? error : null)" />
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (reviews.PageCount > 1)
+    {
+        <nav class="admin-review-pages" aria-label="Phân trang đánh giá">
+            @if (reviews.Page > 1)
+            {
+                <a class="btn lumi-btn-outline btn-sm" href="@PageUrl(reviews.Page - 1)">Trang trước</a>
+            }
+            <span>Trang @reviews.Page / @reviews.PageCount</span>
+            @if (reviews.Page < reviews.PageCount)
+            {
+                <a class="btn lumi-btn-outline btn-sm" href="@PageUrl(reviews.Page + 1)">Trang sau</a>
+            }
+        </nav>
+    }
+
+    <dialog class="review-confirm-dialog" data-review-confirm aria-labelledby="review-confirm-title">
+        <h2 id="review-confirm-title">Xác nhận</h2>
+        <p data-review-confirm-message></p>
+        <form method="dialog" class="review-dialog-actions">
+            <button type="submit" value="cancel" class="btn lumi-btn-outline">Hủy</button>
+            <button type="submit" value="confirm" class="btn review-button-danger">Xác nhận</button>
+        </form>
+    </dialog>
+    <dialog class="review-photo-dialog" data-review-photo aria-labelledby="review-photo-title">
+        <form method="dialog">
+            <h2 id="review-photo-title">Ảnh đánh giá</h2>
+            <button class="btn lumi-btn-outline btn-sm" type="submit">Đóng</button>
+        </form>
+        <img data-review-large-image alt="" />
+    </dialog>
+</div>

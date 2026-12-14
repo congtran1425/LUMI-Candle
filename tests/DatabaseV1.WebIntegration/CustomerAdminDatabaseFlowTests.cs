@@ -68,6 +68,9 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var query = QueryHelpers.ParseQuery(resetUri.Query);
         var resetPage = await client.GetStringAsync(resetUri.PathAndQuery);
         Assert.Contains("Lưu mật khẩu mới", resetPage, StringComparison.Ordinal);
+        var resetLabels = WebUtility.HtmlDecode(resetPage);
+        Assert.Contains("aria-label=\"Xem mật khẩu mới\"", resetLabels, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Xem mật khẩu mới xác nhận\"", resetLabels, StringComparison.Ordinal);
         var resetToken = ReadAntiforgeryToken(resetPage);
 
         using var reset = await PostWithToken(client, "/Home/ResetPassword", resetToken,

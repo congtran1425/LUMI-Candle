@@ -118,6 +118,11 @@
 .lumi-relax-page .chip { border: 1px solid rgb(120 70 48 / 40%); border-radius: 999px; padding: .45rem 1.1rem; font: inherit; font-size: .8rem; font-weight: 500; background: transparent; color: var(--lumi-ink); cursor: pointer; }
 .lumi-relax-page .chip:hover { border-color: var(--lumi-brown); background: rgb(120 70 48 / 8%); }
 .lumi-relax-page .chip[aria-pressed="true"] { background: var(--lumi-brown); color: var(--lumi-button-text); border-color: var(--lumi-brown); }
+.lumi-relax-page .chip[data-category-color="rose"][aria-pressed="false"] { background: #f8e0da; color: #792f31; }
+.lumi-relax-page .chip[data-category-color="stone"][aria-pressed="false"] { background: #e9e3dc; color: #51483d; }
+.lumi-relax-page .chip[data-category-color="sage"][aria-pressed="false"] { background: #e0ebe0; color: #315347; }
+.lumi-relax-page .chip[data-category-color="lilac"][aria-pressed="false"] { background: #ece3f5; color: #5f3c74; }
+.lumi-relax-page .chip[data-category-color="sky"][aria-pressed="false"] { background: #e4edf5; color: #30536c; }
 .lumi-relax-page .chip small { opacity: .7; margin-left: .25rem; }
 
 .lumi-relax-page .article-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2vw, 28px); align-items: start; }
@@ -260,3 +265,34 @@
     .lumi-relax-page .sounds { justify-content: center; }
 }
 
+.lumi-relax-page .article-section .chip { display: inline-block; text-decoration: none; }
+.lumi-relax-page .article-section .chip[aria-current="page"] { background: var(--lumi-brown); color: var(--lumi-button-text); border-color: var(--lumi-brown); }
+.lumi-relax-page .article-section [data-relax-filter]:focus-visible,
+.lumi-relax-page .article-body a:focus-visible { outline: 2px solid var(--lumi-brown); outline-offset: 2px; }
+.lumi-relax-page .article-section[aria-busy="true"] { cursor: progress; }
+.lumi-relax-page .article-list { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.lumi-relax-page .article-photo { display: block; aspect-ratio: 16 / 10; }
+.lumi-relax-page .article-body h3 a { color: inherit; text-decoration: none; }
+.lumi-relax-page .article-body h3 a:hover { text-decoration: underline; text-underline-offset: .17em; }
+.lumi-relax-page .relax-article:not(.featured) { display: flex; flex-direction: column; }
+.lumi-relax-page .relax-article:not(.featured) .article-body { display: flex; flex: 1; flex-direction: column; align-items: start; padding: 18px 22px 20px; }
+.lumi-relax-page .relax-article:not(.featured) h3 { font-size: clamp(1.25rem, 2.1vw, 1.55rem); }
+.lumi-relax-page .relax-article:not(.featured) .article-meta { margin-top: auto; padding-top: .4rem; margin-bottom: 0; }
+.lumi-relax-page .featured .article-photo { aspect-ratio: auto; }
+.lumi-relax-page .relax-category-group { margin-top: clamp(28px, 4vw, 52px); }
+.lumi-relax-page .relax-group-heading { display: flex; align-items: center; gap: .9rem; margin-bottom: 1.3rem; }
+.lumi-relax-page .relax-group-heading h3 { margin: 0; color: var(--lumi-brown-dark); font: 600 clamp(1.35rem, 2.4vw, 1.8rem)/1.2 var(--serif); }
+.lumi-relax-page .relax-group-heading::after { content: ""; flex: 1; border-top: 1px solid var(--border-strong); }
+.lumi-relax-page .relax-group-heading a { order: 2; white-space: nowrap; color: var(--lumi-brown); font-size: .8rem; text-decoration: none; font-weight: 600; }
+.lumi-relax-page .relax-group-heading a:hover { text-decoration: underline; }
+.lumi-relax-page .relax-article-pages { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 1rem; margin-top: 1.75rem; font-size: .85rem; color: var(--text-muted); }
+@media (max-width: 991.98px) {
+    .lumi-relax-page .article-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+    .lumi-relax-page .article-list { grid-template-columns: minmax(0, 1fr); }
+    .lumi-relax-page .article-list-rail { display: flex; overflow: auto; scroll-snap-type: x proximity; padding-bottom: .65rem; scroll-padding-inline: .2rem; }
+    .lumi-relax-page .article-list-rail article { flex: 0 0 min(82%, 330px); scroll-snap-align: start; }
+    .lumi-relax-page .featured .article-photo { aspect-ratio: 16 / 10; }
+    .lumi-relax-page .filters { gap: .45rem; margin-bottom: 1.25rem; }
+}

@@ -400,22 +400,49 @@
         });
     }
 
-    const articleList = page.querySelector('.article-list');
-    const articleCards = [...articleList.querySelectorAll('[data-article-category]')];
-    const filterButtons = [...page.querySelectorAll('.chip[data-filter]')];
-    const articleCount = page.querySelector('[data-article-count]');
 
-    for (const button of filterButtons) {
-        button.addEventListener('click', () => {
-            const filter = button.dataset.filter;
-            for (const chip of filterButtons) chip.setAttribute('aria-pressed', String(chip === button));
-            for (const article of articleCards) {
-                article.hidden = filter !== 'all' && article.dataset.articleCategory !== filter;
+    let articleRequest;
+
+    async function loadArticleFilters(url, pushHistory) {
+        articleRequest?.abort();
+        const request = new AbortController();
+        articleRequest = request;
+        const current = page.querySelector('[data-relax-articles]');
+        current.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch(url.href, { signal: request.signal });
+            if (!response.ok) throw new Error('Không thể tải bài viết.');
+            const documentFragment = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const articles = documentFragment.querySelector('[data-relax-articles]');
+            if (!articles) throw new Error('Không tìm thấy danh sách bài viết.');
+            if (request.signal.aborted) return;
+            current.replaceWith(articles);
+            if (pushHistory) {
+                history.pushState(null, '', url);
+                const heading = articles.querySelector('#relax-articles-title');
+                heading.tabIndex = -1;
+                heading.focus({ preventScroll: true });
+                heading.scrollIntoView();
             }
-            articleList.dataset.filtered = String(filter !== 'all');
-            articleCount.textContent = `Hiển thị ${articleCards.filter(article => !article.hidden).length} bài viết.`;
-        });
+        } catch (error) {
+            if (error.name !== 'AbortError') window.location.assign(url);
+        } finally {
+            if (!request.signal.aborted) current.removeAttribute('aria-busy');
+        }
     }
+
+    const routes = new Set([location.pathname, new URL(page.querySelector('[data-relax-filter]')?.href || location.href).pathname]);
+    page.addEventListener('click', event => {
+        const link = event.target.closest('a[data-relax-filter]');
+        if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const url = new URL(link.href);
+        if (url.origin !== location.origin || !routes.has(url.pathname)) return;
+        event.preventDefault();
+        void loadArticleFilters(url, true);
+    });
+    window.addEventListener('popstate', () => {
+        if (routes.has(location.pathname)) void loadArticleFilters(new URL(location.href), false);
+    });
 
     setSize();
     setBreathState('idle');

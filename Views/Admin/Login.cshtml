@@ -3,6 +3,10 @@
     ViewData["Title"] = "Đăng nhập quản trị";
 }
 
+@section Styles {
+    <link rel="stylesheet" href="~/css/password-peek.css" asp-append-version="true" />
+}
+
 <div class="card admin-card admin-login-card rounded-4 w-100 mx-auto">
     <div class="card-body p-4 p-sm-5">
         <div class="d-flex align-items-center justify-content-center gap-2 mb-3">
@@ -26,7 +30,7 @@
                 <div class="lumi-password-field">
                     <input asp-for="Password" class="form-control" autocomplete="current-password" />
                     <button type="button" class="lumi-password-peek" data-password-peek
-                            aria-controls="Password" aria-pressed="false" aria-label="Nhấn giữ để xem mật khẩu">
+                            aria-controls="Password" aria-pressed="false" aria-label="Xem mật khẩu quản trị">
                         <i class="fa-solid fa-eye" aria-hidden="true"></i>
                     </button>
                 </div>
@@ -39,3 +43,7 @@
         </a>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/password-peek.js" asp-append-version="true"></script>
+}
