@@ -14,16 +14,16 @@
     {
         ("Doanh thu COD", "fa-wallet", Model.Current.Revenue, Model.Previous.Revenue, true),
         ("Đơn hàng", "fa-bag-shopping", Model.Current.Orders, Model.Previous.Orders, false),
-        ("Đơn hoàn tất", "fa-circle-check", Model.Current.Completed, Model.Previous.Completed, false),
+        ($"Đơn {OrderStatuses.Label(OrderStatuses.Completed).ToLower(vi)}", "fa-circle-check", Model.Current.Completed, Model.Previous.Completed, false),
         ("Giá trị đơn trung bình", "fa-receipt", Model.Current.AverageOrderValue, Model.Previous.AverageOrderValue, true)
     };
     var states = new (string Code, string Label, string Color)[]
     {
-        (OrderStatuses.Completed, "Hoàn tất", "#53776b"),
-        (OrderStatuses.Shipping, "Đang giao", "#768da1"),
-        (OrderStatuses.Processing, "Đang xử lý", "#967593"),
-        (OrderStatuses.Pending, "Chờ xác nhận", "#c89049"),
-        (OrderStatuses.Cancelled, "Đã hủy", "#b97561")
+        (OrderStatuses.Completed, OrderStatuses.Label(OrderStatuses.Completed), "#53776b"),
+        (OrderStatuses.Shipping, OrderStatuses.Label(OrderStatuses.Shipping), "#768da1"),
+        (OrderStatuses.Processing, OrderStatuses.Label(OrderStatuses.Processing), "#967593"),
+        (OrderStatuses.Pending, OrderStatuses.Label(OrderStatuses.Pending), "#c89049"),
+        (OrderStatuses.Cancelled, OrderStatuses.Label(OrderStatuses.Cancelled), "#b97561")
     };
     var pieces = new List<string>();
     var progress = 0m;
@@ -109,7 +109,7 @@
         </div>
         <p class="analytics-data-note">
             <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-            Thống kê theo ngày đặt, giờ Việt Nam. Doanh thu và giá trị đơn trung bình tính trên tổng COD của đơn hoàn tất.
+            Thống kê đơn COD theo ngày đặt, giờ Việt Nam. Doanh thu và giá trị đơn trung bình tính trên tổng tiền của đơn hoàn tất.
         </p>
     </section>
 

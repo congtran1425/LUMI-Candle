@@ -1,0 +1,85 @@
+@model LUMI_Candle.Services.Checkout.CheckoutPaymentDetails
+@{
+    const string successTitle = "Thanh toán thành công";
+    const string orderNotice = "Giao dịch này không trừ tiền và đơn hàng không được giao.";
+    var isPaid = Model.State == "paid";
+    ViewData["Title"] = isPaid ? successTitle : "Thanh toán qua ZaloPay";
+    var key = (string?)ViewData["PaymentKey"];
+    var money = Model.Amount.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+    var message = Model.State switch
+    {
+        "expired" => "Giao dịch đã hết hạn. Bạn có thể đặt lại đơn hàng.",
+        "review" => "Giao dịch đang cần đối soát. Hãy liên hệ LUMI với mã đơn bên cạnh.",
+        _ => Model.CanPay ? "Chờ thanh toán qua ZaloPay." : "Đang đối soát giao dịch với ZaloPay."
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page lumi-checkout">
+    <div class="customer-width customer-content lumi-checkout-wrap" id="payment-screen"
+         data-status-url="@Url.Action("Status", new { key })"
+         data-qr-url="@Url.Action("Qr", new { key })"
+         data-state="@Model.State" data-expires="@Model.ExpiresAt.ToString("O")">
+        <div id="payment-waiting" hidden="@isPaid">
+            <nav class="customer-breadcrumb lumi-checkout-breadcrumb" aria-label="Đường dẫn điều hướng">
+                <a asp-controller="Home" asp-action="Products">Sản phẩm</a>
+                <span aria-hidden="true">/</span><span aria-current="page">ZaloPay</span>
+                <a asp-controller="Home" asp-action="Contact" target="_blank" rel="noopener noreferrer" class="lumi-checkout-help">Hỗ trợ</a>
+            </nav>
+            <h1 class="customer-title lumi-checkout-title">Thanh toán qua ZaloPay</h1>
+            <div class="lumi-payment-layout">
+                <section class="customer-panel customer-panel-raised lumi-payment-qr" aria-labelledby="payment-qr-title">
+                    <h2 id="payment-qr-title" class="customer-section-title">Mã QR thanh toán</h2>
+                    <p class="customer-note">@orderNotice</p>
+                    <a id="payment-open" href="@Model.OrderUrl" hidden="@(Model.OrderUrl is null)"
+                       target="_blank" rel="noopener noreferrer" class="customer-button lumi-payment-open">Mở ví ZaloPay</a>
+                    <img id="payment-qr" src="@(Model.HasQr ? Url.Action("Qr", new { key }) : null)"
+                         alt="Mã QR thanh toán ZaloPay" width="256" height="256" hidden="@(!Model.HasQr)" />
+                    <p id="payment-qr-help" class="customer-note" hidden="@(!Model.HasQr)">
+                        @(Model.HasProviderQr ? "Quét mã bằng ứng dụng thanh toán hỗ trợ." : "Dùng điện thoại quét mã để mở ví ZaloPay.")
+                    </p>
+                    <p id="payment-clock" class="customer-note" hidden="@(!Model.CanPay)"></p>
+                    <p id="payment-state" class="customer-feedback lumi-payment-state" role="status">@message</p>
+                </section>
+
+                <section class="customer-panel customer-panel-soft" aria-labelledby="payment-detail-title">
+                    <h2 id="payment-detail-title" class="customer-section-title customer-panel-heading">Thông tin giao dịch</h2>
+                    <p class="lumi-payment-amount">@money<span>đ</span></p>
+                    <p class="customer-note">Mã đơn</p>
+                    <p class="lumi-payment-code"><strong>@Model.OrderCode</strong></p>
+                    <div class="lumi-payment-actions">
+                        <button id="payment-refresh" type="button" class="lumi-checkout-text-button"
+                                hidden="@(Model.State != "pending")">Kiểm tra trạng thái</button>
+                        <a asp-controller="Home" asp-action="Products" class="customer-text-link">Về bộ sưu tập</a>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <section id="payment-success" class="customer-panel customer-panel-raised lumi-payment-success"
+                 aria-labelledby="payment-success-title" hidden="@(!isPaid)">
+            <div class="lumi-payment-success-mark" aria-hidden="true"></div>
+            <h1 id="payment-success-title" class="customer-title" tabindex="-1">@successTitle</h1>
+            <p class="customer-note">@orderNotice</p>
+
+            <dl class="lumi-payment-receipt">
+                <div class="lumi-payment-receipt-total"><dt>Giá trị giao dịch</dt><dd>@money<span>đ</span></dd></div>
+                <div><dt>Phương thức</dt><dd>ZaloPay</dd></div>
+                <div><dt>Mã đơn</dt><dd class="lumi-payment-code">@Model.OrderCode</dd></div>
+            </dl>
+
+            <div class="lumi-payment-success-actions">
+                <a asp-controller="Home" asp-action="Products" class="customer-button">Tiếp tục mua sắm</a>
+                <a asp-controller="Home" asp-action="Contact" class="customer-text-link">Liên hệ hỗ trợ</a>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script type="module" src="~/js/customer/checkout-payment.js" asp-append-version="true"></script>
+}

@@ -15,7 +15,8 @@ public sealed record AdminOrderListItem(
     decimal? TotalAmount,
     string PaymentMethod,
     string Status,
-    IReadOnlyList<string> AllowedTransitions);
+    IReadOnlyList<string> AllowedTransitions,
+    string? PaymentState = null);
 
 public sealed record AdminOrderItemDetail(
     string ProductName,
@@ -46,7 +47,10 @@ public sealed record AdminOrderDetail(
     string? Note,
     IReadOnlyList<string> AllowedTransitions,
     IReadOnlyList<AdminOrderItemDetail> Items,
-    IReadOnlyList<AdminOrderHistoryDetail> StatusHistory);
+    IReadOnlyList<AdminOrderHistoryDetail> StatusHistory,
+    string? ShippingMethodName = null,
+    string? RecipientEmail = null,
+    string? PaymentState = null);
 
 public sealed record AdminOrderPage(
     int Page,
@@ -129,7 +133,8 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
                 x.ShippingFee,
                 x.TotalAmount,
                 x.PaymentMethod,
-                x.Status
+                x.Status,
+                PaymentState = x.ZaloPayPayment == null ? null : x.ZaloPayPayment.State
             })
             .ToListAsync(cancellationToken);
 
@@ -144,7 +149,8 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
             x.TotalAmount,
             x.PaymentMethod,
             x.Status,
-            OrderStatuses.AllowedTransitions(x.Status))).ToArray();
+            OrderStatuses.AllowedTransitions(x.Status, x.PaymentMethod),
+            x.PaymentState)).ToArray();
     }
 
     public async Task<AdminOrderDetail?> GetOrderAsync(int orderId, CancellationToken cancellationToken = default)
@@ -152,6 +158,7 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
         var order = await db.Orders.AsNoTracking()
             .Include(x => x.Items)
             .Include(x => x.StatusHistories)
+            .Include(x => x.ZaloPayPayment)
             .SingleOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
         if (order is null)
             return null;
@@ -169,7 +176,7 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
             order.ShippingFee,
             order.TotalAmount,
             order.Note,
-            OrderStatuses.AllowedTransitions(order.Status),
+            OrderStatuses.AllowedTransitions(order),
             order.Items.OrderBy(x => x.OrderItemId).Select(x => new AdminOrderItemDetail(
                 x.ProductNameSnapshot,
                 x.ProductSKUSnapshot,
@@ -181,6 +188,12 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
                 x.OldStatus,
                 x.NewStatus,
                 x.ChangedAt,
-                x.Note)).ToArray());
+                order.PaymentMethod == OrderPaymentMethods.ZaloPay &&
+                    x.OldStatus == null && x.NewStatus == OrderStatuses.Pending &&
+                    x.Note == "Đơn thử ZaloPay Sandbox, không giữ tồn kho và không giao hàng."
+                    ? OrderService.ZaloPayOrderCreatedNote : x.Note)).ToArray(),
+            order.ShippingMethodName,
+            order.RecipientEmail,
+            order.ZaloPayPayment?.State);
     }
 }

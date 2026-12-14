@@ -13,6 +13,7 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<ZaloPayPayment> ZaloPayPayments => Set<ZaloPayPayment>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
@@ -29,6 +30,7 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         ConfigureProducts(modelBuilder);
         ConfigureVariants(modelBuilder);
         ConfigureOrders(modelBuilder);
+        ConfigureZaloPayPayments(modelBuilder);
         ConfigureOrderItems(modelBuilder);
         ConfigureStatusHistories(modelBuilder);
         ConfigureCustomerCommunications(modelBuilder);
@@ -151,7 +153,10 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         var entity = modelBuilder.Entity<Order>();
         entity.ToTable("Orders", table =>
         {
-            table.HasCheckConstraint("CK_Orders_PaymentMethod_COD", "[PaymentMethod] = 'COD'");
+            table.HasCheckConstraint("CK_Orders_PaymentMethod", "[PaymentMethod] IN ('COD', 'ZALOPAY')");
+            table.HasCheckConstraint("CK_Orders_CheckoutDelivery",
+                "([ShippingMethodCode] IS NULL AND [ShippingMethodName] IS NULL AND [PaymentMethod] = 'COD') OR " +
+                "([ShippingMethodCode] IS NOT NULL AND [ShippingMethodName] IS NOT NULL AND [RecipientEmail] IS NOT NULL AND [ShippingFee] IS NOT NULL)");
             table.HasCheckConstraint("CK_Orders_Status", "[Status] IN ('pending', 'processing', 'shipping', 'completed', 'cancelled')");
             table.HasCheckConstraint("CK_Orders_Subtotal_NonNegative", "[Subtotal] >= 0");
             table.HasCheckConstraint("CK_Orders_FeeAndTotal_Together", "([ShippingFee] IS NULL AND [TotalAmount] IS NULL) OR ([ShippingFee] IS NOT NULL AND [TotalAmount] IS NOT NULL)");
@@ -165,7 +170,12 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         entity.Property(x => x.CheckoutRequestId).IsRequired();
         entity.Property(x => x.RecipientName).HasMaxLength(150).IsRequired();
         entity.Property(x => x.Phone).HasMaxLength(20).IsRequired();
+        entity.Property(x => x.PhoneNormalized).HasMaxLength(20);
+        entity.HasIndex(x => new { x.PhoneNormalized, x.CustomerUserId });
         entity.Property(x => x.ShippingAddress).HasMaxLength(500).IsRequired();
+        entity.Property(x => x.RecipientEmail).HasMaxLength(256);
+        entity.Property(x => x.ShippingMethodCode).HasColumnType("varchar(24)");
+        entity.Property(x => x.ShippingMethodName).HasMaxLength(80);
         entity.Property(x => x.OrderDate).HasColumnType("datetime2");
         entity.Property(x => x.PaymentMethod).HasColumnType("varchar(10)").HasMaxLength(10).HasDefaultValue("COD");
         entity.Property(x => x.Status).HasColumnType("varchar(16)").HasMaxLength(16).HasDefaultValue(OrderStatuses.Pending);
@@ -173,6 +183,23 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         entity.Property(x => x.ShippingFee).HasPrecision(18, 0);
         entity.Property(x => x.TotalAmount).HasPrecision(18, 0);
         entity.Property(x => x.Note).HasMaxLength(500);
+    }
+
+    private static void ConfigureZaloPayPayments(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<ZaloPayPayment>();
+        entity.ToTable("ZaloPayPayments", table => table.HasCheckConstraint("CK_ZaloPayPayments_State",
+            "[State] IN ('pending', 'paid', 'expired', 'review')"));
+        entity.HasKey(payment => payment.OrderId);
+        entity.HasOne(payment => payment.Order).WithOne(order => order.ZaloPayPayment)
+            .HasForeignKey<ZaloPayPayment>(payment => payment.OrderId);
+        entity.HasIndex(payment => payment.AppTransactionId).IsUnique();
+        entity.HasIndex(payment => payment.ProviderTransactionId).IsUnique();
+        entity.HasIndex(payment => new { payment.State, payment.NextQueryAt });
+        entity.Property(payment => payment.AppTransactionId).HasColumnType("varchar(40)").IsRequired();
+        entity.Property(payment => payment.State).HasColumnType("varchar(12)").IsRequired();
+        entity.Property(payment => payment.QrCode).HasMaxLength(1024);
+        entity.Property(payment => payment.OrderUrl).HasMaxLength(1024);
     }
 
     private static void ConfigureOrderItems(ModelBuilder modelBuilder)
@@ -218,6 +245,9 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         entity.Property(profile => profile.UserId).HasMaxLength(450);
         entity.Property(profile => profile.FullName).HasMaxLength(100).IsRequired();
         entity.Property(profile => profile.Phone).HasMaxLength(24);
+        entity.Property(profile => profile.PhoneNormalized).HasMaxLength(20);
+        entity.HasIndex(profile => profile.PhoneNormalized)
+            .IsUnique().HasFilter("[PhoneNormalized] IS NOT NULL");
         entity.Property(profile => profile.ShippingAddress).HasMaxLength(300);
         entity.Property(profile => profile.UpdatedAt).HasColumnType("datetime2");
         entity.HasOne<CustomerUser>().WithOne().HasForeignKey<CustomerProfile>(profile => profile.UserId)

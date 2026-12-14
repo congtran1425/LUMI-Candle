@@ -9,29 +9,37 @@
     <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
 }
 
-<div class="lumi-customer-page lumi-auth-page lumi-auth-compact">
+<div class="lumi-customer-page lumi-auth-page lumi-auth-compact lumi-signup-page">
     <div class="customer-width customer-content lumi-auth-shell">
         <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
             <a asp-controller="Home" asp-action="Index">Trang chủ</a>
             <span aria-hidden="true">/</span><span aria-current="page">Đăng ký</span>
         </nav>
 
+        <header class="lumi-auth-heading"><h1 class="customer-title" id="signup-title">Tạo tài khoản</h1></header>
         <section class="customer-panel customer-panel-raised lumi-auth-card" aria-labelledby="signup-title">
-            <header class="lumi-auth-heading"><h1 class="customer-title" id="signup-title">Tạo tài khoản</h1></header>
             <form class="lumi-auth-form" asp-controller="Home" asp-action="SignUp" method="post" novalidate>
+                <input asp-for="ReturnUrl" type="hidden" />
                 <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
                 <div class="customer-field">
-                    <label asp-for="Name">Họ và tên</label>
+                    <label asp-for="Name">Họ và tên <span class="lumi-signup-required" aria-hidden="true">*</span></label>
                     <input asp-for="Name" class="form-control customer-control" autocomplete="name" />
                     <span asp-validation-for="Name" class="lumi-auth-error"></span>
                 </div>
                 <div class="customer-field">
-                    <label asp-for="Email">Email</label>
+                    <label asp-for="Phone">Số điện thoại <span class="lumi-signup-required" aria-hidden="true">*</span></label>
+                    <input asp-for="Phone" class="form-control customer-control" type="tel" inputmode="tel"
+                           autocomplete="tel" aria-describedby="signup-phone-hint" required />
+                    <small id="signup-phone-hint" class="customer-note">Dùng để LUMI liên hệ khi cần.</small>
+                    <span asp-validation-for="Phone" class="lumi-auth-error"></span>
+                </div>
+                <div class="customer-field">
+                    <label asp-for="Email">Email <span class="lumi-signup-required" aria-hidden="true">*</span></label>
                     <input asp-for="Email" class="form-control customer-control" type="email" autocomplete="email" inputmode="email" />
                     <span asp-validation-for="Email" class="lumi-auth-error"></span>
                 </div>
                 <div class="customer-field">
-                    <label asp-for="Password">Mật khẩu</label>
+                    <label asp-for="Password">Mật khẩu <span class="lumi-signup-required" aria-hidden="true">*</span></label>
                     <div class="lumi-password-field">
                         <input asp-for="Password" class="form-control customer-control" autocomplete="new-password" />
                         <button type="button" class="lumi-password-peek" data-password-peek
@@ -43,7 +51,7 @@
                     <small class="customer-note">Mật khẩu cần ít nhất 6 ký tự, gồm chữ hoa, chữ thường và số.</small>
                 </div>
                 <div class="customer-field">
-                    <label asp-for="ConfirmPassword">Xác nhận mật khẩu</label>
+                    <label asp-for="ConfirmPassword">Xác nhận mật khẩu <span class="lumi-signup-required" aria-hidden="true">*</span></label>
                     <div class="lumi-password-field">
                         <input asp-for="ConfirmPassword" class="form-control customer-control" autocomplete="new-password" />
                         <button type="button" class="lumi-password-peek" data-password-peek
@@ -53,8 +61,8 @@
                     </div>
                     <span asp-validation-for="ConfirmPassword" class="lumi-auth-error"></span>
                 </div>
-                <button class="customer-button lumi-auth-submit" type="submit">Đăng ký</button>
-                <p class="lumi-auth-switch">Bạn đã có tài khoản? <a class="d-inline-block" asp-controller="Home" asp-action="SignIn">Đăng nhập</a></p>
+                <button class="customer-button lumi-auth-submit" type="submit">Tạo tài khoản</button>
+                <p class="lumi-auth-switch">Đã có tài khoản? <a class="d-inline-block" asp-controller="Home" asp-action="SignIn" asp-route-returnUrl="@Model.ReturnUrl">Đăng nhập</a></p>
             </form>
         </section>
     </div>

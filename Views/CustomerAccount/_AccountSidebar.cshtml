@@ -1,0 +1,44 @@
+@model CustomerAccountNavigation
+@{
+    var current = ViewData["AccountSection"] as string;
+    var initial = string.IsNullOrWhiteSpace(Model.Name)
+        ? "L"
+        : System.Globalization.StringInfo.GetNextTextElement(Model.Name.Trim()).ToUpperInvariant();
+}
+<aside class="lumi-account-sidebar customer-panel customer-panel-raised">
+    <a class="lumi-account-identity" asp-controller="Home" asp-action="Profile">
+        <span class="lumi-account-avatar" aria-hidden="true">@initial</span>
+        <span>
+            <strong>@Model.Name</strong>
+            @if (!string.IsNullOrWhiteSpace(Model.Email))
+            {
+                <small>@Model.Email</small>
+            }
+        </span>
+    </a>
+    <nav aria-label="Menu tài khoản">
+        <p class="lumi-account-menu-heading">Tài khoản</p>
+        <a asp-controller="CustomerAccount" asp-action="Account"
+           class="lumi-account-menu-item" aria-current="@(current == "account" ? "page" : null)">
+            <i class="fa-solid fa-house" aria-hidden="true"></i><span>Tổng quan</span>
+        </a>
+        <a asp-controller="CustomerAccount" asp-action="Orders"
+           class="lumi-account-menu-item" aria-current="@(current == "orders" ? "page" : null)">
+            <i class="fa-solid fa-box" aria-hidden="true"></i><span>Đơn mua</span>
+            @if (Model.ActiveCount > 0 && current != "orders")
+            {
+                <span class="lumi-account-menu-count" aria-label="@Model.ActiveCount đơn đang chờ hoặc đang xử lý">@Model.ActiveCount</span>
+            }
+        </a>
+        <p class="lumi-account-menu-heading">Hồ sơ</p>
+        <form asp-controller="Home" asp-action="SignOut" method="post" class="lumi-account-menu-profile">
+            <a asp-controller="Home" asp-action="Profile"
+               class="lumi-account-menu-item" aria-current="@(current == "profile" ? "page" : null)">
+                <i class="fa-regular fa-user" aria-hidden="true"></i><span>Thông tin cá nhân</span>
+            </a>
+            <button type="submit" class="lumi-account-menu-item lumi-account-signout">
+                <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Đăng xuất</span>
+            </button>
+        </form>
+    </nav>
+</aside>

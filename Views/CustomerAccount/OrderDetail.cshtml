@@ -1,0 +1,166 @@
+@using LUMI_Candle.Models.Database
+@model CustomerOrderDetailPage
+@{
+    ViewData["Title"] = "Chi tiết đơn hàng";
+    ViewData["AccountSection"] = "orders";
+    var order = Model.Order;
+    var lastEvent = order.History.FirstOrDefault();
+    var archived = order.Status == OrderStatuses.Cancelled;
+    var currency = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/customer-account.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page lumi-account-page lumi-account-detail">
+    <div class="customer-width lumi-account-shell">
+        <nav class="customer-breadcrumb lumi-account-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a><span aria-hidden="true">/</span>
+            <a asp-action="Account">Tài khoản</a><span aria-hidden="true">/</span>
+            <a asp-action="Orders">Đơn mua</a><span aria-hidden="true">/</span>
+            <span class="lumi-order-code" aria-current="page">@order.OrderCode</span>
+        </nav>
+        <div class="lumi-account-layout">
+            <partial name="_AccountSidebar" model="Model.Navigation" />
+            <div class="lumi-account-main">
+                <header class="lumi-order-detail-heading">
+                    <div>
+                        <a asp-action="Orders" class="lumi-order-detail-back customer-text-link" aria-label="Quay lại Đơn mua">
+                            <i class="fa-solid fa-arrow-left lumi-order-desktop-only" aria-hidden="true"></i>
+                            <i class="fa-solid fa-angle-left lumi-order-mobile-only" aria-hidden="true"></i>
+                            <span class="lumi-order-desktop-only">Quay lại Đơn mua</span>
+                        </a>
+                        <h1>
+                            <span class="lumi-order-desktop-only">Chi tiết đơn hàng</span>
+                            <span class="lumi-order-mobile-only">Chi tiết đơn</span>
+                        </h1>
+                        <div class="lumi-order-reference">
+                            <span>Mã đơn</span><strong id="lumi-order-code" class="lumi-order-code">
+                                <span class="lumi-order-desktop-only">@order.OrderCode</span>
+                                <span class="lumi-order-mobile-only" aria-hidden="true">…@(order.OrderCode[^Math.Min(order.OrderCode.Length, 12)..])</span>
+                                <span class="lumi-order-mobile-only visually-hidden">@order.OrderCode</span>
+                            </strong>
+                            <button type="button" data-order-copy="lumi-order-code" data-order-code="@order.OrderCode" class="lumi-order-icon-button" aria-label="Sao chép mã đơn" hidden>
+                                <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                            </button>
+                            <span class="lumi-order-desktop-only">· Đặt lúc @CustomerOrderDisplay.Time(order.OrderDate), @CustomerOrderDisplay.Date(order.OrderDate)</span>
+                            <span id="lumi-order-copy-status" class="visually-hidden" role="status"></span>
+                        </div>
+                    </div>
+                    <div class="lumi-order-desktop-only"><partial name="_OrderStatus" model="order.Status" /></div>
+                </header>
+                <partial name="_OrderNotices" />
+
+                @if (archived)
+                {
+                    <section class="lumi-order-cancelled customer-panel" aria-labelledby="lumi-cancelled-title">
+                        <h2 class="customer-section-title" id="lumi-cancelled-title">
+                            @OrderStatuses.Label(order.Status)
+                            @if (lastEvent is not null)
+                            {
+                                @: lúc @CustomerOrderDisplay.Time(lastEvent.ChangedAt), @CustomerOrderDisplay.Date(lastEvent.ChangedAt)
+                            }
+                        </h2>
+                        @if (lastEvent is not null)
+                        {
+                            <p>@lastEvent.Message</p>
+                        }
+                    </section>
+                }
+                else
+                {
+                    <section class="lumi-order-current lumi-order-mobile-only" aria-labelledby="lumi-current-status">
+                        <p>Trạng thái hiện tại</p>
+                        <h2 id="lumi-current-status" class="customer-section-title">@OrderStatuses.Label(order.Status)</h2>
+                        @if (lastEvent is not null)
+                        {
+                            <p>@lastEvent.Message</p>
+                        }
+                    </section>
+                    <section class="lumi-account-panel customer-panel customer-panel-raised" aria-label="Tiến trình đơn">
+                        <partial name="_OrderProgress" model="order" />
+                        @if (lastEvent is not null)
+                        {
+                            <p class="lumi-order-progress-note lumi-order-desktop-only">
+                                @lastEvent.Message <strong>@CustomerOrderDisplay.Time(lastEvent.ChangedAt), @(CustomerOrderDisplay.Date(lastEvent.ChangedAt)[..5])</strong>
+                            </p>
+                        }
+                    </section>
+                }
+
+                <div class="lumi-order-detail-grid">
+                    <section class="lumi-account-panel lumi-order-history customer-panel customer-panel-raised" aria-labelledby="lumi-order-history-title">
+                        <div class="lumi-account-panel-heading">
+                            <h2 class="customer-section-title" id="lumi-order-history-title">Lịch sử đơn hàng</h2>
+                        </div>
+                        <ol class="lumi-order-events">
+                            @foreach (var entry in order.History)
+                            {
+                                <li>
+                                    <strong>@OrderStatuses.Label(entry.Status)</strong>
+                                    <p class="customer-note">@CustomerOrderDisplay.Time(entry.ChangedAt) · @CustomerOrderDisplay.Date(entry.ChangedAt) <span aria-hidden="true">—</span> @entry.Message</p>
+                                </li>
+                            }
+                        </ol>
+                    </section>
+
+                    <section class="lumi-account-panel lumi-order-delivery customer-panel customer-panel-raised" aria-labelledby="lumi-order-delivery-title">
+                        <div class="lumi-account-panel-heading">
+                            <h2 class="customer-section-title" id="lumi-order-delivery-title">Giao đến</h2>
+                        </div>
+                        <div class="lumi-order-address">
+                            <p><strong>@Model.RecipientName</strong> · @Model.Phone</p>
+                            <p>@Model.ShippingAddress</p>
+                            @if (!string.IsNullOrWhiteSpace(Model.Note))
+                            {
+                                <p class="lumi-order-address-note">Ghi chú: @Model.Note</p>
+                            }
+                        </div>
+                        <div class="lumi-account-panel-heading lumi-order-payment-heading">
+                            <h2 class="customer-section-title">Thanh toán</h2>
+                        </div>
+                        <dl class="lumi-order-payment">
+                            <div><dt>Tạm tính (@order.Items.Sum(item => item.Quantity) sản phẩm)</dt><dd>@order.Subtotal.ToString("N0", currency)đ</dd></div>
+                            <div><dt>Phí giao hàng</dt><dd>@(order.ShippingFee.HasValue ? $"{order.ShippingFee.Value.ToString("N0", currency)}đ" : "Báo khi xác nhận")</dd></div>
+                            <div><dt>Phương thức</dt><dd>COD</dd></div>
+                            @if (Model.ShippingMethodName is not null)
+                            {
+                                <div><dt>Giao hàng</dt><dd>@Model.ShippingMethodName</dd></div>
+                            }
+                            @if (order.TotalAmount.HasValue)
+                            {
+                                <div class="lumi-order-payment-total"><dt>Tổng cộng</dt><dd>@order.TotalAmount.Value.ToString("N0", currency)đ</dd></div>
+                            }
+                        </dl>
+                    </section>
+                </div>
+
+                <section class="lumi-account-panel lumi-order-products customer-panel customer-panel-raised" aria-labelledby="lumi-order-products-title">
+                    <div class="lumi-account-panel-heading">
+                        <h2 class="customer-section-title" id="lumi-order-products-title">Sản phẩm</h2>
+                    </div>
+                    <partial name="_OrderItems" model="order.Items" />
+                    <div class="lumi-account-actions lumi-order-detail-actions">
+                        @if (order.CanCancel)
+                        {
+                            <form asp-action="CancelOrder" asp-route-orderCode="@order.OrderCode" method="post" data-order-cancel>
+                                <button type="submit" class="lumi-account-button">Hủy đơn</button>
+                            </form>
+                        }
+                        <a asp-controller="Home" asp-action="Contact" class="lumi-account-button lumi-account-button-outline">Liên hệ LUMI</a>
+                    </div>
+                    <p class="customer-note lumi-order-footnote">
+                        Trạng thái do LUMI cập nhật. Bạn chỉ tự hủy được đơn khi đơn còn @OrderStatuses.Label(OrderStatuses.Pending).
+                    </p>
+                </section>
+            </div>
+        </div>
+    </div>
+    <partial name="_CancelOrderDialog" />
+</div>
+
+@section Scripts {
+    <script src="~/js/customer/account-orders.js" asp-append-version="true" defer></script>
+}

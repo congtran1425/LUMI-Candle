@@ -23,6 +23,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             {
                 ["Name"] = "New Customer",
                 ["Email"] = email,
+                ["Phone"] = TestRegistrationPhone(),
                 ["Password"] = "StrongPass123",
                 ["ConfirmPassword"] = "StrongPass123"
             }));
@@ -30,7 +31,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
 
         const string profileUrl = "/Home/Profile";
         var page = await client.GetStringAsync(profileUrl);
-        Assert.Contains("data-val-regex-pattern", page, StringComparison.Ordinal);
+        Assert.Contains("type=\"tel\"", page, StringComparison.Ordinal);
         var profileToken = ReadAntiforgeryToken(page);
         Task<HttpResponseMessage> Save(string phone, string name, string address) =>
             PostWithToken(client, profileUrl, profileToken,
@@ -42,8 +43,8 @@ public sealed partial class CustomerAdminDatabaseFlowTests
                     ["Address"] = address
                 }));
 
-        const string savedPhone = "+84 900-123-456";
-        foreach (var phone in new[] { "1234567", "123456789012345", "", savedPhone })
+        var savedPhone = "+84 " + TestRegistrationPhone()[1..];
+        foreach (var phone in new[] { "", savedPhone })
         {
             using var saved = await Save(phone, "Saved Customer", "Saved Address");
             Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
@@ -51,12 +52,12 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             Assert.Contains(phone == "" ? "Chưa cập nhật" : phone, result, StringComparison.Ordinal);
         }
 
-        foreach (var phone in new[] { "1", "123456", "1234567890123456", "abc", "123-4567x" })
+        foreach (var phone in new[] { "1", "123456", "1234567", "123456789012345", "1234567890123456", "abc", "123-4567x" })
         {
             using var rejected = await Save(phone, "Draft Customer", "Draft Address");
             Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
             var editor = WebUtility.HtmlDecode(await rejected.Content.ReadAsStringAsync());
-            Assert.Contains("7–15 chữ số", editor, StringComparison.Ordinal);
+            Assert.Contains("Số điện thoại không hợp lệ (10 số, bắt đầu bằng 0).", editor, StringComparison.Ordinal);
             Assert.Contains("Draft Customer", editor, StringComparison.Ordinal);
             Assert.Contains("Draft Address", editor, StringComparison.Ordinal);
             Assert.Contains($"value=\"{phone}\"", editor, StringComparison.Ordinal);

@@ -1,4 +1,6 @@
 using System.Data;
+using System.Globalization;
+using LUMI_Candle.Services.Checkout;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
 using Microsoft.Data.SqlClient;
@@ -17,11 +19,15 @@ public sealed record CheckoutOrderRequest(
     IReadOnlyCollection<CheckoutOrderLine> Items,
     string? Note = null,
     bool ReplayOnly = false,
-    string? CustomerUserId = null);
+    string? CustomerUserId = null,
+    CheckoutDelivery? Delivery = null);
 
 public interface IOrderService
 {
     Task<Order> CreateCodOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default);
+    Task<Order> CreateOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default);
+    Task ExpireZaloPayAsync(int orderId, CancellationToken cancellationToken = default);
+    Task CancelCustomerOrderAsync(string userId, string orderCode, CancellationToken cancellationToken = default);
     Task ConfirmAsync(int orderId, decimal shippingFee, string? note = null, CancellationToken cancellationToken = default);
     Task TransitionAsync(int orderId, string newStatus, string? note = null, CancellationToken cancellationToken = default);
 }
@@ -35,7 +41,13 @@ public sealed class CheckoutReplayNotFoundException : InvalidOperationException;
 
 public sealed class OrderService(ApplicationDbContext db) : IOrderService
 {
-    public async Task<Order> CreateCodOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default)
+    internal const string ZaloPayOrderCreatedNote = "Đơn ZaloPay được tạo, không giữ tồn kho và không giao hàng.";
+    internal const string CustomerCancelledNote = "Khách hủy đơn.";
+
+    public Task<Order> CreateCodOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default) =>
+        CreateOrderAsync(request, cancellationToken);
+
+    public async Task<Order> CreateOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default)
     {
         ValidateRequest(request);
         var quantities = request.Items.GroupBy(x => x.VariantId).ToDictionary(x => x.Key, x => x.Sum(line => line.Quantity));
@@ -63,7 +75,8 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
                 ProductName = x.Product.Name,
                 ProductSku = x.Product.SKU,
                 VariantName = x.Name,
-                x.Price
+                x.Price,
+                x.Stock
             })
             .ToDictionaryAsync(x => x.VariantId, cancellationToken);
 
@@ -84,9 +97,14 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             CustomerUserId = request.CustomerUserId,
             RecipientName = request.RecipientName.Trim(),
             Phone = request.Phone.Trim(),
+            PhoneNormalized = PhoneNumber.Normalize(request.Phone),
             ShippingAddress = request.ShippingAddress.Trim(),
             OrderDate = now,
-            PaymentMethod = "COD",
+            PaymentMethod = request.Delivery?.PaymentMethod ?? OrderPaymentMethods.Cod,
+            RecipientEmail = request.Delivery?.Email,
+            ShippingMethodCode = request.Delivery?.Shipping.Code,
+            ShippingMethodName = request.Delivery?.Shipping.Name,
+            ShippingFee = request.Delivery?.Shipping.Fee,
             Status = OrderStatuses.Pending,
             Note = NormalizeNote(request.Note),
             Items = quantities.Select(pair =>
@@ -108,30 +126,60 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             throw new ArgumentException("Thành tiền của một dòng vượt giới hạn lưu trữ.", nameof(request));
 
         order.Subtotal = order.Items.Sum(x => x.LineTotal);
-        if (order.Subtotal > DatabaseMoney.Maximum)
-            throw new ArgumentException("Tiền hàng vượt giới hạn lưu trữ.", nameof(request));
+        order.TotalAmount = order.Subtotal + order.ShippingFee;
+        if (order.Subtotal > DatabaseMoney.Maximum || order.TotalAmount > DatabaseMoney.Maximum)
+            throw new ArgumentException("Tổng tiền vượt giới hạn lưu trữ.", nameof(request));
+
+        if (request.Delivery is { } delivery && delivery.ExpectedFee != delivery.Shipping.Fee)
+            throw new CheckoutPriceChangedException();
+
+        var isSandbox = order.PaymentMethod == OrderPaymentMethods.ZaloPay;
+        if (isSandbox)
+        {
+            if (order.TotalAmount is null or < 1_000m)
+                throw new ArgumentException("ZaloPay yêu cầu đơn hàng có tổng tiền từ 1.000đ.", nameof(request));
+
+            var vietnamDate = now.AddHours(7).ToString("yyMMdd", CultureInfo.InvariantCulture);
+            order.ZaloPayPayment = new ZaloPayPayment
+            {
+                AppTransactionId = $"{vietnamDate}_{order.CheckoutRequestId:N}",
+                ExpiresAt = now.AddMinutes(15),
+                NextQueryAt = now.AddMinutes(1)
+            };
+        }
 
         order.StatusHistories.Add(new OrderStatusHistory
         {
             OldStatus = null,
             NewStatus = OrderStatuses.Pending,
             ChangedAt = now,
-            Note = "Đơn COD được tạo."
+            Note = isSandbox
+                ? ZaloPayOrderCreatedNote
+                : "Đơn COD được tạo."
         });
 
-        foreach (var pair in quantities.OrderBy(pair => pair.Key))
+        if (isSandbox)
         {
-            var variantId = pair.Key;
-            var quantity = pair.Value;
-            var price = variants[variantId].Price;
-            var affected = await db.ProductVariants
-                .Where(x => x.VariantId == variantId && x.IsActive && x.Product.IsActive &&
-                            x.Stock >= quantity && x.Price == price)
-                .ExecuteUpdateAsync(update => update.SetProperty(x => x.Stock, x => x.Stock - quantity), cancellationToken);
-            if (affected != 1)
+            foreach (var (variantId, quantity) in quantities)
             {
-                await transaction.RollbackAsync(cancellationToken);
-                throw new InsufficientStockException(variantId);
+                if (variants[variantId].Stock < quantity)
+                    throw new InsufficientStockException(variantId);
+            }
+        }
+        else
+        {
+            foreach (var (variantId, quantity) in quantities.OrderBy(pair => pair.Key))
+            {
+                var price = variants[variantId].Price;
+                var affected = await db.ProductVariants
+                    .Where(x => x.VariantId == variantId && x.IsActive && x.Product.IsActive &&
+                                x.Stock >= quantity && x.Price == price)
+                    .ExecuteUpdateAsync(update => update.SetProperty(x => x.Stock, x => x.Stock - quantity), cancellationToken);
+                if (affected != 1)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    throw new InsufficientStockException(variantId);
+                }
             }
         }
 
@@ -166,12 +214,19 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var pending = await db.Orders.AsNoTracking().SingleOrDefaultAsync(x => x.OrderId == orderId, cancellationToken)
+        var pending = await db.Orders.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.OrderId == orderId, cancellationToken)
             ?? throw new KeyNotFoundException($"Order {orderId} was not found.");
         if (pending.Status != OrderStatuses.Pending)
         {
             throw new InvalidOrderTransitionException("Only a pending order can be confirmed.");
         }
+
+        if (!OrderStatuses.AllowedTransitions(pending).Contains(OrderStatuses.Processing))
+            throw new InvalidOrderTransitionException("Đơn ZaloPay này không thể chuyển sang giao hàng.");
+
+        if (pending.ShippingMethodCode is not null && pending.ShippingFee != shippingFee)
+            throw new InvalidOrderTransitionException("Phí giao hàng của đơn đã được chốt khi khách đặt hàng.");
 
         var total = pending.Subtotal + shippingFee;
         if (total > DatabaseMoney.Maximum)
@@ -194,7 +249,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             OldStatus = OrderStatuses.Pending,
             NewStatus = OrderStatuses.Processing,
             ChangedAt = now,
-            Note = NormalizeNote(note) ?? $"Đã xác nhận COD; phí giao hàng {shippingFee:0} VND."
+            Note = NormalizeNote(note) ?? $"Đã xác nhận đơn; phí giao hàng {shippingFee:0} VND."
         });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -208,25 +263,66 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var order = await db.Orders.AsNoTracking().Include(x => x.Items)
-            .SingleOrDefaultAsync(x => x.OrderId == orderId, cancellationToken)
-            ?? throw new KeyNotFoundException($"Order {orderId} was not found.");
-
-        var valid = OrderStatuses.AllowedTransitions(order.Status).Contains(newStatus, StringComparer.Ordinal);
+        var order = await FindOrderWithItemsAsync(orderId, cancellationToken);
+        var valid = OrderStatuses.AllowedTransitions(order).Contains(newStatus, StringComparer.Ordinal);
         if (!valid)
         {
             throw new InvalidOrderTransitionException($"Transition from '{order.Status}' to '{newStatus}' is not allowed.");
         }
 
+        await ApplyTransitionAsync(order, newStatus, note, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task CancelCustomerOrderAsync(string userId, string orderCode, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var order = await db.Orders.AsNoTracking().Include(row => row.Items).SingleOrDefaultAsync(row =>
+            row.OrderCode == orderCode && row.CustomerUserId == userId && row.PaymentMethod == OrderPaymentMethods.Cod,
+            cancellationToken) ?? throw new KeyNotFoundException("Order was not found.");
+        if (order.Status != OrderStatuses.Pending)
+            throw new InvalidOrderTransitionException("Only a pending customer order can be cancelled.");
+
+        await ApplyTransitionAsync(order, OrderStatuses.Cancelled, CustomerCancelledNote, cancellationToken, userId);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task ExpireZaloPayAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var affected = await db.ZaloPayPayments
+            .Where(payment => payment.OrderId == orderId && payment.State == ZaloPayPaymentStates.Pending)
+            .ExecuteUpdateAsync(update => update.SetProperty(payment => payment.State, ZaloPayPaymentStates.Expired), cancellationToken);
+        if (affected == 0)
+            return;
+
+        var order = await FindOrderWithItemsAsync(orderId, cancellationToken);
+        if (order.Status != OrderStatuses.Pending)
+            throw new InvalidOrderTransitionException("Đơn ZaloPay đã chuyển trạng thái trước khi hết hạn.");
+
+        await ApplyTransitionAsync(order, OrderStatuses.Cancelled, "Giao dịch ZaloPay hết hạn.", cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task<Order> FindOrderWithItemsAsync(int orderId, CancellationToken cancellationToken) =>
+        await db.Orders.AsNoTracking()
+            .Include(order => order.Items)
+            .SingleOrDefaultAsync(order => order.OrderId == orderId, cancellationToken)
+        ?? throw new KeyNotFoundException($"Order {orderId} was not found.");
+
+    private async Task ApplyTransitionAsync(Order order, string newStatus, string? note, CancellationToken cancellationToken,
+        string? requiredCustomerUserId = null)
+    {
         var oldStatus = order.Status;
-        var affected = await db.Orders.Where(x => x.OrderId == orderId && x.Status == oldStatus)
+        var affected = await db.Orders.Where(x => x.OrderId == order.OrderId && x.Status == oldStatus &&
+            (requiredCustomerUserId == null || x.CustomerUserId == requiredCustomerUserId))
             .ExecuteUpdateAsync(update => update.SetProperty(x => x.Status, newStatus), cancellationToken);
         if (affected != 1)
         {
             throw new InvalidOrderTransitionException("The order changed concurrently and the transition was not applied.");
         }
 
-        if (newStatus == OrderStatuses.Cancelled)
+        if (newStatus == OrderStatuses.Cancelled && order.PaymentMethod == OrderPaymentMethods.Cod)
         {
             foreach (var item in order.Items.OrderBy(item => item.VariantId))
             {
@@ -237,14 +333,13 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
 
         db.OrderStatusHistories.Add(new OrderStatusHistory
         {
-            OrderId = orderId,
+            OrderId = order.OrderId,
             OldStatus = oldStatus,
             NewStatus = newStatus,
             ChangedAt = DateTime.UtcNow,
             Note = NormalizeNote(note)
         });
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task AcquireCheckoutLockAsync(IDbContextTransaction transaction, Guid requestId, CancellationToken cancellationToken)
@@ -300,7 +395,11 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             quantities.TryGetValue(item.VariantId, out var quantity) && item.Quantity == quantity &&
             expectedPrices[item.VariantId].All(price => price == item.UnitPrice));
         if (!sameItems || existing.CustomerUserId != request.CustomerUserId || existing.RecipientName != request.RecipientName.Trim() || existing.Phone != request.Phone.Trim() ||
-            existing.ShippingAddress != request.ShippingAddress.Trim() || existing.Note != NormalizeNote(request.Note))
+            existing.ShippingAddress != request.ShippingAddress.Trim() || existing.Note != NormalizeNote(request.Note) ||
+            existing.RecipientEmail != request.Delivery?.Email ||
+            existing.ShippingMethodCode != request.Delivery?.Shipping.Code ||
+            existing.PaymentMethod != (request.Delivery?.PaymentMethod ?? OrderPaymentMethods.Cod) ||
+            (request.Delivery is { } delivery && existing.ShippingFee != delivery.ExpectedFee))
         {
             throw new OrderRequestConflictException("CheckoutRequestId was already used with different order content.");
         }

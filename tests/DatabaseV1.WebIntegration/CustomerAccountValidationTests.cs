@@ -55,7 +55,9 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Contains(">Vui lòng nhập mật khẩu.</span>", errors, StringComparison.Ordinal);
         if (path == "/Home/SignUp")
         {
+            Assert.Contains("data-val-required=\"Vui lòng nhập số điện thoại.\"", page, StringComparison.Ordinal);
             Assert.Contains(">Vui lòng nhập họ và tên.</span>", errors, StringComparison.Ordinal);
+            Assert.Contains(">Vui lòng nhập số điện thoại.</span>", errors, StringComparison.Ordinal);
             Assert.Contains(">Vui lòng nhập lại mật khẩu.</span>", errors, StringComparison.Ordinal);
         }
     }
@@ -72,6 +74,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             {
                 ["Name"] = "Khách hàng",
                 ["Email"] = $"validation-{Guid.NewGuid():N}@example.com",
+                ["Phone"] = TestRegistrationPhone(),
                 ["Password"] = "onlyletters",
                 ["ConfirmPassword"] = "onlyletters"
             }));

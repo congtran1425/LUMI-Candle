@@ -1,0 +1,32 @@
+@using LUMI_Candle.Models.Database
+@model CustomerOrderCard
+@{
+    var steps = OrderStatuses.Progress.ToArray();
+    var current = Array.IndexOf(steps, Model.Status);
+    var compact = ViewData["CompactOrderProgress"] is true;
+}
+<ol class="lumi-order-progress @(compact ? "lumi-order-progress-compact" : "")" aria-label="Tiến trình đơn">
+    @for (var i = 0; i < steps.Length; i++)
+    {
+        var step = steps[i];
+        var icon = step switch
+        {
+            OrderStatuses.Pending => "fa-solid fa-bag-shopping",
+            OrderStatuses.Processing => "fa-solid fa-gift",
+            OrderStatuses.Shipping => "fa-solid fa-truck",
+            _ => "fa-regular fa-circle-check"
+        };
+        var history = Model.History.FirstOrDefault(item => item.Status == step);
+        <li class="lumi-order-step @(i <= current ? "lumi-order-step-reached" : "")"
+            aria-current="@(i == current ? "step" : null)">
+            <span class="lumi-order-step-icon" aria-hidden="true"><i class="@icon"></i></span>
+            <div>
+                <strong>@OrderStatuses.Label(step)</strong>
+                @if (!compact)
+                {
+                    <small>@(history is null ? "Chưa cập nhật" : $"{CustomerOrderDisplay.Time(history.ChangedAt)} · {CustomerOrderDisplay.Date(history.ChangedAt)[..5]}")</small>
+                }
+            </div>
+        </li>
+    }
+</ol>

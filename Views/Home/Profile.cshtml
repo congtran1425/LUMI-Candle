@@ -1,20 +1,28 @@
+@inject LUMI_Candle.Services.CustomerOrderQueryService Orders
 @model LUMI_Candle.Models.CustomerProfileInput
 @{
     ViewData["Title"] = "Thông tin cá nhân";
+    ViewData["AccountSection"] = "profile";
+    var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var navigation = userId is null ? new CustomerAccountNavigation(Model.Name, 0, Model.Email) : await Orders.GetNavigationAsync(userId, Context.RequestAborted);
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/profile.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/customer-account.css" asp-append-version="true" />
 }
 
-<div class="lumi-customer-page lumi-profile-page">
-    <div class="customer-width customer-content lumi-profile-shell">
-        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+<div class="lumi-customer-page lumi-profile-page lumi-account-page">
+    <div class="customer-width lumi-account-shell">
+        <nav class="customer-breadcrumb lumi-account-breadcrumb" aria-label="Đường dẫn điều hướng">
             <a asp-controller="Home" asp-action="Index">Trang chủ</a>
             <span aria-hidden="true">/</span><span aria-current="page">Thông tin cá nhân</span>
         </nav>
 
+        <div class="lumi-account-layout">
+            <partial name="~/Views/CustomerAccount/_AccountSidebar.cshtml" model="navigation" />
+            <div class="lumi-account-main">
         <header class="customer-heading lumi-profile-heading">
             <h1 class="customer-title">Thông tin cá nhân</h1>
         </header>
@@ -63,6 +71,8 @@
                 </div>
             </form>
         </section>
+            </div>
+        </div>
     </div>
 </div>
 

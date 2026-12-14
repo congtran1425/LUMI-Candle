@@ -137,6 +137,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
                 {
                     ["Name"] = $"Customer {index}",
                     ["Email"] = $"{emailPrefix}{index}@example.com",
+                    ["Phone"] = TestRegistrationPhone(),
                     ["Password"] = password,
                     ["ConfirmPassword"] = password
                 }));
@@ -184,6 +185,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
                 {
                     ["Name"] = "Identity Test Customer",
                     ["Email"] = email,
+                    ["Phone"] = TestRegistrationPhone(),
                     ["Password"] = password,
                     ["ConfirmPassword"] = password
                 }));
@@ -209,6 +211,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
                 {
                     ["Name"] = "Another Customer",
                     ["Email"] = email.ToUpperInvariant(),
+                    ["Phone"] = TestRegistrationPhone(),
                     ["Password"] = password,
                     ["ConfirmPassword"] = password
                 }));
@@ -418,7 +421,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var start = await client.GetStringAsync("/Home/Search?q=%20%20");
         Assert.Contains("id=\"search-start-title\"", start, StringComparison.Ordinal);
         Assert.Contains("href=\"/Home/Search\"", start, StringComparison.Ordinal);
-        Assert.Contains("href=\"/Home/Profile\"", start, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Home/SignIn\"", start, StringComparison.Ordinal);
         Assert.Contains("href=\"/Home/Cart\"", start, StringComparison.Ordinal);
 
         var results = await client.GetStringAsync("/Home/Search?q=%20HOA%20hong%20");

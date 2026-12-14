@@ -420,6 +420,10 @@ namespace LUMI_Candle.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("nvarchar(24)");
 
+                    b.Property<string>("PhoneNormalized")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("ShippingAddress")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -428,6 +432,10 @@ namespace LUMI_Candle.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("UserId");
+
+                    b.HasIndex("PhoneNormalized")
+                        .IsUnique()
+                        .HasFilter("[PhoneNormalized] IS NOT NULL");
 
                     b.ToTable("CustomerProfiles", (string)null);
                 });
@@ -470,6 +478,14 @@ namespace LUMI_Candle.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("PhoneNormalized")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("RecipientEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<string>("RecipientName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -483,6 +499,13 @@ namespace LUMI_Candle.Migrations
                     b.Property<decimal?>("ShippingFee")
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("ShippingMethodCode")
+                        .HasColumnType("varchar(24)");
+
+                    b.Property<string>("ShippingMethodName")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -509,13 +532,17 @@ namespace LUMI_Candle.Migrations
 
                     b.HasIndex("CustomerUserId", "Status");
 
+                    b.HasIndex("PhoneNormalized", "CustomerUserId");
+
                     b.HasIndex("Status", "OrderDate");
 
                     b.ToTable("Orders", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Orders_CheckoutDelivery", "([ShippingMethodCode] IS NULL AND [ShippingMethodName] IS NULL AND [PaymentMethod] = 'COD') OR ([ShippingMethodCode] IS NOT NULL AND [ShippingMethodName] IS NOT NULL AND [RecipientEmail] IS NOT NULL AND [ShippingFee] IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_Orders_FeeAndTotal_Together", "([ShippingFee] IS NULL AND [TotalAmount] IS NULL) OR ([ShippingFee] IS NOT NULL AND [TotalAmount] IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_Orders_PaymentMethod_COD", "[PaymentMethod] = 'COD'");
+                            t.HasCheckConstraint("CK_Orders_PaymentMethod", "[PaymentMethod] IN ('COD', 'ZALOPAY')");
 
                             t.HasCheckConstraint("CK_Orders_Status", "[Status] IN ('pending', 'processing', 'shipping', 'completed', 'cancelled')");
 
@@ -1217,6 +1244,59 @@ namespace LUMI_Candle.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.ZaloPayPayment", b =>
+                {
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AppTransactionId")
+                        .IsRequired()
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NextQueryAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OrderUrl")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long?>("ProviderTransactionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("QrCode")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("varchar(12)");
+
+                    b.HasKey("OrderId");
+
+                    b.HasIndex("AppTransactionId")
+                        .IsUnique();
+
+                    b.HasIndex("ProviderTransactionId")
+                        .IsUnique()
+                        .HasFilter("[ProviderTransactionId] IS NOT NULL");
+
+                    b.HasIndex("State", "NextQueryAt");
+
+                    b.ToTable("ZaloPayPayments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ZaloPayPayments_State", "[State] IN ('pending', 'paid', 'expired', 'review')");
+                        });
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Identity.CustomerUser", b =>
                 {
                     b.Property<string>("Id")
@@ -1676,6 +1756,17 @@ namespace LUMI_Candle.Migrations
                     b.Navigation("BlogCategory");
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.ZaloPayPayment", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.Order", "Order")
+                        .WithOne("ZaloPayPayment")
+                        .HasForeignKey("LUMI_Candle.Models.Database.ZaloPayPayment", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -1737,6 +1828,8 @@ namespace LUMI_Candle.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("StatusHistories");
+
+                    b.Navigation("ZaloPayPayment");
                 });
 
             modelBuilder.Entity("LUMI_Candle.Models.Database.Product", b =>

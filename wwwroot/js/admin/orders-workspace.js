@@ -1,4 +1,10 @@
 import { formatPrice } from '../store-api.js';
+
+function describePayment(order) {
+    if (order.paymentMethod !== 'ZALOPAY') return 'COD';
+    const state = { pending: 'Chờ thanh toán', paid: 'Đã ghi nhận', expired: 'Hết hạn', review: 'Cần đối soát' };
+    return 'ZaloPay · ' + (state[order.paymentState] ?? 'Chờ thanh toán') + ' · Không giao hàng';
+}
 import { orderStatuses } from './ui.js';
 
 const locale = 'vi-VN';
@@ -129,7 +135,7 @@ export function mountOrders(source) {
         row.querySelector('[data-order-quantity]').textContent = number(order.itemCount);
         const awaitingFee = order.totalAmount == null;
         row.querySelector('[data-order-total]').textContent = formatPrice(order.totalAmount ?? order.subtotal);
-        row.querySelector('[data-order-amount-label]').textContent = awaitingFee ? 'Tạm tính' : order.paymentMethod;
+        row.querySelector('[data-order-amount-label]').textContent = awaitingFee ? 'Tạm tính' : describePayment(order);
         setTime(row.querySelector('[data-order-date]'), order.orderDate);
         setStatus(row.querySelector('[data-order-state]'), order.status);
         return row;
@@ -288,7 +294,9 @@ function mountDrawer(source, { changed, stale, restoreFocus }) {
         byId('order-detail-shipping').textContent = selected.shippingFee != null
             ? formatPrice(selected.shippingFee)
             : estimatedFee != null ? formatPrice(estimatedFee) + ' · dự kiến' : 'Chưa chốt';
-        byId('order-detail-total-label').textContent = estimate != null ? 'Tổng COD dự kiến' : 'Tổng COD';
+        byId('order-detail-total-label').textContent = selected.paymentMethod === 'ZALOPAY'
+            ? 'Tổng thanh toán'
+            : estimate != null ? 'Tổng COD dự kiến' : 'Tổng COD';
         const total = selected.totalAmount ?? estimate;
         byId('order-detail-total').textContent = total == null ? 'Chưa chốt' : formatPrice(total);
     }
@@ -299,7 +307,7 @@ function mountDrawer(source, { changed, stale, restoreFocus }) {
         const canAct = source.demo || Boolean(targetStatus);
         normalActions.hidden = cancelMode;
         cancelSection.hidden = !cancelMode;
-        feeField.hidden = cancelMode || targetStatus !== 'processing' || source.demo;
+        feeField.hidden = cancelMode || targetStatus !== 'processing' || source.demo || selected?.shippingMethodName != null;
         fee.disabled = feeField.hidden || saving;
         demoStatus.disabled = !source.demo || saving;
         primary.textContent = source.demo ? 'Lưu trạng thái' : actionLabels[targetStatus] ?? '';
@@ -324,6 +332,11 @@ function mountDrawer(source, { changed, stale, restoreFocus }) {
         byId('order-detail-name').textContent = order.recipientName;
         byId('order-detail-phone').textContent = order.phone;
         byId('order-detail-address').textContent = order.shippingAddress;
+        byId('order-detail-payment').textContent = describePayment(order);
+        byId('order-detail-email').textContent = order.recipientEmail ?? '';
+        byId('order-detail-email').hidden = !order.recipientEmail;
+        byId('order-detail-delivery').textContent = order.shippingMethodName ?? '';
+        byId('order-detail-delivery').hidden = !order.shippingMethodName;
         byId('order-detail-note').textContent = order.note ?? '';
         byId('order-detail-note-field').hidden = !order.note;
         const itemTemplate = byId('order-item-template').content.firstElementChild;
@@ -351,7 +364,7 @@ function mountDrawer(source, { changed, stale, restoreFocus }) {
             return row;
         }));
         byId('order-history-empty').hidden = order.statusHistory.length !== 0;
-        fee.value = '0';
+        fee.value = selected.shippingFee ?? '0';
         demoStatus.value = order.status;
         detailState.hidden = true;
         detailContent.hidden = false;
