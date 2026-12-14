@@ -54,7 +54,7 @@ async function refresh() {
         qrHelp.hidden = qr.hidden;
         qrHelp.textContent = result.hasProviderQr
             ? 'Quét mã bằng ứng dụng thanh toán hỗ trợ.'
-            : 'Quét bằng camera để mở cổng thanh toán ZaloPay.';
+            : 'Dùng điện thoại quét mã để mở ví ZaloPay Sandbox.';
         open.hidden = !canPay || !result.orderUrl;
         if (!open.hidden) {
             open.href = result.orderUrl;

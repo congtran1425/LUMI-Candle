@@ -309,7 +309,10 @@
 .lumi-payment-qr img { display: block; max-width: 100%; height: auto; margin: .75rem auto; padding: .35rem; background: #fff; border: 1px solid var(--border-soft); border-radius: .75rem; }
 .lumi-payment-amount { font-size: 1.85rem; font-weight: 750; margin-bottom: .5rem; }
 .lumi-payment-code { overflow-wrap: anywhere; font-family: var(--bs-font-monospace); font-size: .83rem; }
-.lumi-payment-open { margin-top: .45rem; }
+.lumi-payment-open { display: none; }
+@media (hover: none) and (pointer: coarse) {
+    .lumi-payment-open:not([hidden]) { display: inline-flex; margin-top: .45rem; }
+}
 .lumi-checkout-help { display: none; }
 .lumi-payment-actions { display: grid; justify-items: start; gap: .7rem; margin-top: 1.2rem; }
 .lumi-payment-actions a { max-width: 100%; }
