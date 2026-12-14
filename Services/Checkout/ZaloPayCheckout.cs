@@ -73,7 +73,7 @@ public sealed class ZaloPayCheckout(
         if (updated == 1)
             return true;
 
-        // Inventory has already been released for an expired order. A late confirmation needs reconciliation.
+        // Keep the expired order out of fulfillment and flag a late payment for review.
         await attempt.Where(row => row.State == ZaloPayPaymentStates.Expired)
             .ExecuteUpdateAsync(update => update.SetProperty(row => row.State, ZaloPayPaymentStates.Review)
                 .SetProperty(row => row.ProviderTransactionId, transactionId)
