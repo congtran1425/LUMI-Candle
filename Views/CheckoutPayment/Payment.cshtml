@@ -31,7 +31,7 @@
         <div class="lumi-payment-layout">
             <section class="customer-panel customer-panel-raised lumi-payment-qr" aria-labelledby="payment-qr-title">
                 <h2 id="payment-qr-title" class="customer-section-title">Mã QR thanh toán thử</h2>
-                <p class="customer-note">Giao dịch Sandbox không thu tiền thật.</p>
+                <p class="customer-note">Đơn thử Sandbox không thu tiền thật và không giao hàng.</p>
                 <a id="payment-open" href="@Model.OrderUrl" hidden="@(Model.OrderUrl is null)"
                    target="_blank" rel="noopener noreferrer" class="customer-button lumi-payment-open">Mở cổng ZaloPay</a>
                 <img id="payment-qr" src="@(Model.HasQr ? Url.Action("Qr", new { key }) : null)"

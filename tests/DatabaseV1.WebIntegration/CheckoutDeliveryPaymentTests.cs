@@ -97,7 +97,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     }
 
     [Fact]
-    public async Task ZaloPay_waits_for_verified_amount_and_releases_an_expired_order_once()
+    public async Task ZaloPay_checks_payment_and_expires_without_touching_sales_inventory()
     {
         var gateway = new CheckoutTestGateway();
         using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder =>
@@ -133,7 +133,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var receipt = await PlaceAsync(request);
         Assert.Equal(receipt.OrderId, (await PlaceAsync(request)).OrderId);
         Assert.Equal(1, gateway.CreateCalls);
-        Assert.Equal(variant.Stock - 1, await ReadCheckoutStockAsync(db, variant.VariantId));
+        Assert.Equal(variant.Stock, await ReadCheckoutStockAsync(db, variant.VariantId));
         var payment = Assert.IsType<ZaloPayPayment>(await payments.FindAsync(request.CheckoutRequestId, default));
         Assert.Equal(ZaloPayPaymentStates.Pending, payment.State);
         Assert.Equal("https://sbgateway.zalopay.vn/pay?order=local-test", payment.OrderUrl);
@@ -149,7 +149,8 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(ZaloPayPaymentStates.Pending, (await payments.FindAsync(request.CheckoutRequestId, default))?.State);
         Assert.Equal(1, await SendCheckoutCallbackAsync(client, payment.AppTransactionId, (long)receipt.TotalAmount, 7654321));
         Assert.Equal(1, await SendCheckoutCallbackAsync(client, payment.AppTransactionId, (long)receipt.TotalAmount, 7654321));
-        await orders.ConfirmAsync(receipt.OrderId, 50_000m);
+        Assert.Equal(ZaloPayPaymentStates.Paid, (await payments.FindAsync(request.CheckoutRequestId, default))?.State);
+        await Assert.ThrowsAsync<InvalidOrderTransitionException>(() => orders.ConfirmAsync(receipt.OrderId, 50_000m));
         await Assert.ThrowsAsync<InvalidOrderTransitionException>(() => orders.TransitionAsync(receipt.OrderId, OrderStatuses.Cancelled));
 
         var abandonedRequest = request with { CheckoutRequestId = Guid.NewGuid() };
@@ -162,11 +163,11 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var expired = Assert.IsType<ZaloPayPayment>(await payments.FindAsync(abandonedRequest.CheckoutRequestId, default));
         Assert.Equal(ZaloPayPaymentStates.Expired, expired.State);
         Assert.Equal(OrderStatuses.Cancelled, expired.Order.Status);
-        Assert.Equal(variant.Stock - 1, await ReadCheckoutStockAsync(db, variant.VariantId));
+        Assert.Equal(variant.Stock, await ReadCheckoutStockAsync(db, variant.VariantId));
 
         Assert.Equal(1, await SendCheckoutCallbackAsync(client, expired.AppTransactionId, (long)abandoned.TotalAmount, 7654322));
         Assert.Equal(ZaloPayPaymentStates.Review, (await payments.FindAsync(abandonedRequest.CheckoutRequestId, default))?.State);
-        Assert.Equal(variant.Stock - 1, await ReadCheckoutStockAsync(db, variant.VariantId));
+        Assert.Equal(variant.Stock, await ReadCheckoutStockAsync(db, variant.VariantId));
     }
 
     private static CheckoutTestPayload CheckoutPayload(Guid id, ProductVariant variant, string paymentMethod) =>

@@ -9,17 +9,10 @@ public static class OrderStatuses
     public const string Cancelled = "cancelled";
 
     public static IReadOnlyList<string> AllowedTransitions(Order order) =>
-        AllowedTransitions(order.Status, order.PaymentMethod, order.ZaloPayPayment?.State);
+        AllowedTransitions(order.Status, order.PaymentMethod);
 
-    public static IReadOnlyList<string> AllowedTransitions(string status, string paymentMethod, string? paymentState)
-    {
-        var transitions = AllowedTransitions(status);
-        if (paymentMethod != OrderPaymentMethods.ZaloPay)
-            return transitions;
-        if (paymentState != ZaloPayPaymentStates.Paid)
-            return [];
-        return transitions.Where(target => target != Cancelled).ToArray();
-    }
+    public static IReadOnlyList<string> AllowedTransitions(string status, string paymentMethod) =>
+        paymentMethod == OrderPaymentMethods.ZaloPay ? [] : AllowedTransitions(status);
 
     public static IReadOnlyList<string> AllowedTransitions(string status) => status switch
     {
