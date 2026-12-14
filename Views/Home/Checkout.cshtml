@@ -12,6 +12,7 @@
         "~/js/customer/checkout-address.js"
     };
     var imports = dependencies.Select(path => Url.Content(path)).ToDictionary(path => path, Versioned);
+    var importMap = new Microsoft.AspNetCore.Components.ImportMapDefinition(imports, null, null);
 }
 
 @section Styles {
@@ -20,7 +21,7 @@
 }
 
 @section HeadScripts {
-    <script type="importmap">@Json.Serialize(new { imports })</script>
+    <script type="importmap" asp-importmap="@importMap"></script>
 }
 
 <div class="lumi-customer-page lumi-checkout" id="checkout"
