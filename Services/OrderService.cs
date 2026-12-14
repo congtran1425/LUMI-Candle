@@ -71,7 +71,8 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
                 ProductName = x.Product.Name,
                 ProductSku = x.Product.SKU,
                 VariantName = x.Name,
-                x.Price
+                x.Price,
+                x.Stock
             })
             .ToDictionaryAsync(x => x.VariantId, cancellationToken);
 
@@ -127,7 +128,8 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         if (request.Delivery is { } delivery && delivery.ExpectedFee != delivery.Shipping.Fee)
             throw new CheckoutPriceChangedException();
 
-        if (order.PaymentMethod == OrderPaymentMethods.ZaloPay)
+        var isSandbox = order.PaymentMethod == OrderPaymentMethods.ZaloPay;
+        if (isSandbox)
         {
             if (order.TotalAmount is null or < 1_000m)
                 throw new ArgumentException("ZaloPay yêu cầu đơn hàng có tổng tiền từ 1.000đ.", nameof(request));
@@ -146,24 +148,33 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             OldStatus = null,
             NewStatus = OrderStatuses.Pending,
             ChangedAt = now,
-            Note = order.PaymentMethod == OrderPaymentMethods.ZaloPay
-                ? "Đơn được tạo, chờ thanh toán ZaloPay."
+            Note = isSandbox
+                ? "Đơn thử ZaloPay Sandbox, không giữ tồn kho và không giao hàng."
                 : "Đơn COD được tạo."
         });
 
-        foreach (var pair in quantities.OrderBy(pair => pair.Key))
+        if (isSandbox)
         {
-            var variantId = pair.Key;
-            var quantity = pair.Value;
-            var price = variants[variantId].Price;
-            var affected = await db.ProductVariants
-                .Where(x => x.VariantId == variantId && x.IsActive && x.Product.IsActive &&
-                            x.Stock >= quantity && x.Price == price)
-                .ExecuteUpdateAsync(update => update.SetProperty(x => x.Stock, x => x.Stock - quantity), cancellationToken);
-            if (affected != 1)
+            foreach (var (variantId, quantity) in quantities)
             {
-                await transaction.RollbackAsync(cancellationToken);
-                throw new InsufficientStockException(variantId);
+                if (variants[variantId].Stock < quantity)
+                    throw new InsufficientStockException(variantId);
+            }
+        }
+        else
+        {
+            foreach (var (variantId, quantity) in quantities.OrderBy(pair => pair.Key))
+            {
+                var price = variants[variantId].Price;
+                var affected = await db.ProductVariants
+                    .Where(x => x.VariantId == variantId && x.IsActive && x.Product.IsActive &&
+                                x.Stock >= quantity && x.Price == price)
+                    .ExecuteUpdateAsync(update => update.SetProperty(x => x.Stock, x => x.Stock - quantity), cancellationToken);
+                if (affected != 1)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    throw new InsufficientStockException(variantId);
+                }
             }
         }
 
@@ -198,7 +209,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var pending = await db.Orders.AsNoTracking().Include(order => order.ZaloPayPayment)
+        var pending = await db.Orders.AsNoTracking()
             .SingleOrDefaultAsync(x => x.OrderId == orderId, cancellationToken)
             ?? throw new KeyNotFoundException($"Order {orderId} was not found.");
         if (pending.Status != OrderStatuses.Pending)
@@ -207,7 +218,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         }
 
         if (!OrderStatuses.AllowedTransitions(pending).Contains(OrderStatuses.Processing))
-            throw new InvalidOrderTransitionException("Chỉ xác nhận đơn ZaloPay sau khi nhận được kết quả thanh toán.");
+            throw new InvalidOrderTransitionException("Đơn thử ZaloPay Sandbox không thể chuyển sang giao hàng.");
 
         if (pending.ShippingMethodCode is not null && pending.ShippingFee != shippingFee)
             throw new InvalidOrderTransitionException("Phí giao hàng của đơn đã được chốt khi khách đặt hàng.");
@@ -278,7 +289,6 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
     private async Task<Order> FindOrderWithItemsAsync(int orderId, CancellationToken cancellationToken) =>
         await db.Orders.AsNoTracking()
             .Include(order => order.Items)
-            .Include(order => order.ZaloPayPayment)
             .SingleOrDefaultAsync(order => order.OrderId == orderId, cancellationToken)
         ?? throw new KeyNotFoundException($"Order {orderId} was not found.");
 
@@ -292,7 +302,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             throw new InvalidOrderTransitionException("The order changed concurrently and the transition was not applied.");
         }
 
-        if (newStatus == OrderStatuses.Cancelled)
+        if (newStatus == OrderStatuses.Cancelled && order.PaymentMethod == OrderPaymentMethods.Cod)
         {
             foreach (var item in order.Items.OrderBy(item => item.VariantId))
             {

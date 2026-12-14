@@ -149,7 +149,7 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
             x.TotalAmount,
             x.PaymentMethod,
             x.Status,
-            OrderStatuses.AllowedTransitions(x.Status, x.PaymentMethod, x.PaymentState),
+            OrderStatuses.AllowedTransitions(x.Status, x.PaymentMethod),
             x.PaymentState)).ToArray();
     }
 
