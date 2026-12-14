@@ -1,0 +1,30 @@
+@model CustomerChatLinks
+
+<ul class="lumi-chat-channels">
+    @if (Model.FacebookContactUrl is { } facebookUrl)
+    {
+        var channel = Model.UsesMessenger ? "messenger" : "facebook";
+        var icon = Model.UsesMessenger ? "fa-facebook-messenger" : "fa-facebook-f";
+        <li>
+            <a class="lumi-chat-channel" data-chat-channel="@channel" href="@facebookUrl" target="_blank" rel="noopener noreferrer">
+                <span class="lumi-chat-channel-mark lumi-chat-channel-facebook" aria-hidden="true">
+                    <i class="fa-brands @icon"></i>
+                </span>
+                <span>@(Model.UsesMessenger ? "Messenger" : "Facebook")</span>
+                <i class="fa-solid fa-arrow-up-right-from-square lumi-chat-external" aria-hidden="true"></i>
+            </a>
+        </li>
+    }
+    @if (Model.ZaloUrl is { } zaloUrl)
+    {
+        <li>
+            <a class="lumi-chat-channel" data-chat-channel="zalo" href="@zaloUrl" target="_blank" rel="noopener noreferrer">
+                <span class="lumi-chat-channel-mark lumi-chat-channel-zalo" aria-hidden="true">
+                    <i class="fa-solid fa-comment-dots"></i>
+                </span>
+                <span>Zalo</span>
+                <i class="fa-solid fa-arrow-up-right-from-square lumi-chat-external" aria-hidden="true"></i>
+            </a>
+        </li>
+    }
+</ul>
