@@ -85,4 +85,19 @@ test('reuses the original request and price after an uncertain checkout response
     assert.equal(result.receipt.orderCode, 'LUMI-TEST');
     assert.equal(result.cartUpdated, true);
     assert.deepEqual(readCart(), []);
+
+    storage.set('lumi-customer-v1', JSON.stringify({ cart: quote.cart }));
+    const original = { ...contact, delivery: { addressLine: '12', street: 'Đội Cấn' } };
+    const updated = { ...contact, delivery: { addressLine: '12, Đội Cấn' } };
+    await assert.rejects(placeCartOrder(readCart(), original, quote.items, request => {
+        first = request;
+        throw new TypeError('Response lost');
+    }), /Response lost/u);
+    const recovered = await placeCartOrder(readCart(), updated, null, request => {
+        assert.equal(request.checkoutRequestId, first.checkoutRequestId);
+        assert.equal(request.replayOnly, true);
+        assert.deepEqual(request.items, first.items);
+        return { orderCode: 'LUMI-RECOVERED' };
+    });
+    assert.equal(recovered.receipt.orderCode, 'LUMI-RECOVERED');
 });

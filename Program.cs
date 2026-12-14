@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Threading.RateLimiting;
+using LUMI_Candle.Services.Checkout;
 using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -69,6 +70,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("blog-reaction", context => RateLimitPartition.GetFixedWindowLimiter(
         BlogAudienceService.VisitorKey(context, context.User.FindFirstValue(ClaimTypes.NameIdentifier)),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("customer-checkout", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("blog-write", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -85,6 +89,16 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddSingleton<DeliveryCatalog>();
+builder.Services.AddSingleton<CheckoutPaymentAccess>();
+builder.Services.Configure<ZaloPayOptions>(builder.Configuration.GetSection("ZaloPay"));
+builder.Services.AddHttpClient<ZaloPayGateway>(client =>
+{
+    client.BaseAddress = new Uri("https://sb-openapi.zalopay.vn/");
+    client.Timeout = TimeSpan.FromSeconds(8);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<ZaloPayCheckout>();
+builder.Services.AddHostedService<ZaloPayReconciliationWorker>();
 builder.Services.AddSingleton(sp =>
 {
     var location = sp.GetRequiredService<IConfiguration>()["ProductImages:Directory"] ?? "App_Data/product-images";
