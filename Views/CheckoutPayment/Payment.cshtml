@@ -33,11 +33,11 @@
                 <h2 id="payment-qr-title" class="customer-section-title">Mã QR thanh toán thử</h2>
                 <p class="customer-note">Đơn thử Sandbox không thu tiền thật và không giao hàng.</p>
                 <a id="payment-open" href="@Model.OrderUrl" hidden="@(Model.OrderUrl is null)"
-                   target="_blank" rel="noopener noreferrer" class="customer-button lumi-payment-open">Mở cổng ZaloPay</a>
+                   target="_blank" rel="noopener noreferrer" class="customer-button lumi-payment-open">Mở ví ZaloPay Sandbox</a>
                 <img id="payment-qr" src="@(Model.HasQr ? Url.Action("Qr", new { key }) : null)"
                      alt="Mã QR thanh toán ZaloPay" width="256" height="256" hidden="@(!Model.HasQr)" />
                 <p id="payment-qr-help" class="customer-note" hidden="@(!Model.HasQr)">
-                    @(Model.HasProviderQr ? "Quét mã bằng ứng dụng thanh toán hỗ trợ." : "Quét bằng camera để mở cổng thanh toán ZaloPay.")
+                    @(Model.HasProviderQr ? "Quét mã bằng ứng dụng thanh toán hỗ trợ." : "Dùng điện thoại quét mã để mở ví ZaloPay Sandbox.")
                 </p>
                 <p id="payment-clock" class="customer-note" hidden="@(!Model.CanPay)"></p>
                 <p id="payment-state" class="customer-feedback lumi-payment-state" role="status">@message</p>
