@@ -1,0 +1,21 @@
+[Unit]
+Description=Cloudflare Tunnel for LUMI Candle
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=config.yml:/etc/cloudflared-lumi/config.yml
+LoadCredential=tunnel.json:/etc/cloudflared-lumi/tunnel.json
+ExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate --config %d/config.yml run --credentials-file %d/tunnel.json
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

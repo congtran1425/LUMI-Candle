@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -70,3 +71,30 @@ jobs:
 
       - name: Run browser module tests
         run: node --test tests/DatabaseV1.Browser/*.test.mjs
+
+  release:
+    name: Package Docker release
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build image and prepare migration files
+        shell: pwsh
+        run: ./deploy/Publish-Docker.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'lumi-package')
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: lumi-release-${{ github.sha }}
+          path: ${{ runner.temp }}/lumi-package/release/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
