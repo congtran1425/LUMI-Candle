@@ -6,6 +6,7 @@ umask 077
 fail() { printf 'LUMI rollout: %s\n' "$*" >&2; exit 1; }
 
 [[ $(id -u) -eq 0 ]] || fail 'Run this script as root.'
+command -v curl >/dev/null || fail 'Install curl before deploying LUMI.'
 [[ $# -eq 1 || $# -eq 2 ]] || fail 'Usage: rollout-release.sh /absolute/release-directory [--image-loaded]'
 release=$1
 image_loaded=false
@@ -93,9 +94,23 @@ smoke_page() {
     return 1
 }
 
+smoke_asset() {
+    local base=$1 path=$2 mime=$3 result
+    if result=$(curl --silent --show-error --max-time 6 --retry 1 --output "$work/body" \
+        --header 'Cache-Control: no-cache' --write-out '%{http_code} %{content_type}' \
+        "$base$path?release=$revision") && [[ $result == "200 $mime"* && -s "$work/body" ]]; then
+        return
+    fi
+    printf 'Static asset check failed for %s%s (expected nonempty %s)\n' "$base" "$path" "$mime" >&2
+    return 1
+}
+
 smoke_release() {
     local base=$1
     smoke_page "$base" / 200 '' 12 &&
+    smoke_asset "$base" /lib/bootstrap/dist/css/bootstrap.min.css text/css &&
+    smoke_asset "$base" /lib/bootstrap/dist/js/bootstrap.bundle.min.js text/javascript &&
+    smoke_asset "$base" /images/lumi/banner.jpg image/jpeg &&
         smoke_page "$base" /Home/SignUp 200 'name="Phone"' 2 &&
         smoke_page "$base" /Home/Checkout 200 'id="checkout"' 2 &&
         smoke_page "$base" /Home/Account 302 '' 2

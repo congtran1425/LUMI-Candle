@@ -71,6 +71,18 @@ try {
 
     docker build --platform linux/amd64 --build-arg "REVISION=$revision" --tag $tag $context
     Assert-LastCommand
+    # Open representative published assets as the image's default non-root user.
+    $verifyStaticFiles = @'
+set -eu
+test "$(id -u)" -ne 0
+for asset in css/site.css css/home.css js/home.js images/lumi/banner.jpg images/lumi/logo.jpg; do
+    test -s "/app/wwwroot/$asset"
+    head -c 1 "/app/wwwroot/$asset" >/dev/null
+done
+'@
+    docker run --rm --entrypoint /bin/sh $tag -c ($verifyStaticFiles -replace '\r', '')
+    Assert-LastCommand
+
     $tar = Join-Path $destination 'image.tar'
     docker image save --output $tar $tag
     Assert-LastCommand
