@@ -385,7 +385,7 @@ namespace LUMI_Candle.Controllers
                 throw new ArgumentException("Chọn phương thức thanh toán hợp lệ.");
 
             if (submission.PaymentMethod == OrderPaymentMethods.ZaloPay && (!UseDatabaseCheckout || !zaloPay.IsEnabled))
-                throw new ArgumentException("ZaloPay Sandbox hiện chưa sẵn sàng. Bạn có thể chọn COD.");
+                throw new ArgumentException("ZaloPay hiện chưa sẵn sàng. Bạn có thể chọn COD.");
 
             return new CheckoutDelivery(address.Email, shipping, submission.PaymentMethod, expectedFee);
         }

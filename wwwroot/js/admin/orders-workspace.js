@@ -2,8 +2,8 @@ import { formatPrice } from '../store-api.js';
 
 function describePayment(order) {
     if (order.paymentMethod !== 'ZALOPAY') return 'COD';
-    const state = { pending: 'Chờ thanh toán', paid: 'Đã thanh toán', expired: 'Hết hạn', review: 'Cần đối soát' };
-    return 'ZaloPay Sandbox · ' + (state[order.paymentState] ?? 'Chờ thanh toán');
+    const state = { pending: 'Chờ thanh toán', paid: 'Đã ghi nhận', expired: 'Hết hạn', review: 'Cần đối soát' };
+    return 'ZaloPay · ' + (state[order.paymentState] ?? 'Chờ thanh toán') + ' · Không giao hàng';
 }
 import { orderStatuses } from './ui.js';
 

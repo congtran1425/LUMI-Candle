@@ -40,6 +40,8 @@ public sealed class CheckoutReplayNotFoundException : InvalidOperationException;
 
 public sealed class OrderService(ApplicationDbContext db) : IOrderService
 {
+    internal const string ZaloPayOrderCreatedNote = "Đơn ZaloPay được tạo, không giữ tồn kho và không giao hàng.";
+
     public Task<Order> CreateCodOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default) =>
         CreateOrderAsync(request, cancellationToken);
 
@@ -149,7 +151,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
             NewStatus = OrderStatuses.Pending,
             ChangedAt = now,
             Note = isSandbox
-                ? "Đơn thử ZaloPay Sandbox, không giữ tồn kho và không giao hàng."
+                ? ZaloPayOrderCreatedNote
                 : "Đơn COD được tạo."
         });
 
@@ -218,7 +220,7 @@ public sealed class OrderService(ApplicationDbContext db) : IOrderService
         }
 
         if (!OrderStatuses.AllowedTransitions(pending).Contains(OrderStatuses.Processing))
-            throw new InvalidOrderTransitionException("Đơn thử ZaloPay Sandbox không thể chuyển sang giao hàng.");
+            throw new InvalidOrderTransitionException("Đơn ZaloPay này không thể chuyển sang giao hàng.");
 
         if (pending.ShippingMethodCode is not null && pending.ShippingFee != shippingFee)
             throw new InvalidOrderTransitionException("Phí giao hàng của đơn đã được chốt khi khách đặt hàng.");

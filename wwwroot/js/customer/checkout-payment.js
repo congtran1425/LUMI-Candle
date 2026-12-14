@@ -12,7 +12,7 @@ const success = document.getElementById('payment-success');
 const successTitle = document.getElementById('payment-success-title');
 const expiresAt = Date.parse(screen.dataset.expires);
 const pollDelay = 1800;
-const pendingMessage = 'Chờ thanh toán qua ZaloPay Sandbox.';
+const pendingMessage = 'Chờ thanh toán qua ZaloPay.';
 const reconcilingMessage = 'Đang đối soát giao dịch với ZaloPay.';
 const messages = {
     expired: 'Giao dịch đã hết hạn. Bạn có thể đặt lại đơn hàng.',
@@ -78,7 +78,7 @@ async function refresh() {
         qrHelp.hidden = qr.hidden;
         qrHelp.textContent = result.hasProviderQr
             ? 'Quét mã bằng ứng dụng thanh toán hỗ trợ.'
-            : 'Dùng điện thoại quét mã để mở ví ZaloPay Sandbox.';
+            : 'Dùng điện thoại quét mã để mở ví ZaloPay.';
         open.hidden = !canPay || !result.orderUrl;
         if (!open.hidden) {
             open.href = result.orderUrl;

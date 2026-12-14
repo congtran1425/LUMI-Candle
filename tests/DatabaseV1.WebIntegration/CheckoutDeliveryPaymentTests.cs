@@ -143,7 +143,8 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal("https://sbgateway.zalopay.vn/pay?order=local-test", payment.OrderUrl);
         Assert.NotNull(receipt.PaymentUrl);
         var paymentPage = await client.GetStringAsync(receipt.PaymentUrl);
-        Assert.Contains("ZaloPay Sandbox", paymentPage);
+        Assert.Contains("Thanh toán qua ZaloPay", WebUtility.HtmlDecode(paymentPage));
+        Assert.DoesNotContain("Sandbox", paymentPage);
         var qrUrl = "/checkout/zalopay/qr" + new Uri(client.BaseAddress!, receipt.PaymentUrl).Query;
         using var qr = await client.GetAsync(qrUrl);
         Assert.Equal("image/png", qr.Content.Headers.ContentType?.MediaType);
@@ -203,7 +204,16 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.Equal(1, await SendCheckoutCallbackAsync(client, transactionId, (long)interactive.TotalAmount, providerId));
         var paidPage = await client.GetStringAsync(interactive.PaymentUrl);
         Assert.Contains("id=\"payment-waiting\" hidden", paidPage);
-        Assert.Contains("Thanh toán thử thành công", WebUtility.HtmlDecode(paidPage));
+        Assert.Contains("Thanh toán thành công", WebUtility.HtmlDecode(paidPage));
+        Assert.Contains("Giao dịch này không trừ tiền và đơn hàng không được giao.", WebUtility.HtmlDecode(paidPage));
+        Assert.DoesNotContain("Sandbox", paidPage);
+
+        const string oldHistoryNote = "Đơn thử ZaloPay Sandbox, không giữ tồn kho và không giao hàng.";
+        await db.OrderStatusHistories.Where(entry => entry.OrderId == interactive.OrderId && entry.OldStatus == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(entry => entry.Note, oldHistoryNote));
+        var admin = scope.ServiceProvider.GetRequiredService<AdminOrderQueryService>();
+        var detail = Assert.IsType<AdminOrderDetail>(await admin.GetOrderAsync(interactive.OrderId));
+        Assert.Equal("Đơn ZaloPay được tạo, không giữ tồn kho và không giao hàng.", Assert.Single(detail.StatusHistory).Note);
     }
 
     private static CheckoutTestPayload CheckoutPayload(Guid id, ProductVariant variant, string paymentMethod) =>

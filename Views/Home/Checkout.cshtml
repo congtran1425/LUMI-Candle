@@ -149,7 +149,7 @@
                                 {
                                     <label class="lumi-checkout-option">
                                         <input type="radio" name="payment" value="ZALOPAY" required />
-                                        <span><strong>ZaloPay Sandbox</strong><small>Quét QR hoặc mở ví thử trên điện thoại. Không thu tiền thật.</small></span>
+                                        <span><strong>ZaloPay</strong><small>Quét QR hoặc mở ví trên điện thoại. Giao dịch này không trừ tiền và đơn không được giao.</small></span>
                                         <i class="fa-solid fa-qrcode lumi-checkout-price" aria-hidden="true"></i>
                                     </label>
                                 }
@@ -160,7 +160,7 @@
                 </form>
 
                 <form id="checkout-legacy" asp-action="Checkout" method="post" hidden>
-                    <h2 class="customer-section-title">Thử lại đơn hàng trước</h2>
+                    <h2 class="customer-section-title">Tiếp tục đơn hàng trước</h2>
                     <p class="customer-note">Nhập đúng thông tin đã gửi để kiểm tra đơn hàng này.</p>
                     <fieldset id="checkout-legacy-fields" class="lumi-checkout-fields" disabled>
                         <div class="lumi-checkout-field">
@@ -199,7 +199,7 @@
                 <a id="checkout-review-cart" class="customer-text-link" asp-action="Cart" hidden>Kiểm tra giỏ hàng</a>
                 @if (!useDatabase)
                 {
-                    <p class="customer-note lumi-checkout-demo">Chế độ thử lưu đơn trên trình duyệt này.</p>
+                    <p class="customer-note lumi-checkout-demo">Đơn chỉ được lưu trên trình duyệt này.</p>
                 }
                 <noscript><p class="customer-note">Bật JavaScript để thanh toán.</p></noscript>
             </div>
@@ -237,7 +237,7 @@
         import(startup.dataset.moduleUrl).then(() => {
             startup.hidden = true;
         }).catch(error => {
-            startup.textContent = 'Chưa tải được trang thanh toán. Hãy tải lại trang để thử lại.';
+            startup.textContent = 'Chưa tải được trang thanh toán. Hãy tải lại trang để tiếp tục.';
             console.error(error);
         });
     </script>

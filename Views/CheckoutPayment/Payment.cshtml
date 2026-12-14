@@ -1,15 +1,16 @@
 @model LUMI_Candle.Services.Checkout.CheckoutPaymentDetails
 @{
-    const string successTitle = "Thanh toán thử thành công";
+    const string successTitle = "Thanh toán thành công";
+    const string orderNotice = "Giao dịch này không trừ tiền và đơn hàng không được giao.";
     var isPaid = Model.State == "paid";
-    ViewData["Title"] = isPaid ? successTitle : "Thanh toán thử ZaloPay Sandbox";
+    ViewData["Title"] = isPaid ? successTitle : "Thanh toán qua ZaloPay";
     var key = (string?)ViewData["PaymentKey"];
     var money = Model.Amount.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
     var message = Model.State switch
     {
         "expired" => "Giao dịch đã hết hạn. Bạn có thể đặt lại đơn hàng.",
         "review" => "Giao dịch đang cần đối soát. Hãy liên hệ LUMI với mã đơn bên cạnh.",
-        _ => Model.CanPay ? "Chờ thanh toán qua ZaloPay Sandbox." : "Đang đối soát giao dịch với ZaloPay."
+        _ => Model.CanPay ? "Chờ thanh toán qua ZaloPay." : "Đang đối soát giao dịch với ZaloPay."
     };
 }
 
@@ -26,20 +27,20 @@
         <div id="payment-waiting" hidden="@isPaid">
             <nav class="customer-breadcrumb lumi-checkout-breadcrumb" aria-label="Đường dẫn điều hướng">
                 <a asp-controller="Home" asp-action="Products">Sản phẩm</a>
-                <span aria-hidden="true">/</span><span aria-current="page">ZaloPay Sandbox</span>
+                <span aria-hidden="true">/</span><span aria-current="page">ZaloPay</span>
                 <a asp-controller="Home" asp-action="Contact" target="_blank" rel="noopener noreferrer" class="lumi-checkout-help">Hỗ trợ</a>
             </nav>
-            <h1 class="customer-title lumi-checkout-title">Thanh toán thử ZaloPay Sandbox</h1>
+            <h1 class="customer-title lumi-checkout-title">Thanh toán qua ZaloPay</h1>
             <div class="lumi-payment-layout">
                 <section class="customer-panel customer-panel-raised lumi-payment-qr" aria-labelledby="payment-qr-title">
-                    <h2 id="payment-qr-title" class="customer-section-title">Mã QR thanh toán thử</h2>
-                    <p class="customer-note">Đơn thử Sandbox không thu tiền thật và không giao hàng.</p>
+                    <h2 id="payment-qr-title" class="customer-section-title">Mã QR thanh toán</h2>
+                    <p class="customer-note">@orderNotice</p>
                     <a id="payment-open" href="@Model.OrderUrl" hidden="@(Model.OrderUrl is null)"
-                       target="_blank" rel="noopener noreferrer" class="customer-button lumi-payment-open">Mở ví ZaloPay Sandbox</a>
+                       target="_blank" rel="noopener noreferrer" class="customer-button lumi-payment-open">Mở ví ZaloPay</a>
                     <img id="payment-qr" src="@(Model.HasQr ? Url.Action("Qr", new { key }) : null)"
                          alt="Mã QR thanh toán ZaloPay" width="256" height="256" hidden="@(!Model.HasQr)" />
                     <p id="payment-qr-help" class="customer-note" hidden="@(!Model.HasQr)">
-                        @(Model.HasProviderQr ? "Quét mã bằng ứng dụng thanh toán hỗ trợ." : "Dùng điện thoại quét mã để mở ví ZaloPay Sandbox.")
+                        @(Model.HasProviderQr ? "Quét mã bằng ứng dụng thanh toán hỗ trợ." : "Dùng điện thoại quét mã để mở ví ZaloPay.")
                     </p>
                     <p id="payment-clock" class="customer-note" hidden="@(!Model.CanPay)"></p>
                     <p id="payment-state" class="customer-feedback lumi-payment-state" role="status">@message</p>
@@ -63,14 +64,14 @@
                  aria-labelledby="payment-success-title" hidden="@(!isPaid)">
             <div class="lumi-payment-success-mark" aria-hidden="true"></div>
             <h1 id="payment-success-title" class="customer-title" tabindex="-1">@successTitle</h1>
+            <p class="customer-note">@orderNotice</p>
 
             <dl class="lumi-payment-receipt">
-                <div class="lumi-payment-receipt-total"><dt>Số tiền thử nghiệm</dt><dd>@money<span>đ</span></dd></div>
-                <div><dt>Phương thức</dt><dd>ZaloPay Sandbox</dd></div>
+                <div class="lumi-payment-receipt-total"><dt>Giá trị giao dịch</dt><dd>@money<span>đ</span></dd></div>
+                <div><dt>Phương thức</dt><dd>ZaloPay</dd></div>
                 <div><dt>Mã đơn</dt><dd class="lumi-payment-code">@Model.OrderCode</dd></div>
             </dl>
 
-            <p class="customer-note">Giao dịch dùng tiền thử trong Sandbox. Đơn này sẽ không được giao.</p>
             <div class="lumi-payment-success-actions">
                 <a asp-controller="Home" asp-action="Products" class="customer-button">Tiếp tục mua sắm</a>
                 <a asp-controller="Home" asp-action="Contact" class="customer-text-link">Liên hệ hỗ trợ</a>
