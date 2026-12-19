@@ -627,9 +627,9 @@ namespace LUMI_Candle.Migrations
 
                     b.HasKey("OrderItemId");
 
-                    b.HasIndex("VariantId");
-
                     b.HasIndex("PromotionId", "VariantId");
+
+                    b.HasIndex("VariantId", "OrderId");
 
                     b.HasIndex("OrderId", "VariantId", "PromotionId")
                         .IsUnique();
