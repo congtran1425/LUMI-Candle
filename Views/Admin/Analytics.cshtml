@@ -7,6 +7,12 @@
     var vi = CultureInfo.GetCultureInfo("vi-VN");
     string Number(decimal value) => value.ToString("N0", vi);
     string Money(decimal value) => Number(value) + " ₫";
+    string Initials(string name) => string.Concat(name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        .Take(2).Select(word => StringInfo.GetNextTextElement(word))).ToUpper(vi);
+
+    var customers = Model.Customers;
+    var shipments = Model.PendingShipment;
+    var firstTimeShare = customers.Placed > 0 ? 100m * customers.FirstTime / customers.Placed : 0m;
     string DaysLabel(DateOnly start, DateOnly end) =>
         start.ToString(start.Year == end.Year ? "dd/MM" : "dd/MM/yyyy") + " – " + end.ToString("dd/MM/yyyy");
 
@@ -106,12 +112,164 @@
                     </p>
                 </div>
             }
+            <article class="analytics-card analytics-metric">
+                <div class="analytics-metric-heading">
+                    <h2>Khách hàng</h2>
+                    <span class="analytics-metric-icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span>
+                </div>
+                <p class="analytics-metric-value"><span data-analytics-customer-total>@Number(customers.Total)</span></p>
+                <div>
+                    <p class="analytics-metric-comparison">
+                        <span class="analytics-change" data-direction="@(customers.NewCustomers > 0 ? "up" : "flat")"
+                              title="Số khách tạo tài khoản trong kỳ đang chọn">+@Number(customers.NewCustomers) mới</span>
+                        <span>so với kỳ trước</span>
+                    </p>
+                    <p class="analytics-metric-detail">
+                        <strong>@Number(customers.Purchased)</strong> khách đã từng mua <span aria-hidden="true">·</span>
+                        <strong>@Number(customers.Repeat)</strong> khách mua lại trong kỳ
+                    </p>
+                </div>
+            </article>
+            <article class="analytics-card analytics-metric">
+                <div class="analytics-metric-heading">
+                    <h2>Sản phẩm chờ giao</h2>
+                    <span class="analytics-metric-icon" aria-hidden="true"><i class="fa-solid fa-truck-fast"></i></span>
+                </div>
+                <p class="analytics-metric-value"><span data-analytics-shipment-total>@Number(shipments.Quantities.Total)</span></p>
+                <div>
+                    <p class="analytics-metric-detail">trong <strong>@Number(shipments.OrderCount) đơn</strong> chưa giao xong</p>
+                    <div class="analytics-shipment-statuses">
+                        <span data-status="pending">Chờ xác nhận @Number(shipments.Quantities.Pending)</span>
+                        <span data-status="processing">Đang xử lý @Number(shipments.Quantities.Processing)</span>
+                        <span data-status="shipping">Đang giao @Number(shipments.Quantities.Shipping)</span>
+                    </div>
+                </div>
+            </article>
         </div>
         <p class="analytics-data-note">
             <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-            Thống kê đơn COD theo ngày đặt, giờ Việt Nam. Doanh thu và giá trị đơn trung bình tính trên tổng tiền của đơn hoàn tất.
+            <span>Thống kê đơn COD theo ngày đặt, giờ Việt Nam. Doanh thu và giá trị đơn trung bình tính trên tổng tiền của đơn hoàn tất.
+                “Khách hàng” và “Sản phẩm chờ giao” là số hiện tại; phần so sánh của Khách hàng là số khách mới trong kỳ.</span>
         </p>
     </section>
+
+    <div class="analytics-overview">
+        <section class="analytics-card analytics-panel analytics-shipment-panel" aria-labelledby="analytics-shipment-title">
+            <div class="analytics-panel-heading">
+                <div>
+                    <h2 id="analytics-shipment-title">Sản phẩm chờ giao</h2>
+                    <p>Các sản phẩm trong đơn chưa giao xong, tính tới hiện tại (không phụ thuộc kỳ đang chọn).</p>
+                </div>
+            </div>
+            <a class="analytics-text-link analytics-panel-link" asp-action="Orders" asp-route-status="open" asp-route-sort="oldest"
+               asp-route-from="analytics" asp-route-analyticsDays="@Model.PeriodDays">Xem đơn hàng <span aria-hidden="true">→</span></a>
+            @if (shipments.Products.Count == 0)
+            {
+                <div class="analytics-empty-products">
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                    <p>Không có sản phẩm nào đang chờ giao.</p>
+                </div>
+            }
+            else
+            {
+                <div class="analytics-shipment-grid analytics-shipment-head" aria-hidden="true">
+                    <span>Sản phẩm</span>
+                    <span class="analytics-shipment-state">Chờ xác nhận</span>
+                    <span class="analytics-shipment-state">Đang xử lý</span>
+                    <span class="analytics-shipment-state">Đang giao</span>
+                    <span>Tổng chờ</span>
+                    <span class="analytics-shipment-stock">Còn trong kho</span>
+                    <span></span>
+                </div>
+                <ul class="analytics-shipment-list">
+                    @foreach (var product in shipments.Products)
+                    {
+                        <li>
+                            <a class="analytics-shipment-grid analytics-shipment-row" data-analytics-shipment-row="@product.VariantId"
+                               asp-action="Orders" asp-route-status="open" asp-route-variantId="@product.VariantId" asp-route-sort="oldest"
+                               asp-route-from="analytics" asp-route-analyticsDays="@Model.PeriodDays"
+                               aria-label="Xem đơn của @product.ProductName, @product.VariantName. Chờ xác nhận @Number(product.Quantities.Pending), đang xử lý @Number(product.Quantities.Processing), đang giao @Number(product.Quantities.Shipping), tổng chờ @Number(product.Quantities.Total), kho còn @Number(product.Stock)">
+                                <span class="analytics-product-name analytics-shipment-name">
+                                    @if (product.Image is string shipmentImage)
+                                    {
+                                        <img src="@Url.Content("~" + shipmentImage)" width="40" height="40" loading="lazy" alt="" />
+                                    }
+                                    else
+                                    {
+                                        <span class="analytics-product-fallback" aria-hidden="true"><i class="fa-solid fa-box-open"></i></span>
+                                    }
+                                    <span><strong>@product.ProductName</strong><small>@product.VariantName</small></span>
+                                </span>
+                                <span class="analytics-shipment-state">@Number(product.Quantities.Pending)</span>
+                                <span class="analytics-shipment-state">@Number(product.Quantities.Processing)</span>
+                                <span class="analytics-shipment-state">@Number(product.Quantities.Shipping)</span>
+                                <strong>@Number(product.Quantities.Total)</strong>
+                                <span class="analytics-shipment-stock analytics-stock" data-low-stock="@(product.IsLowStock ? "true" : "false")">
+                                    @if (product.IsLowStock)
+                                    {
+                                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                                    }
+                                    Còn @Number(product.Stock)
+                                </span>
+                                <i class="fa-solid fa-chevron-right analytics-shipment-arrow" aria-hidden="true"></i>
+                            </a>
+                        </li>
+                    }
+                </ul>
+                @if (shipments.RemainingProducts > 0)
+                {
+                    <p class="analytics-shipment-more">và @Number(shipments.RemainingProducts) sản phẩm khác</p>
+                }
+                <p class="analytics-data-note analytics-shipment-note">
+                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                    <span>Bấm vào một dòng để xem các đơn có sản phẩm đó. Kho đã trừ sẵn các đơn này. Báo đỏ khi chỉ còn 5 sản phẩm trở xuống, để nhập thêm hàng kịp.</span>
+                </p>
+            }
+        </section>
+
+        <section class="analytics-card analytics-panel analytics-customer-panel" aria-labelledby="analytics-customer-title">
+            <div class="analytics-panel-heading">
+                <div>
+                    <h2 id="analytics-customer-title">Khách hàng trong kỳ</h2>
+                    <p>Khách có tài khoản đặt đơn trong @Model.PeriodDays ngày.</p>
+                </div>
+            </div>
+            <a class="analytics-text-link analytics-panel-link" asp-controller="AdminCustomer" asp-action="Index">Xem khách hàng <span aria-hidden="true">→</span></a>
+            <div class="analytics-customer-counters">
+                <div><span>Khách mới</span><strong>@Number(customers.NewCustomers)</strong></div>
+                <div><span>Khách đặt đơn</span><strong>@Number(customers.Placed)</strong></div>
+            </div>
+            <div class="analytics-customer-track" aria-hidden="true">
+                @if (customers.Placed > 0)
+                {
+                    <span style="width: @(firstTimeShare.ToString("F2", CultureInfo.InvariantCulture))%"></span><span></span>
+                }
+            </div>
+            <div class="analytics-customer-legend">
+                <span>Mua lần đầu @Number(customers.FirstTime)</span>
+                <span>Mua lại @Number(customers.Repeat)</span>
+            </div>
+            <p class="analytics-guest-orders">Khách vãng lai (không tài khoản): @Number(customers.GuestOrders) đơn</p>
+            <h3 class="analytics-customer-top-title">Khách chi tiêu nhiều nhất</h3>
+            @if (customers.TopCustomers.Count == 0)
+            {
+                <p class="analytics-customer-empty">Chưa có khách hàng hoàn tất đơn trong kỳ.</p>
+            }
+            else
+            {
+                <ol class="analytics-customer-top" aria-label="Khách chi tiêu nhiều nhất trong kỳ">
+                    @foreach (var customer in customers.TopCustomers)
+                    {
+                        <li>
+                            <span class="analytics-customer-avatar" aria-hidden="true">@Initials(customer.Name)</span>
+                            <span>@customer.Name</span>
+                            <strong>@Money(customer.TotalSpent)</strong>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    </div>
 
     <div class="analytics-charts">
         <section class="analytics-card analytics-panel" aria-labelledby="analytics-trend-title">

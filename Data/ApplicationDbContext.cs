@@ -231,6 +231,7 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
             table.HasCheckConstraint("CK_OrderItems_LineTotal_Matches", "[LineTotal] = [UnitPrice] * [Quantity]");
         });
         entity.HasKey(x => x.OrderItemId);
+        entity.HasIndex(x => new { x.VariantId, x.OrderId });
         entity.Property(x => x.ProductNameSnapshot).HasMaxLength(150).IsRequired();
         entity.Property(x => x.ProductSKUSnapshot).HasMaxLength(50).IsRequired();
         entity.Property(x => x.VariantNameSnapshot).HasMaxLength(100).IsRequired();
