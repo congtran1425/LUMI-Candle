@@ -63,6 +63,8 @@
     background: var(--bg-cream-soft);
 }
 .lumi-bundle-image a, .lumi-related-image a, .lumi-bundle-image img, .lumi-related-image img {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
@@ -211,7 +213,7 @@
     display: block; aspect-ratio: 1; position: relative; overflow: hidden; border-radius: 9px;
     background: var(--bg-cream-soft);
 }
-.lumi-suggestion-image a, .lumi-suggestion-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lumi-suggestion-image a, .lumi-suggestion-image img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .lumi-suggestion-reason { color: var(--text-muted); font-size: .68rem; line-height: 1.4; margin-top: .45rem; overflow-wrap: anywhere; }
 .lumi-suggestion-card h3 { font-size: 1.02rem; margin-block: .25rem .4rem; }
 .lumi-suggestion-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .3rem; }

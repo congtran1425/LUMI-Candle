@@ -605,7 +605,10 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             JsonContent.Create(new { updated.UpdatedAt }));
         stopped.EnsureSuccessStatusCode();
         Assert.False((await stopped.Content.ReadFromJsonAsync<AdminCatalogProduct>())!.IsActive);
-        Assert.Contains("id=\"search-empty-title\"", await client.GetStringAsync(searchUrl), StringComparison.Ordinal);
+        var stoppedResults = await client.GetStringAsync(searchUrl);
+        Assert.Contains("id=\"search-empty-title\"", stoppedResults, StringComparison.Ordinal);
+        Assert.DoesNotContain($"data-product-id=\"{created.Id}\"", stoppedResults, StringComparison.Ordinal);
+        Assert.Matches("data-listing-empty(?![^>]*\\bhidden\\b)[^>]*aria-labelledby=\"search-empty-title\"", stoppedResults);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Home/ProductDetail/{created.Id}")).StatusCode);
         using var unavailable = await PostWithToken(client, "/Home/Checkout", checkoutToken,
             JsonContent.Create(checkout with { checkoutRequestId = Guid.NewGuid() }));

@@ -4,6 +4,7 @@
     var query = result.Query;
     var pageUrl = Url.Action(Model.IsSearch ? "Search" : "Products", "Home")!;
     var clearUrl = pageUrl + result.ClearQuery;
+    var emptyTitleId = Model.IsSearch ? "search-empty-title" : "catalog-empty-title";
 }
 <section class="catalog-listing-results" data-listing-results aria-label="Kết quả sản phẩm" aria-busy="false">
     <div class="catalog-listing-toolbar">
@@ -67,9 +68,9 @@
             <partial name="_ProductListingCard" model="product" />
         }
     </div>
-    <section class="catalog-listing-empty" data-listing-empty hidden="@(result.Total != 0)" aria-live="polite">
+    <section class="catalog-listing-empty" data-listing-empty hidden="@(result.Total != 0)" aria-labelledby="@emptyTitleId" aria-live="polite">
         <span class="catalog-empty-icon" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i></span>
-        <h2>Không tìm thấy sản phẩm phù hợp</h2>
+        <h2 id="@emptyTitleId">Không tìm thấy sản phẩm phù hợp</h2>
         <p>Hãy thử từ khóa khác hoặc bỏ bớt bộ lọc.</p>
         <a class="customer-button" href="@(result.ActiveFilters.Count > 0 ? clearUrl : Url.Action("Products", "Home"))"
            data-empty-clear hidden="@(result.ActiveFilters.Count == 0 && !Model.IsSearch)">@(result.ActiveFilters.Count > 0 ? "Xóa bộ lọc" : "Xem tất cả sản phẩm")</a>

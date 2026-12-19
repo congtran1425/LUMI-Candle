@@ -1,4 +1,4 @@
-﻿.lumi-hero {
+.lumi-hero {
     min-height: clamp(33rem, 48vw, 43.125rem);
     padding-block: 6rem 4.5rem;
     background-color: #c89f7d;
@@ -411,6 +411,8 @@
     background: var(--lumi-cream);
 }
 .lumi-bestseller-image a, .lumi-bestseller-image img {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
