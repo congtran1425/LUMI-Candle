@@ -26,13 +26,14 @@ public sealed record PromotionCheckoutQuote(IReadOnlyList<PromotionQuoteLine> Li
 
 public interface IPricingService
 {
+    IQueryable<CatalogVariantPrice> QueryCatalogPrices(DateTime nowUtc);
     Task<IReadOnlyDictionary<int, EffectivePrice>> GetEffectivePricesAsync(
         IEnumerable<int> variantIds, DateTime nowUtc, CancellationToken cancellationToken);
     Task<PromotionCheckoutQuote> GetCheckoutQuoteAsync(IEnumerable<PromotionQuoteRequestLine> lines,
         string? customerUserId, string? phoneNormalized, DateTime nowUtc, CancellationToken cancellationToken);
 }
 
-public sealed class PricingService(ApplicationDbContext db) : IPricingService
+public sealed partial class PricingService(ApplicationDbContext db) : IPricingService
 {
     internal sealed record Offer(Promotion Promotion, decimal Price, int? QuantityLimit, int? PerCustomerLimit);
     internal sealed record Usage(int? PromotionId, int VariantId, long Sold, long Bought);
@@ -59,21 +60,16 @@ public sealed class PricingService(ApplicationDbContext db) : IPricingService
         IEnumerable<int> variantIds, DateTime nowUtc, CancellationToken cancellationToken)
     {
         var ids = variantIds.Distinct().ToArray();
-        var loaded = await LoadAsync(ids, nowUtc, null, null, cancellationToken);
-        return loaded.Offers.ToDictionary(item => item.VariantId, item =>
-        {
-            var flashUsage = item.Flash is { } flash
-                ? loaded.Usage.GetValueOrDefault((flash.Promotion.PromotionId, item.VariantId)) : null;
-            var chosen = item.Flash is { } activeFlash && QuantityAvailable(activeFlash, flashUsage) > 0
-                ? activeFlash : item.Background;
-            var usage = chosen is null ? null : loaded.Usage.GetValueOrDefault((chosen.Promotion.PromotionId, item.VariantId));
-            var price = chosen?.Price ?? item.Original;
-            return new EffectivePrice(item.VariantId, item.Original, price,
-                chosen is null ? null : DiscountPercent(item.Original, price), chosen?.Promotion.PromotionId,
-                chosen?.Promotion.Kind, chosen?.Promotion.Name, chosen?.Promotion.StartsAt,
-                chosen?.Promotion.EndsAt, chosen?.QuantityLimit, (int)Math.Min(usage?.Sold ?? 0, int.MaxValue),
-                chosen?.PerCustomerLimit, item.Background?.Price ?? item.Original);
-        });
+        if (ids.Length == 0)
+            return new Dictionary<int, EffectivePrice>();
+
+        var variants = await QueryCatalogPrices(nowUtc).Where(row => ids.Contains(row.VariantId))
+            .ToListAsync(cancellationToken);
+        return variants.ToDictionary(row => row.VariantId, row => new EffectivePrice(
+            row.VariantId, row.OriginalPrice, row.Price,
+            row.Price < row.OriginalPrice ? DiscountPercent(row.OriginalPrice, row.Price) : null,
+            row.PromotionId, row.PromotionKind, row.PromotionName, row.StartsAt, row.EndsAt,
+            row.QuantityLimit, (int)Math.Min(row.SoldQuantity, int.MaxValue), row.PerCustomerLimit, row.FallbackPrice));
     }
 
     public async Task<PromotionCheckoutQuote> GetCheckoutQuoteAsync(IEnumerable<PromotionQuoteRequestLine> lines,

@@ -1,0 +1,145 @@
+@using System.Globalization
+@model ProductListingViewModel
+@{
+    var result = Model.Result!;
+    var query = result.Query;
+    var facets = result.Facets;
+    var pageUrl = Url.Action(Model.IsSearch ? "Search" : "Products", "Home")!;
+    var clearUrl = pageUrl + result.ClearQuery;
+    string Amount(decimal? value) => value?.ToString("0", CultureInfo.InvariantCulture) ?? "";
+    var sliderFloor = result.PriceFloor;
+    var sliderCeiling = result.PriceCeiling;
+}
+<aside class="catalog-filter-panel" data-filter-panel aria-labelledby="catalog-filter-title">
+    <form id="catalog-filter-form" data-filter-form method="get" action="@pageUrl">
+        @if (Model.IsSearch)
+        {
+            <input type="hidden" name="q" value="@query.Keyword" />
+        }
+        <div class="catalog-filter-heading">
+            <h2 id="catalog-filter-title"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Bộ lọc</h2>
+            <a href="@clearUrl" data-filter-clear>Xóa tất cả</a>
+        </div>
+        <div class="catalog-filter-groups">
+            <details class="catalog-filter-group" open>
+                <summary>Danh mục</summary>
+                <div class="filter-options">
+                    @foreach (var option in facets.Categories)
+                    {
+                        <label class="filter-checkbox @(option.Count == 0 ? "facet-zero" : "")">
+                            <input type="checkbox" name="cat" value="@option.Value" checked="@option.Selected" />
+                            <span>@option.Label</span>
+                            <small data-facet-count="cat" data-facet-value="@option.Value">@option.Count</small>
+                        </label>
+                    }
+                </div>
+            </details>
+            <details class="catalog-filter-group" open>
+                <summary>Nhóm hương</summary>
+                <div class="filter-options">
+                    @foreach (var option in facets.ScentGroups)
+                    {
+                        <label class="filter-checkbox @(option.Count == 0 ? "facet-zero" : "")">
+                            <input type="checkbox" name="scent" value="@option.Value" checked="@option.Selected" />
+                            <span class="catalog-scent-swatch" style="--scent-color:@(option.ColorHex ?? "#b5a89d")" aria-hidden="true"></span>
+                            <span>@option.Label</span>
+                            <small data-facet-count="scent" data-facet-value="@option.Value">@option.Count</small>
+                        </label>
+                    }
+                </div>
+            </details>
+            <details class="catalog-filter-group catalog-price-group" open>
+                <summary>Khoảng giá</summary>
+                <div class="catalog-price-range" data-price-range>
+                    <div class="catalog-price-track"></div>
+                    <input type="range" data-range-min min="@Amount(sliderFloor)" max="@Amount(sliderCeiling)" step="1"
+                           value="@Amount(query.MinPrice ?? sliderFloor)" aria-label="Giá tối thiểu" />
+                    <input type="range" data-range-max min="@Amount(sliderFloor)" max="@Amount(sliderCeiling)" step="1"
+                           value="@Amount(query.MaxPrice ?? sliderCeiling)" aria-label="Giá tối đa" />
+                </div>
+                <div class="catalog-price-fields">
+                    <label>
+                        <span>Từ</span>
+                        <input name="min" inputmode="numeric" autocomplete="off" value="@(query.MinPrice.HasValue ? CustomerCatalog.FormatPrice(query.MinPrice.Value) : "")"
+                               placeholder="@CustomerCatalog.FormatPrice(sliderFloor)" maxlength="28" data-price-input aria-label="Giá từ" />
+                    </label>
+                    <span aria-hidden="true">–</span>
+                    <label>
+                        <span>Đến</span>
+                        <input name="max" inputmode="numeric" autocomplete="off" value="@(query.MaxPrice.HasValue ? CustomerCatalog.FormatPrice(query.MaxPrice.Value) : "")"
+                               placeholder="@CustomerCatalog.FormatPrice(sliderCeiling)" maxlength="28" data-price-input aria-label="Giá đến" />
+                    </label>
+                </div>
+                <div class="filter-pills">
+                    @foreach (var option in facets.Prices)
+                    {
+                        var next = query with { MinPrice = option.Selected ? null : option.Min, MaxPrice = option.Selected ? null : option.Max, Page = 1 };
+                        <a class="filter-price-pill @(option.Selected ? "is-selected" : "") @(option.Count == 0 ? "facet-zero" : "")"
+                           href="@(pageUrl + next.ToQueryString())" data-price-min="@Amount(option.Min)" data-price-max="@Amount(option.Max)"
+                           aria-pressed="@(option.Selected ? "true" : "false")" role="button">
+                            @option.Label <small data-facet-price>@option.Count</small>
+                        </a>
+                    }
+                </div>
+            </details>
+            <details class="catalog-filter-group" open>
+                <summary>Khối lượng</summary>
+                <div class="filter-pills">
+                    @foreach (var option in facets.Weights)
+                    {
+                        <label class="filter-pill @(option.Count == 0 ? "facet-zero" : "")">
+                            <input class="visually-hidden" type="checkbox" name="w" value="@option.Value" checked="@option.Selected" />
+                            <span>@option.Label</span>
+                            <small data-facet-count="w" data-facet-value="@option.Value">@option.Count</small>
+                        </label>
+                    }
+                </div>
+            </details>
+            <details class="catalog-filter-group" open>
+                <summary>Loại bấc</summary>
+                <div class="filter-pills">
+                    @foreach (var option in facets.Wicks)
+                    {
+                        <label class="filter-pill @(option.Count == 0 ? "facet-zero" : "")">
+                            <input class="visually-hidden" type="checkbox" name="wick" value="@option.Value" checked="@option.Selected" />
+                            <i class="fa-solid @(option.Value == "wood" ? "fa-tree" : "fa-feather")" aria-hidden="true"></i>
+                            <span>@option.Label</span>
+                            <small data-facet-count="wick" data-facet-value="@option.Value">@option.Count</small>
+                        </label>
+                    }
+                </div>
+            </details>
+            <details class="catalog-filter-group" open>
+                <summary>Đánh giá</summary>
+                <div class="filter-options">
+                    @foreach (var option in facets.Ratings)
+                    {
+                        <label class="filter-checkbox filter-rating @(option.Count == 0 ? "facet-zero" : "")">
+                            <input type="radio" name="rating" value="@option.Value" checked="@option.Selected" />
+                            <span class="filter-stars" aria-hidden="true">★★★★<span class="@(option.Value == "4" ? "filter-muted-star" : "")">★</span></span>
+                            <span>@option.Label</span>
+                            <small data-facet-count="rating" data-facet-value="@option.Value">@option.Count</small>
+                        </label>
+                    }
+                    <button class="catalog-inline-clear" type="button" data-rating-clear hidden="@(!query.MinRating.HasValue)">Bỏ chọn đánh giá</button>
+                </div>
+            </details>
+            <details class="catalog-filter-group" open>
+                <summary>Tình trạng</summary>
+                <div class="filter-options">
+                    @foreach (var option in facets.Statuses)
+                    {
+                        <label class="filter-toggle @(option.Count == 0 ? "facet-zero" : "")">
+                            <span>@option.Label <small data-facet-count="@option.Value" data-facet-value="@option.Value">@option.Count</small></span>
+                            <input type="checkbox" name="@option.Value" value="1" role="switch" checked="@option.Selected" />
+                        </label>
+                    }
+                </div>
+            </details>
+        </div>
+        <div class="catalog-filter-footer">
+            <button type="button" class="catalog-sheet-close" data-filter-close>Đóng</button>
+            <button type="submit" class="customer-button" data-filter-apply>Áp dụng</button>
+        </div>
+    </form>
+</aside>

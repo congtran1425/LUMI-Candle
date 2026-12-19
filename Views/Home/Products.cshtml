@@ -1,4 +1,4 @@
-@model IReadOnlyList<CustomerProduct>
+@model ProductListingViewModel
 @{
     ViewData["Title"] = "Sản phẩm";
     ViewData["IsProductsPage"] = true;
@@ -7,33 +7,20 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/catalog.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/catalog-filters.css" asp-append-version="true" />
 }
 
-<div class="lumi-customer-page">
-    <div class="customer-width customer-content customer-catalog">
-        <header class="customer-heading">
-            <h1 class="customer-title">Bộ Sưu Tập Nến Thơm Handmade</h1>
-            <p class="customer-intro">100% sáp đậu nành tự nhiên và tinh dầu thiên nhiên an toàn cho không gian sống</p>
+<div class="lumi-customer-page catalog-filter-page">
+    <div class="customer-width customer-content customer-catalog catalog-filter-width">
+        <header class="customer-heading catalog-listing-heading">
+            <h1 class="customer-title">Bộ Sưu Tập Nến Thơm <span class="catalog-title-extra">Handmade</span></h1>
+            <p class="customer-intro catalog-desktop-intro">100% sáp đậu nành tự nhiên và tinh dầu thiên nhiên an toàn cho không gian sống</p>
+            <p class="customer-intro catalog-mobile-intro">Sáp đậu nành tự nhiên, tinh dầu thiên nhiên</p>
         </header>
-
-        <p id="catalog-count" class="catalog-count">
-            @(Model.Count == 0 ? "Hiện chưa có sản phẩm nào đang bán." : $"Hiển thị {Model.Count} sản phẩm")
-        </p>
-        <div id="catalog-grid" class="catalog-grid">
-            @foreach (var product in Model)
-            {
-                <article class="catalog-card" data-product-id="@product.Id" data-product-sku="@product.Sku">
-                    <a class="catalog-card-link" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
-                        <div class="catalog-image">
-                            <partial name="_ProductSaleTag" model="product.StartingVariant" />
-                            <img src="@Url.Content(product.ImagePath)" alt="" width="576" height="576" loading="lazy" />
-                        </div>
-                        <p class="catalog-scent">@product.ScentText</p>
-                        <h2 class="catalog-name">@product.Name</h2>
-                        <p class="catalog-price"><partial name="_ProductPrice" model="(product.BasePrice, product.StartingVariant.OriginalPrice, true)" /></p>
-                    </a>
-                </article>
-            }
-        </div>
+        <partial name="_ProductListing" model="Model" />
     </div>
 </div>
+
+@section Scripts {
+    <script type="module" src="~/js/customer/product-filters.js" asp-append-version="true"></script>
+}

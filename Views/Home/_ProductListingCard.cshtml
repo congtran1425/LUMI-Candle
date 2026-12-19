@@ -1,0 +1,36 @@
+@model ProductListingCard
+<article class="catalog-card catalog-listing-card" data-product-id="@Model.Id" data-product-sku="@Model.Sku">
+    <a class="catalog-card-link" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@Model.Id">
+        <div class="catalog-image">
+            @if (Model.DiscountPercent is int discount)
+            {
+                <span class="lumi-sale-tag">−@discount%</span>
+            }
+            <img src="@Url.Content(Model.ImagePath)" alt="@Model.Name" width="576" height="576" loading="lazy" decoding="async" />
+        </div>
+        <div class="catalog-listing-card-body">
+            <p class="catalog-scent">@Model.Scent</p>
+            <h2 class="catalog-name">@Model.Name</h2>
+            <p class="catalog-card-meta" hidden="@(Model.Rating is null && Model.AttributeText.Length == 0)">
+                @if (Model.RatingText is { } rating)
+                {
+                    <span><i class="fa-solid fa-star" aria-hidden="true"></i> @rating</span>
+                }
+                @if (Model.AttributeText.Length > 0)
+                {
+                    <span>@(Model.Rating is not null ? " · " : "")@Model.AttributeText</span>
+                }
+            </p>
+            @if (!Model.InStock)
+            {
+                <span class="catalog-sold-out">Hết hàng</span>
+            }
+            <p class="catalog-price"><partial name="_ProductPrice" model="(Model.Price, Model.OriginalPrice, true)" /></p>
+        </div>
+    </a>
+    <button type="button" class="catalog-listing-favorite"
+            data-favorite-product-id="@Model.Id" data-favorite-sku="@Model.Sku" data-favorite-name="@Model.Name"
+            aria-pressed="false" aria-label="Lưu @Model.Name vào yêu thích">
+        <i class="fa-regular fa-heart" aria-hidden="true"></i>
+    </button>
+</article>

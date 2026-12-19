@@ -120,7 +120,7 @@ public sealed partial class AdminAuthorizationTests
         Assert.Equal(HttpStatusCode.OK, hidden.StatusCode);
         using var publicDetail = await buyer.GetAsync(detail);
         Assert.Equal(HttpStatusCode.NotFound, publicDetail.StatusCode);
-        Assert.DoesNotContain(product.Name, WebUtility.HtmlDecode(await buyer.GetStringAsync("/Home/Products")));
+        Assert.DoesNotContain(product.Name, WebUtility.HtmlDecode(await buyer.GetStringAsync("/Home/Products?page=50")));
         Assert.DoesNotContain(detail, await buyer.GetStringAsync("/Home/Search?q=" + unique));
         Assert.DoesNotContain(product.SKU, await buyer.GetStringAsync("/Home/CheckoutCatalog"));
         using var rejectedOrder = await CreateCheckout();

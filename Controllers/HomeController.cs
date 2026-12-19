@@ -46,17 +46,14 @@ namespace LUMI_Candle.Controllers
         private const string SignUpFailedMessage = "Không thể tạo tài khoản lúc này. Vui lòng thử lại.";
         private const string AccountLockedMessage = "Tài khoản đã bị tạm khóa. Vui lòng liên hệ LUMI để được hỗ trợ.";
 
-        private static readonly string[] FeaturedSkus =
-            ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
-
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
             var products = await GetCatalogAsync(cancellationToken);
             var featured = products.OrderBy(product =>
             {
-                var rank = Array.IndexOf(FeaturedSkus, product.Sku);
+                var rank = Array.IndexOf(CustomerCatalog.FeaturedSkus, product.Sku);
                 return rank < 0 ? int.MaxValue : rank;
-            }).Take(FeaturedSkus.Length).ToArray();
+            }).Take(CustomerCatalog.FeaturedSkus.Length).ToArray();
             var campaigns = UseDatabaseCatalog ? await showcase.LoadAsync(products, cancellationToken) : [];
             var best = await LoadHomeBestSellersAsync(products, cancellationToken);
             return View(new HomePageModel(featured, environment.IsDevelopment()) { Campaigns = campaigns, BestSellers = best });
@@ -91,7 +88,7 @@ namespace LUMI_Candle.Controllers
             var seen = result.Select(row => row.Product.Id).ToHashSet();
             var fallback = available.Values.OrderBy(product =>
             {
-                var rank = Array.IndexOf(FeaturedSkus, product.Sku);
+                var rank = Array.IndexOf(CustomerCatalog.FeaturedSkus, product.Sku);
                 return rank < 0 ? int.MaxValue : rank;
             }).ThenByDescending(product => created.GetValueOrDefault(product.Id)).ThenByDescending(product => product.Id);
             foreach (var product in fallback)
@@ -191,8 +188,24 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Products(CancellationToken cancellationToken) =>
-            View(await GetCatalogAsync(cancellationToken));
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Products([FromServices] ProductQueryService productQueries, CancellationToken cancellationToken)
+        {
+            var query = ProductQuery.Read(Request.Query);
+            var result = await productQueries.QueryAsync(query, cancellationToken, includePrevious: true);
+            return View(new ProductListingViewModel(result.Query, result, IsSearch: false));
+        }
+
+        [HttpGet("Home/Products/Data")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> ProductsData([FromServices] ProductQueryService productQueries,
+            CancellationToken cancellationToken)
+        {
+            var query = ProductQuery.Read(Request.Query, Request.Query.ContainsKey("q") || Request.Query["search"] == "1");
+            if (Request.Query["count"] == "1")
+                return Ok(new { total = await productQueries.CountAsync(query, cancellationToken) });
+            return Ok(await productQueries.QueryAsync(query, cancellationToken, Request.Query["previous"] == "1"));
+        }
 
         private bool UseDatabaseCatalog => configuration.GetValue("Database:UseCustomerCatalog", true);
 
@@ -200,36 +213,14 @@ namespace LUMI_Candle.Controllers
             UseDatabaseCatalog ? customerCatalog.GetActiveProductsAsync(cancellationToken) : Task.FromResult(CustomerCatalog.Products);
 
         [HttpGet]
-        public async Task<IActionResult> Search(string? q, CancellationToken cancellationToken)
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Search([FromServices] ProductQueryService productQueries, CancellationToken cancellationToken)
         {
-            var query = q?.Trim() ?? string.Empty;
-            var terms = VietnameseText.WithoutDiacritics(query).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (terms.Length == 0)
-                return View(new CustomerSearchViewModel(query, [], false));
-
-            var catalog = await GetCatalogAsync(cancellationToken);
-            var products = catalog.Where(product => MatchesSearch(product, terms)).ToArray();
-            return View(new CustomerSearchViewModel(query, products, true));
-        }
-
-        private static bool MatchesSearch(CustomerProduct product, string[] terms)
-        {
-            var searchableText = VietnameseText.WithoutDiacritics(string.Join(" ",
-                product.Name,
-                product.Sku,
-                product.ScentGroup,
-                product.ScentLabel,
-                product.Description,
-                product.Notes.Top,
-                product.Notes.Heart,
-                product.Notes.Base));
-
-            if (terms.Length == 1)
-                return searchableText.Contains(terms[0], StringComparison.Ordinal);
-
-            // In a phrase such as "hoa hong", "hong" must not match the middle of "khong".
-            var words = searchableText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            return terms.All(term => words.Any(word => word.StartsWith(term, StringComparison.Ordinal)));
+            var query = ProductQuery.Read(Request.Query, search: true);
+            if (string.IsNullOrWhiteSpace(query.Keyword))
+                return View(new ProductListingViewModel(query, null, IsSearch: true));
+            var result = await productQueries.QueryAsync(query, cancellationToken, includePrevious: true);
+            return View(new ProductListingViewModel(result.Query, result, IsSearch: true));
         }
 
         [HttpGet]

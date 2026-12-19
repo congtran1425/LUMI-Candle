@@ -104,8 +104,10 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         {
             var sandboxDelivery = new CheckoutDelivery("checkout-test@example.test",
                 new ShippingOption("express", "Giao nhanh", 50_000m), OrderPaymentMethods.ZaloPay, 50_000m);
+            Assert.Equal(salePrice, (await pricing.GetEffectivePricesAsync([variant.VariantId], now.UtcDateTime, default))[variant.VariantId].Price);
             var sandbox = await orders.CreateOrderAsync(Request(sandboxKey, "0912345678", sandboxDelivery));
             Assert.Equal(salePrice, sandbox.Subtotal);
+            Assert.Equal(salePrice, (await pricing.GetEffectivePricesAsync([variant.VariantId], now.UtcDateTime, default))[variant.VariantId].Price);
             Assert.Equal(salePrice, (await pricing.GetCheckoutQuoteAsync([new(variant.VariantId, 1)], null,
                 "0912345678", now.UtcDateTime, default)).Subtotal);
 
@@ -119,6 +121,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             Assert.Single(results, order => order.Subtotal == salePrice);
             Assert.Single(results, order => order.Subtotal == variant.Price);
             Assert.Equal(variant.Stock - 2, await ReadCheckoutStockAsync(db, variant.VariantId));
+            Assert.Equal(variant.Price, (await pricing.GetEffectivePricesAsync([variant.VariantId], now.UtcDateTime, default))[variant.VariantId].Price);
 
             foreach (var order in results) await orders.TransitionAsync(order.OrderId, OrderStatuses.Cancelled);
             await orders.ExpireZaloPayAsync(sandbox.OrderId);
