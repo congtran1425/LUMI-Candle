@@ -246,6 +246,14 @@ export function mountOrders(source) {
 
     readUrl();
     loadOrders();
+
+    const linkedOrderId = new URLSearchParams(location.search).get('orderId');
+    if (!source.demo && linkedOrderId && /^[1-9][0-9]{0,9}$/.test(linkedOrderId) && Number(linkedOrderId) <= 2147483647) {
+        const trigger = document.createElement('button');
+        trigger.dataset.orderId = linkedOrderId;
+        trigger.dataset.orderCode = 'Chi tiết đơn hàng';
+        drawer.open(trigger);
+    }
 }
 
 function mountDrawer(source, { changed, stale, restoreFocus }) {
@@ -289,15 +297,19 @@ function mountDrawer(source, { changed, stale, restoreFocus }) {
     function renderTotals() {
         if (!selected) return;
         const estimatedFee = !feeField.hidden && /^\d{1,18}$/.test(fee.value) ? BigInt(fee.value) : null;
-        const estimate = estimatedFee == null ? null : BigInt(selected.subtotal) + estimatedFee;
-        byId('order-detail-subtotal').textContent = formatPrice(selected.subtotal);
+        const discount = BigInt(selected.discountAmountText ?? selected.discountAmount ?? 0);
+        const estimate = estimatedFee == null ? null : BigInt(selected.subtotalText ?? selected.subtotal) + estimatedFee - discount;
+        byId('order-detail-discount').hidden = discount === 0n;
+        byId('order-detail-voucher').textContent = 'Giảm giá (' + (selected.voucherCode ?? '') + ')';
+        byId('order-detail-discount-value').textContent = '−' + formatPrice(discount);
+        byId('order-detail-subtotal').textContent = formatPrice(selected.subtotalText ?? selected.subtotal);
         byId('order-detail-shipping').textContent = selected.shippingFee != null
-            ? formatPrice(selected.shippingFee)
+            ? formatPrice(selected.shippingFeeText ?? selected.shippingFee)
             : estimatedFee != null ? formatPrice(estimatedFee) + ' · dự kiến' : 'Chưa chốt';
         byId('order-detail-total-label').textContent = selected.paymentMethod === 'ZALOPAY'
             ? 'Tổng thanh toán'
             : estimate != null ? 'Tổng COD dự kiến' : 'Tổng COD';
-        const total = selected.totalAmount ?? estimate;
+        const total = selected.totalAmountText ?? selected.totalAmount ?? estimate;
         byId('order-detail-total').textContent = total == null ? 'Chưa chốt' : formatPrice(total);
     }
 
@@ -346,8 +358,13 @@ function mountDrawer(source, { changed, stale, restoreFocus }) {
             const variant = row.querySelector('[data-item-variant]');
             variant.textContent = [item.variantName, item.productSKU].filter(Boolean).join(' · ');
             variant.hidden = !variant.textContent;
-            row.querySelector('[data-item-price]').textContent =
-                number(item.quantity) + ' × ' + formatPrice(item.unitPrice);
+            const price = row.querySelector('[data-item-price]');
+            price.textContent = number(item.quantity) + ' × ' + formatPrice(item.unitPrice);
+            if (item.promotionName && item.originalUnitPrice != null) {
+                const original = document.createElement('del');
+                original.textContent = formatPrice(item.originalUnitPrice);
+                price.append(' · ', original, ' · ' + item.promotionName);
+            }
             row.querySelector('[data-item-total]').textContent = formatPrice(item.lineTotal);
             return row;
         }));
@@ -364,7 +381,7 @@ function mountDrawer(source, { changed, stale, restoreFocus }) {
             return row;
         }));
         byId('order-history-empty').hidden = order.statusHistory.length !== 0;
-        fee.value = selected.shippingFee ?? '0';
+        fee.value = selected.shippingFeeText ?? selected.shippingFee ?? '0';
         demoStatus.value = order.status;
         detailState.hidden = true;
         detailContent.hidden = false;

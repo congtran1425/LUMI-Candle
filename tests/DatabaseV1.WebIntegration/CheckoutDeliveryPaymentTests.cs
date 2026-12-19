@@ -221,7 +221,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             [new CheckoutOrderLine(variant.VariantId, 1, variant.Price)], TestDelivery, "express", 50_000m, paymentMethod);
 
     private static Task<ProductVariant> TestCheckoutVariantAsync(ApplicationDbContext db) =>
-        db.ProductVariants.AsNoTracking().Where(row => row.IsActive && row.Product.IsActive && row.Stock > 4)
+        db.ProductVariants.AsNoTracking().Where(row => row.IsActive && row.Product.IsActive && row.Product.Category.IsActive && row.Stock > 4)
             .OrderByDescending(row => row.VariantId).FirstAsync();
 
     private static Task<int> ReadCheckoutStockAsync(ApplicationDbContext db, int variantId) =>

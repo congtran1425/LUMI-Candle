@@ -9,7 +9,9 @@
         "~/js/store-api.js",
         "~/js/customer/storage.js",
         "~/js/customer/cart-catalog.js",
-        "~/js/customer/checkout-address.js"
+        "~/js/customer/checkout-address.js",
+        "~/js/customer/promotion-quote.js",
+        "~/js/customer/voucher-picker.js"
     };
     var imports = dependencies.Select(path => Url.Content(path)).ToDictionary(path => path, Versioned);
     var importMap = new Microsoft.AspNetCore.Components.ImportMapDefinition(imports, null, null);
@@ -18,6 +20,7 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/voucher.css" asp-append-version="true" />
 }
 
 @section HeadScripts {
@@ -27,6 +30,7 @@
 <div class="lumi-customer-page lumi-checkout" id="checkout"
      data-database-checkout="@useDatabase.ToString().ToLowerInvariant()"
      data-catalog-url="@(useDatabase ? Url.Action("CheckoutCatalog") : null)"
+     data-promotion-url="@(useDatabase ? Url.Action("CheckoutPromotionQuote") : null)"
      data-addresses-url="@Versioned(Url.Content("~/" + DeliveryCatalog.DataPath))"
      data-validate-url="@Url.Action("ValidateCheckoutAddress")">
     <div class="customer-width customer-content lumi-checkout-wrap">
@@ -209,11 +213,18 @@
                 <h2 id="checkout-summary-title" class="customer-section-title customer-panel-heading">Đơn hàng của bạn</h2>
                 <div id="checkout-items" class="customer-checkout-items"></div>
                 <p id="checkout-empty" class="customer-note" hidden>Giỏ hàng của bạn đang trống.</p>
+                @if (useDatabase)
+                {
+                    <partial name="_VoucherPicker" />
+                }
                 <dl class="customer-order-totals">
                     <div><dt>Tạm tính</dt><dd id="checkout-subtotal">0đ</dd></div>
+                    <div class="lumi-promotion-saving" id="checkout-promotion-saving" hidden><dt>Đã giảm trong giá sản phẩm</dt><dd></dd></div>
                     <div><dt>Phí giao hàng</dt><dd id="checkout-shipping-fee">Chọn ở bước 2</dd></div>
+                    <div class="lumi-voucher-discount" data-voucher-discount hidden><dt data-discount-label></dt><dd data-discount-value></dd></div>
                     <div class="customer-order-total"><dt>Tổng thanh toán</dt><dd id="checkout-total">—</dd></div>
                 </dl>
+                <p class="lumi-voucher-saved" data-voucher-saved hidden></p>
             </aside>
         </div>
     </div>
@@ -225,6 +236,7 @@
         <div class="lumi-checkout-line-info">
             <p><strong data-line-name></strong></p>
             <p class="customer-note" data-line-details></p>
+            <p class="customer-note" data-line-promotion hidden></p>
             <p class="customer-note" data-line-status hidden></p>
         </div>
         <strong data-line-total></strong>

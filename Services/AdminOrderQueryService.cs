@@ -24,7 +24,9 @@ public sealed record AdminOrderItemDetail(
     string VariantName,
     decimal UnitPrice,
     int Quantity,
-    decimal LineTotal);
+    decimal LineTotal,
+    decimal? OriginalUnitPrice = null,
+    string? PromotionName = null);
 
 public sealed record AdminOrderHistoryDetail(
     string? OldStatus,
@@ -50,7 +52,15 @@ public sealed record AdminOrderDetail(
     IReadOnlyList<AdminOrderHistoryDetail> StatusHistory,
     string? ShippingMethodName = null,
     string? RecipientEmail = null,
-    string? PaymentState = null);
+    string? PaymentState = null,
+    string? VoucherCode = null,
+    decimal DiscountAmount = 0)
+{
+    public string DiscountAmountText => DiscountAmount.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string SubtotalText => Subtotal.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string? ShippingFeeText => ShippingFee?.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string? TotalAmountText => TotalAmount?.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+}
 
 public sealed record AdminOrderPage(
     int Page,
@@ -64,7 +74,7 @@ public interface IAdminOrderQueryService
 {
     Task<IReadOnlyList<AdminOrderListItem>> GetOrdersAsync(CancellationToken cancellationToken = default);
     Task<AdminOrderPage> GetPageAsync(string? query, string? status, int days, bool oldestFirst, int page,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, string? customerUserId = null);
     Task<AdminOrderDetail?> GetOrderAsync(int orderId, CancellationToken cancellationToken = default);
 }
 
@@ -78,9 +88,12 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
             .ThenByDescending(order => order.OrderId).Take(500), cancellationToken);
 
     public async Task<AdminOrderPage> GetPageAsync(string? query, string? status, int days, bool oldestFirst, int page,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? customerUserId = null)
     {
         var orders = db.Orders.AsNoTracking();
+        if (!string.IsNullOrEmpty(customerUserId))
+            orders = orders.Where(order => order.CustomerUserId == customerUserId
+                && order.PaymentMethod == OrderPaymentMethods.Cod);
         var keyword = (query ?? string.Empty).Trim();
         if (keyword.Length > 0)
         {
@@ -183,7 +196,9 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
                 x.VariantNameSnapshot,
                 x.UnitPrice,
                 x.Quantity,
-                x.LineTotal)).ToArray(),
+                x.LineTotal,
+                x.OriginalUnitPrice,
+                x.PromotionNameSnapshot)).ToArray(),
             order.StatusHistories.OrderBy(x => x.ChangedAt).ThenBy(x => x.HistoryId).Select(x => new AdminOrderHistoryDetail(
                 x.OldStatus,
                 x.NewStatus,
@@ -194,6 +209,8 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
                     ? OrderService.ZaloPayOrderCreatedNote : x.Note)).ToArray(),
             order.ShippingMethodName,
             order.RecipientEmail,
-            order.ZaloPayPayment?.State);
+            order.ZaloPayPayment?.State,
+            order.VoucherCode,
+            order.DiscountAmount);
     }
 }

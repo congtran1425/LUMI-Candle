@@ -22,7 +22,7 @@ public sealed record BlogContent(IReadOnlyList<BlogBlock> Blocks, IReadOnlyList<
 
 public sealed record BlogProductInput(int ProductId, bool IsMentioned);
 public sealed record BlogProductChoice(int ProductId, string Sku, string Name,
-    [property: JsonNumberHandling(JsonNumberHandling.WriteAsString)] decimal? Price, int Stock, string? Image, int ScentGroupId);
+    [property: JsonNumberHandling(JsonNumberHandling.WriteAsString)] decimal? Price, int Stock, string? Image, int ScentGroupId, decimal? OriginalPrice = null);
 
 public sealed record BlogReactionCount(int Type, int Count);
 public sealed record BlogPublicReactions(IReadOnlyList<BlogReactionCount> Counts, int? Selected);

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace LUMI_Candle.Services;
 
-public sealed record AdminCatalogOption(int Id, string Name);
+public sealed record AdminCatalogOption(int Id, string Name, bool IsActive = true);
 
 public sealed record AdminCatalogVariant(int Id, string Name, string Price, int Stock, bool IsActive,
     byte[] RowVersion, string? ImagePath, bool IsCover);

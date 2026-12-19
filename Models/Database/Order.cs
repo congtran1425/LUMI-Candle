@@ -59,6 +59,9 @@ public sealed class Order
     public decimal Subtotal { get; set; }
     public decimal? ShippingFee { get; set; }
     public decimal? TotalAmount { get; set; }
+    public string? VoucherCode { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public VoucherRedemption? VoucherRedemption { get; set; }
     public string? Note { get; set; }
     public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();
     public ICollection<OrderStatusHistory> StatusHistories { get; set; } = new List<OrderStatusHistory>();

@@ -1,0 +1,151 @@
+@using LUMI_Candle.Services.Catalog
+@model CatalogTaxonomyPage
+@{
+    ViewData["Title"] = "Danh mục & Nhóm hương";
+    var scentGroups = Model.IsScentGroups;
+    var item = scentGroups ? "nhóm hương" : "danh mục";
+    var colors = new (string Value, string Label)[]
+    {
+        ("#b9c4a7", "Xanh lá"), ("#e2b98f", "Cam đất"), ("#e8b9bd", "Hồng phấn"),
+        ("#f0d58c", "Vàng nhạt"), ("#a98b74", "Nâu gỗ"), ("#9eb3c9", "Xanh lam")
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-catalog.css" asp-append-version="true" />
+}
+
+<div class="catalog-admin" data-taxonomy data-url="@Url.Action("List", "AdminCatalog", new { type = scentGroups ? "scent-groups" : "categories" })"
+     data-kind="@(scentGroups ? "scent-groups" : "categories")" data-item="@item">
+    <header class="catalog-admin-heading">
+        <div>
+            <h1 class="admin-title">@ViewData["Title"]</h1>
+            <p>Quản lý cách sản phẩm được phân loại và lọc trên website.</p>
+        </div>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <span class="admin-user catalog-admin-user"><i class="fa-regular fa-circle-user" aria-hidden="true"></i> @User.Identity.Name</span>
+        }
+    </header>
+
+    <nav class="catalog-admin-tabs" aria-label="Danh mục và nhóm hương">
+        <a asp-action="Index" asp-route-tab="categories" aria-current="@(!scentGroups ? "page" : null)">
+            Danh mục <span data-tax-count="categories">@Model.CategoryCount</span>
+        </a>
+        <a asp-action="Index" asp-route-tab="scent-groups" aria-current="@(scentGroups ? "page" : null)">
+            Nhóm hương <span data-tax-count="scent-groups">@Model.ScentGroupCount</span>
+        </a>
+    </nav>
+
+    <p class="catalog-admin-feedback" data-tax-feedback role="status" hidden></p>
+
+    <div class="catalog-admin-grid">
+        <section class="admin-card catalog-admin-card" aria-labelledby="taxonomy-list-title">
+            <div class="catalog-admin-card-heading">
+                <h2 id="taxonomy-list-title" class="admin-section-title">@(scentGroups ? "Nhóm hương" : "Danh mục sản phẩm")</h2>
+                @if (scentGroups)
+                {
+                    <button class="btn btn-sm lumi-btn-primary" type="button" data-tax-add>
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm nhóm hương
+                    </button>
+                }
+                else
+                {
+                    <label class="visually-hidden" for="tax-search">Tìm danh mục</label>
+                    <input class="form-control catalog-admin-search" id="tax-search" data-tax-search type="search" placeholder="Tìm danh mục…" />
+                }
+            </div>
+            <table class="table align-middle admin-table catalog-admin-table">
+                <thead><tr>
+                    <th scope="col"><span class="visually-hidden">Thứ tự</span></th>
+                    <th scope="col">@(scentGroups ? "Nhóm hương" : "Danh mục")</th>
+                    <th scope="col">Sản phẩm</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col">Thao tác</th>
+                </tr></thead>
+                <tbody data-tax-rows></tbody>
+            </table>
+            <p class="catalog-admin-note">
+                <i class="fa-solid @(scentGroups ? "fa-circle-info" : "fa-eye-slash")" aria-hidden="true"></i>
+                @(scentGroups
+                    ? "Ẩn nhóm hương sẽ gỡ nhóm khỏi bộ lọc khi có bộ lọc. Sản phẩm của nhóm vẫn hiển thị."
+                    : "Ẩn danh mục sẽ gỡ sản phẩm khỏi cửa hàng và ngừng nhận đơn mới cho sản phẩm đó. Đơn cũ vẫn giữ nguyên.")
+            </p>
+        </section>
+
+        <section class="admin-card catalog-admin-card" aria-labelledby="taxonomy-form-title">
+            <h2 class="admin-section-title" id="taxonomy-form-title" data-tax-title>Thêm @item</h2>
+            <form class="catalog-admin-form" data-tax-form>
+                @Html.AntiForgeryToken()
+                <label>
+                    Tên @item <span aria-hidden="true">*</span>
+                    <input class="form-control" name="name" maxlength="100" required />
+                </label>
+                @if (scentGroups)
+                {
+                    <label>
+                        Nốt hương tiêu biểu
+                        <input class="form-control" name="notes" maxlength="200" />
+                    </label>
+                }
+                <label>
+                    @(scentGroups ? "Mô tả" : "Mô tả ngắn")
+                    <textarea class="form-control" name="description" maxlength="500" rows="3"></textarea>
+                </label>
+                @if (scentGroups)
+                {
+                    <fieldset class="catalog-admin-colors">
+                        <legend>Màu nhãn trên website</legend>
+                        <div class="catalog-admin-palette">
+                            @foreach (var (value, label) in colors)
+                            {
+                                <label class="catalog-admin-swatch" title="@label">
+                                    <input type="radio" name="colorHex" value="@value" class="visually-hidden" />
+                                    <span style="--catalog-swatch: @value" aria-hidden="true"></span>
+                                    <span class="visually-hidden">@label</span>
+                                </label>
+                            }
+                            <label class="catalog-admin-swatch catalog-admin-clear" title="Bỏ màu">
+                                <input type="radio" name="colorHex" value="" class="visually-hidden" checked />
+                                <span aria-hidden="true"><i class="fa-solid fa-xmark"></i></span>
+                                <span class="visually-hidden">Bỏ màu</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                }
+                <label class="form-check form-switch catalog-admin-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" name="isActive" checked />
+                    <span>@(scentGroups ? "Hiện trong bộ lọc sản phẩm" : "Hiện trên website")</span>
+                </label>
+                @if (!scentGroups)
+                {
+                    <p class="catalog-admin-note">
+                        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                        Kéo biểu tượng <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i> hoặc dùng phím ↑ và ↓ để đổi thứ tự.
+                    </p>
+                }
+                <p class="catalog-admin-form-error" data-tax-form-error role="alert" hidden></p>
+                <div class="catalog-admin-form-actions">
+                    <button type="button" class="btn btn-outline-secondary" data-tax-reset>Hủy</button>
+                    <button type="submit" class="btn lumi-btn-primary" data-tax-submit>Lưu @item</button>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    <dialog class="catalog-admin-delete" data-tax-delete aria-labelledby="taxonomy-delete-title">
+        <form method="dialog">
+            <h2 id="taxonomy-delete-title" class="admin-section-title">Xóa @item</h2>
+            <p data-tax-delete-message></p>
+            <div class="catalog-admin-form-actions">
+                <button class="btn btn-outline-secondary" value="cancel" autofocus>Hủy</button>
+                <button class="btn btn-danger" value="delete">Xóa</button>
+            </div>
+        </form>
+    </dialog>
+</div>
+
+@section Scripts {
+    <script type="application/json" id="taxonomy-initial">@Json.Serialize(Model.Rows)</script>
+    <script type="module" src="~/js/admin/catalog-taxonomy.js" asp-append-version="true"></script>
+}

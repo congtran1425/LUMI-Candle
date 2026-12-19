@@ -100,4 +100,17 @@ test('reuses the original request and price after an uncertain checkout response
         return { orderCode: 'LUMI-RECOVERED' };
     });
     assert.equal(recovered.receipt.orderCode, 'LUMI-RECOVERED');
+
+    storage.set('lumi-customer-v1', JSON.stringify({ cart: quote.cart }));
+    const viewedOffer = { ...original, expectedMerchandiseSubtotal: '130000' };
+    const expiredOffer = { ...original, expectedMerchandiseSubtotal: '189000' };
+    await assert.rejects(placeCartOrder(readCart(), viewedOffer, quote.items, request => {
+        first = request;
+        throw new TypeError('Response lost');
+    }), /Response lost/u);
+    await placeCartOrder(readCart(), expiredOffer, null, request => {
+        assert.equal(request.expectedMerchandiseSubtotal, '130000');
+        assert.deepEqual(request, first);
+        return { orderCode: 'LUMI-PROMOTION' };
+    });
 });

@@ -36,4 +36,5 @@ public sealed class CheckoutPaymentAccess(IDataProtectionProvider protection)
 }
 
 public sealed record CheckoutPaymentDetails(string OrderCode, decimal Amount, string State,
-    DateTime ExpiresAt, bool CanPay, bool HasQr, bool HasProviderQr, string? OrderUrl);
+    DateTime ExpiresAt, bool CanPay, bool HasQr, bool HasProviderQr, string? OrderUrl,
+    string? VoucherCode = null, decimal DiscountAmount = 0);

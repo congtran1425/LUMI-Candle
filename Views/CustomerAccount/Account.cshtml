@@ -114,7 +114,7 @@
                                         </p>
                                     }
                                 </div>
-                                <strong class="lumi-order-item-price">@((latest.TotalAmount ?? latest.Subtotal).ToString("N0", currency))đ</strong>
+                                <strong class="lumi-order-item-price">@((latest.TotalAmount ?? (latest.Subtotal - latest.DiscountAmount)).ToString("N0", currency))đ</strong>
                             </div>
                             <partial name="_OrderProgress" model="latest" />
                             <p class="customer-note lumi-account-latest-updated">

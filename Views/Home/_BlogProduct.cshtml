@@ -13,7 +13,7 @@
         <strong>@Model.Product.Name</strong>
         @if (Model.Product.Price is decimal price)
         {
-            <span>Từ @price.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))đ</span>
+            <partial name="_ProductPrice" model="(price, Model.Product.OriginalPrice ?? price, true)" />
         }
     </div>
 </a>

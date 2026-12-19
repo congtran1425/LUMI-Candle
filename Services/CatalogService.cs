@@ -1,6 +1,7 @@
 using System.Globalization;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
+using LUMI_Candle.Services.Catalog;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Services;
@@ -35,7 +36,7 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
     public async Task<Product> CreateProductAsync(NewProduct request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await ValidateProductAsync(request.CategoryId, request.ScentGroupId, request.SKU, request.Name, cancellationToken);
+        ValidateProductName(request.SKU, request.Name);
         if (request.TopNotes?.Length > 200 || request.HeartNotes?.Length > 200 ||
             request.BaseNotes?.Length > 200 || request.ImagePath?.Length > 512)
             throw new ArgumentException("One or more optional product fields exceed their database length.", nameof(request));
@@ -72,6 +73,8 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await CatalogTaxonomyService.LockAsync(db, false, cancellationToken);
+        await ValidateAssignmentAsync(request.CategoryId, request.ScentGroupId, null, null, cancellationToken);
         await images.LockForSaveAsync(cancellationToken);
         if (product.Variants.Count(v => v.IsCover) > 1)
             throw new ArgumentException("Mỗi sản phẩm chỉ có một ảnh đại diện.");
@@ -84,10 +87,10 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
 
     public async Task<AdminCatalog> GetAdminCatalogAsync(CancellationToken cancellationToken = default, int? productId = null)
     {
-        var categories = await db.Categories.AsNoTracking().OrderBy(x => x.Name)
-            .Select(x => new AdminCatalogOption(x.CategoryId, x.Name)).ToListAsync(cancellationToken);
-        var scentGroups = await db.ScentGroups.AsNoTracking().OrderBy(x => x.Name)
-            .Select(x => new AdminCatalogOption(x.ScentGroupId, x.Name)).ToListAsync(cancellationToken);
+        var categories = await db.Categories.AsNoTracking().OrderBy(x => x.SortOrder).ThenBy(x => x.Name)
+            .Select(x => new AdminCatalogOption(x.CategoryId, x.Name, x.IsActive)).ToListAsync(cancellationToken);
+        var scentGroups = await db.ScentGroups.AsNoTracking().OrderBy(x => x.SortOrder).ThenBy(x => x.Name)
+            .Select(x => new AdminCatalogOption(x.ScentGroupId, x.Name, x.IsActive)).ToListAsync(cancellationToken);
         var query = db.Products.AsNoTracking();
         if (productId.HasValue)
             query = query.Where(x => x.ProductId == productId.Value);
@@ -118,7 +121,7 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
         ValidateAdminVariants(request.Variants);
         var product = await LoadProductAsync(id, cancellationToken);
         EnsureProductVersion(product, request.UpdatedAt);
-        await ValidateProductAsync(request.CategoryId, request.ScentGroupId, request.Sku, request.Name, cancellationToken);
+        ValidateProductName(request.Sku, request.Name);
 
         var variants = product.Variants.ToDictionary(x => x.VariantId);
         var updates = request.Variants.Where(x => x.Id.HasValue).ToArray();
@@ -149,6 +152,8 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
                 throw new ArgumentException("Số tồn vượt giới hạn khi tính phần hàng có thể được hoàn.");
         }
 
+        var oldCategoryId = product.CategoryId;
+        var oldScentGroupId = product.ScentGroupId;
         var now = NextUpdate(product.UpdatedAt);
         product.SKU = request.Sku.Trim();
         product.Name = request.Name.Trim();
@@ -183,6 +188,8 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
         await SaveWithImageAsync(request, async upload =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await CatalogTaxonomyService.LockAsync(db, false, cancellationToken);
+            await ValidateAssignmentAsync(request.CategoryId, request.ScentGroupId, oldCategoryId, oldScentGroupId, cancellationToken);
             await images.LockForSaveAsync(cancellationToken);
             // The legacy multipart form changes the cover variant, never all of its siblings.
             if (upload is not null || request.RemoveImage)
@@ -256,16 +263,20 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
         await db.Products.Include(x => x.Variants).SingleOrDefaultAsync(x => x.ProductId == id, cancellationToken)
         ?? throw new KeyNotFoundException("Không tìm thấy sản phẩm.");
 
-    private async Task ValidateProductAsync(int categoryId, int scentGroupId, string sku, string name,
-        CancellationToken cancellationToken)
+    private static void ValidateProductName(string sku, string name)
     {
         if (string.IsNullOrWhiteSpace(sku) || sku.Trim().Length > 50 ||
             string.IsNullOrWhiteSpace(name) || name.Trim().Length > 150)
             throw new ArgumentException("Vui lòng nhập mã SKU và tên sản phẩm hợp lệ.");
+    }
+
+    private async Task ValidateAssignmentAsync(int categoryId, int scentGroupId, int? oldCategoryId, int? oldScentGroupId,
+        CancellationToken cancellationToken)
+    {
         if (categoryId <= 0 || scentGroupId <= 0 ||
-            !await db.Categories.AnyAsync(x => x.CategoryId == categoryId, cancellationToken) ||
-            !await db.ScentGroups.AnyAsync(x => x.ScentGroupId == scentGroupId, cancellationToken))
-            throw new ArgumentException("Vui lòng chọn danh mục và nhóm hương hợp lệ.");
+            !await db.Categories.AnyAsync(x => x.CategoryId == categoryId && (x.IsActive || x.CategoryId == oldCategoryId), cancellationToken) ||
+            !await db.ScentGroups.AnyAsync(x => x.ScentGroupId == scentGroupId && (x.IsActive || x.ScentGroupId == oldScentGroupId), cancellationToken))
+            throw new ArgumentException("Vui lòng chọn danh mục và nhóm hương đang hiện hoặc giữ nguyên mục đã gán.");
     }
 
     private static bool ValidVariant(string name, decimal? price, int? stock) =>
