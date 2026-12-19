@@ -115,6 +115,14 @@ public sealed class PricingService(ApplicationDbContext db) : IPricingService
             if (remaining > 0)
                 result.Add(new PromotionQuoteLine(item.VariantId, remaining, item.Original, item.Original, null, null, null));
         }
+        var subtotal = 0m;
+        foreach (var line in result)
+        {
+            var amount = line.UnitPrice * line.Quantity;
+            if (amount > DatabaseMoney.Maximum - subtotal)
+                throw new ArgumentException("Tổng tiền vượt giới hạn lưu trữ.", nameof(lines));
+            subtotal += amount;
+        }
         return new PromotionCheckoutQuote(result);
     }
 

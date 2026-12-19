@@ -397,6 +397,10 @@ namespace LUMI_Candle.Controllers
             {
                 return Conflict(new { Message = "Giá hoặc tồn kho đã thay đổi. Vui lòng tải lại giỏ hàng." });
             }
+            catch (ArgumentException error)
+            {
+                return BadRequest(new { error.Message });
+            }
         }
 
         private bool UseDatabaseCheckout => configuration.GetValue("Database:UseCustomerCheckout", false);
