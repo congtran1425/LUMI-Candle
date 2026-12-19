@@ -1,0 +1,7 @@
+@model WishlistButtonModel
+<button type="button" class="lumi-favorite-button @Model.CssClass"
+        data-favorite-product-id="@Model.ProductId" data-favorite-sku="@Model.Sku" data-favorite-name="@Model.Name"
+        aria-pressed="@(Model.Saved ? "true" : "false")"
+        aria-label="@(Model.Saved ? $"Bỏ {Model.Name} khỏi Yêu thích" : $"Lưu {Model.Name} vào Yêu thích")">
+    <i class="@(Model.Saved ? "fa-solid" : "fa-regular") fa-heart" aria-hidden="true"></i>
+</button>

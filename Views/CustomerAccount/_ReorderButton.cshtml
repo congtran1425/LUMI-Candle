@@ -1,0 +1,10 @@
+@using LUMI_Candle.Models.Database
+@model CustomerOrderCard
+@if (Model.CanReorder)
+{
+    <form asp-controller="CustomerAccount" asp-action="Reorder" asp-route-orderCode="@Model.OrderCode" method="post" data-order-reorder>
+        <button class="lumi-account-button @(Model.Status == OrderStatuses.Cancelled ? "lumi-account-button-outline" : "")" type="submit">
+            <i class="fa-solid fa-rotate-right" data-reorder-icon aria-hidden="true"></i> Mua lại
+        </button>
+    </form>
+}

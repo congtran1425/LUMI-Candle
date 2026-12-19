@@ -38,6 +38,7 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         ConfigureRelaxArticles(modelBuilder);
         ConfigureBlog(modelBuilder);
         ConfigureProductReviews(modelBuilder);
+        ConfigureWishlist(modelBuilder);
         ConfigureVouchers(modelBuilder);
         ConfigurePromotions(modelBuilder);
         SeedCatalog(modelBuilder);

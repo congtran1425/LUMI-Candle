@@ -5,6 +5,7 @@
     var price = card.SalePrice;
     var original = card.Variant.OriginalPrice;
 }
+<div class="lumi-offer-holder">
 <a class="lumi-offer-card" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@card.Product.Id">
     <div class="lumi-offer-photo">
         <img src="@Url.Content(card.Variant.ImagePath ?? card.Product.ImagePath)" alt="" loading="lazy" width="430" height="430" />
@@ -23,3 +24,5 @@
         }
     </div>
 </a>
+<partial name="_WishlistButton" model='new WishlistButtonModel(card.Product.Id, card.Product.Sku, card.Product.Name, "lumi-offer-favorite")' />
+</div>

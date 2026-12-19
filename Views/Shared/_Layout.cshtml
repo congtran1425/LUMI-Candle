@@ -1,11 +1,14 @@
 @using LUMI_Candle.Models.Identity
 @inject CustomerChatLinks CustomerChat
+@inject Microsoft.Extensions.Configuration.IConfiguration WishlistConfiguration
 @{
     var isHomePage = ViewData["IsHomePage"] is true;
     var isProductsPage = ViewData["IsProductsPage"] is true;
     var isAboutPage = ViewData["IsAboutPage"] is true;
     var isRelaxPage = ViewData["IsRelaxPage"] is true;
     var isContactPage = ViewData["IsContactPage"] is true;
+    var wishlistSignedIn = User.IsInRole(CustomerAccountDefaults.Role) &&
+        (WishlistConfiguration.GetValue("Database:UseCustomerCatalog", true) || ViewData["AccountSection"] as string == "wishlist");
     var navbarClass = isHomePage ? "lumi-navbar-over-hero" : "";
     var mainClass = isHomePage || isAboutPage || isRelaxPage ? "flex-grow-1" : "container flex-grow-1 py-4";
 }
@@ -23,6 +26,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/promotions.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wishlist.css" asp-append-version="true" />
     @if (CustomerChat.HasChannels)
     {
         <link rel="stylesheet" href="~/css/customer-chat.css" asp-append-version="true" />
@@ -187,9 +191,29 @@
         </details>
     }
 
+    <form id="lumi-wishlist-settings" hidden
+          data-signed-in="@(wishlistSignedIn ? "true" : "false")"
+          data-ids-url="@Url.Action("WishlistIds", "CustomerAccount")"
+          data-toggle-url="@Url.Content("~/Home/Wishlist/Toggle/")"
+          data-merge-url="@Url.Action("MergeWishlist", "CustomerAccount")"
+          data-wishlist-url="@Url.Action("Wishlist", "CustomerAccount")"
+          data-cart-url="@Url.Action("Cart", "Home")"
+          data-signin-url="@Url.Action("SignIn", "Home", new { returnUrl = Url.Action("Wishlist", "CustomerAccount") })">
+        @if (wishlistSignedIn)
+        {
+            @Html.AntiForgeryToken()
+        }
+    </form>
+    <div id="lumi-favorite-toast" class="lumi-favorite-toast" hidden>
+        <i class="fa-solid fa-heart" aria-hidden="true"></i>
+        <span data-favorite-toast-text role="status"></span>
+        <a data-favorite-toast-link hidden></a>
+        <button type="button" data-favorite-toast-undo hidden>Hoàn tác</button>
+    </div>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script type="module" src="~/js/customer/cart-badge.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/customer/wishlist.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

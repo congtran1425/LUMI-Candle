@@ -4,6 +4,7 @@
     ViewData["Title"] = "Đơn mua";
     ViewData["AccountSection"] = "orders";
     ViewData["CompactOrderItems"] = true;
+    ViewData["ShowAvailability"] = true;
     var currency = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
     var tabs = new string?[] { null }.Concat(OrderStatuses.All);
     var filter = string.IsNullOrEmpty(Model.Query) ? null : Model.Query;
@@ -23,7 +24,8 @@
         </nav>
         <div class="lumi-account-layout">
             <partial name="_AccountSidebar" model="Model.Navigation" />
-            <div class="lumi-account-main">
+            <div class="lumi-account-main lumi-order-list-panel">
+                <partial name="_AccountQuickTabs" />
                 <header class="lumi-account-list-heading">
                     <a asp-action="Account" class="lumi-order-mobile-only lumi-order-back" aria-label="Quay lại Tổng quan">
                         <i class="fa-solid fa-angle-left" aria-hidden="true"></i>
@@ -131,10 +133,28 @@
                                 {
                                     <a asp-controller="Home" asp-action="Contact" class="lumi-account-button lumi-account-button-outline lumi-order-desktop-only">Liên hệ LUMI</a>
                                 }
-                                <a asp-action="OrderDetail" asp-route-orderCode="@order.OrderCode" class="lumi-account-button">
-                                    <span class="lumi-order-desktop-only">Xem chi tiết</span>
-                                    <span class="lumi-order-mobile-only">Chi tiết</span>
-                                </a>
+                                @if (order.ReviewTarget is { } reviewTarget)
+                                {
+                                    <a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@reviewTarget.ProductId"
+                                       asp-route-reviewItem="@reviewTarget.OrderItemId" asp-fragment="danh-gia"
+                                       class="lumi-account-button lumi-account-button-outline">Đánh giá</a>
+                                }
+                                else if (order.CanReview)
+                                {
+                                    <a asp-action="OrderDetail" asp-route-orderCode="@order.OrderCode" asp-fragment="lumi-order-products-title"
+                                       class="lumi-account-button lumi-account-button-outline">Đánh giá</a>
+                                }
+                                @if (order.CanReorder)
+                                {
+                                    <partial name="_ReorderButton" model="order" />
+                                }
+                                else
+                                {
+                                    <a asp-action="OrderDetail" asp-route-orderCode="@order.OrderCode" class="lumi-account-button">
+                                        <span class="lumi-order-desktop-only">Xem chi tiết</span>
+                                        <span class="lumi-order-mobile-only">Chi tiết</span>
+                                    </a>
+                                }
                             </div>
                         </div>
                     </article>
@@ -157,8 +177,10 @@
         </div>
     </div>
     <partial name="_CancelOrderDialog" />
+    <partial name="_ReorderResult" />
 </div>
 
 @section Scripts {
     <script src="~/js/customer/account-orders.js" asp-append-version="true" defer></script>
+    <script type="module" src="~/js/customer/reorder.js" asp-append-version="true"></script>
 }

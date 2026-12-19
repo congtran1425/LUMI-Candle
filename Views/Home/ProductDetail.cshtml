@@ -1,5 +1,6 @@
 @model ProductDetailPageModel
 @inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
+@inject LUMI_Candle.Services.Customers.WishlistService WishlistService
 @{
     var product = Model.Product;
     ViewData["Title"] = product.Name;
@@ -125,8 +126,17 @@
                             <button type="button" id="detail-plus" aria-label="Tăng số lượng">+</button>
                         </div>
                         <button type="button" id="detail-add" class="customer-button">Thêm vào giỏ hàng</button>
+                        <partial name="_WishlistButton" model='new WishlistButtonModel(product.Id, product.Sku, product.Name, "lumi-detail-favorite")' />
                     </div>
                 </fieldset>
+                @if (Model.Reviews is not null)
+                {
+                    var saves = await WishlistService.CountSavesAsync(product.Id, Context.RequestAborted);
+                    <p class="lumi-detail-saves customer-note" data-favorite-save-count="@product.Id" hidden="@(saves == 0)">
+                        <i class="fa-solid fa-heart" aria-hidden="true"></i>
+                        <span data-favorite-saves-value>@saves</span> người đã lưu sản phẩm này
+                    </p>
+                }
                 @if (Model.Reviews is not null)
                 {
                     <ul class="product-reviews review-perks" aria-label="Cam kết của LUMI">

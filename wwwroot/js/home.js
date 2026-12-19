@@ -1,10 +1,9 @@
-﻿import { sendJson } from './store-api.js';
+import { sendJson } from './store-api.js';
 
 const carousel = document.getElementById('lumi-products-carousel');
 const carouselStatus = document.getElementById('lumi-carousel-status');
 const cards = Array.from(carousel.querySelectorAll('.carousel-item'));
-const favorites = Array.from(carousel.querySelectorAll('[data-favorite-sku]'));
-const favoritePrefix = 'lumi-favorite-';
+
 
 function positionCards(activeIndex) {
     cards.forEach((card, index) => {
@@ -37,58 +36,6 @@ if (cards.length > 1) {
         carouselStatus.textContent = relatedTarget.querySelector('h3').textContent;
     });
 }
-
-function updateFavorite(button) {
-    const active = localStorage.getItem(favoritePrefix + button.dataset.favoriteSku) === '1';
-    button.setAttribute('aria-pressed', String(active));
-    button.querySelector('i').classList.toggle('fa-solid', active);
-    button.querySelector('i').classList.toggle('fa-regular', !active);
-}
-
-for (const button of favorites) {
-    try {
-        updateFavorite(button);
-        button.disabled = false;
-    } catch {
-        continue;
-    }
-    button.addEventListener('click', () => {
-        try {
-            const key = favoritePrefix + button.dataset.favoriteSku;
-            if (localStorage.getItem(key) === '1') {
-                localStorage.removeItem(key);
-            } else {
-                localStorage.setItem(key, '1');
-            }
-            updateFavorite(button);
-        } catch {
-            carouselStatus.textContent = 'Trình duyệt chưa lưu được mục yêu thích.';
-        }
-    });
-}
-
-function syncFavorites() {
-    for (const button of favorites) {
-        if (!button.disabled) {
-            try {
-                updateFavorite(button);
-            } catch {
-                button.disabled = true;
-            }
-        }
-    }
-}
-
-window.addEventListener('storage', event => {
-    if (event.key === null || event.key.startsWith(favoritePrefix)) {
-        syncFavorites();
-    }
-});
-window.addEventListener('pageshow', event => {
-    if (event.persisted) {
-        syncFavorites();
-    }
-});
 
 const newsletter = document.getElementById('lumi-newsletter-form');
 const newsletterFields = newsletter.querySelector('fieldset');

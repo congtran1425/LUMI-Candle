@@ -90,6 +90,9 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0
         });
     });
+    options.AddPolicy("wishlist", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("customer-checkout", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -153,6 +156,7 @@ builder.Services.AddScoped<LUMI_Candle.Services.Catalog.RecommendationService>()
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
 builder.Services.AddScoped<CustomerOrderQueryService>();
 builder.Services.AddScoped<AdminCustomerService>();
+builder.Services.AddScoped<WishlistService>();
 builder.Services.AddScoped<CustomerCommunicationStore>();
 builder.Services.AddSingleton<CustomerChatLinks>();
 builder.Services.AddScoped<AdminDashboardQueryService>();
