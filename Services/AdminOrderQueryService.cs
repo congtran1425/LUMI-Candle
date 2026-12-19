@@ -66,7 +66,7 @@ public interface IAdminOrderQueryService
 {
     Task<IReadOnlyList<AdminOrderListItem>> GetOrdersAsync(CancellationToken cancellationToken = default);
     Task<AdminOrderPage> GetPageAsync(string? query, string? status, int days, bool oldestFirst, int page,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default, string? customerUserId = null);
     Task<AdminOrderDetail?> GetOrderAsync(int orderId, CancellationToken cancellationToken = default);
 }
 
@@ -80,9 +80,12 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
             .ThenByDescending(order => order.OrderId).Take(500), cancellationToken);
 
     public async Task<AdminOrderPage> GetPageAsync(string? query, string? status, int days, bool oldestFirst, int page,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? customerUserId = null)
     {
         var orders = db.Orders.AsNoTracking();
+        if (!string.IsNullOrEmpty(customerUserId))
+            orders = orders.Where(order => order.CustomerUserId == customerUserId
+                && order.PaymentMethod == OrderPaymentMethods.Cod);
         var keyword = (query ?? string.Empty).Trim();
         if (keyword.Length > 0)
         {

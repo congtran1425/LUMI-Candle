@@ -41,6 +41,7 @@ public sealed class InvalidOrderTransitionException(string message) : InvalidOpe
 public sealed class CheckoutBusyException : InvalidOperationException;
 public sealed class CheckoutPriceChangedException : InvalidOperationException;
 public sealed class CheckoutReplayNotFoundException : InvalidOperationException;
+public sealed class CustomerCheckoutLockedException : InvalidOperationException;
 
 public sealed class OrderService(ApplicationDbContext db, VoucherService? vouchers = null) : IOrderService
 {
@@ -61,6 +62,7 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         await AcquireCheckoutLockAsync(transaction, request.CheckoutRequestId, cancellationToken);
+        await EnsureCustomerCanOrderAsync(request.CustomerUserId, cancellationToken);
         var existing = await db.Orders.AsNoTracking().Include(x => x.Items)
             .SingleOrDefaultAsync(x => x.CheckoutRequestId == request.CheckoutRequestId, cancellationToken);
         if (existing is not null)
@@ -354,6 +356,21 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
             Note = NormalizeNote(note)
         });
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task EnsureCustomerCanOrderAsync(string? customerId, CancellationToken cancellationToken)
+    {
+        if (customerId is null)
+            return;
+
+        // Hold the account read through commit so a concurrent suspension cannot overtake a checkout.
+        var now = DateTimeOffset.UtcNow;
+        var allowed = await db.Users
+            .FromSql($"SELECT * FROM [AspNetUsers] WITH (HOLDLOCK) WHERE [Id] = {customerId}")
+            .AnyAsync(user => user.LockedAt == null &&
+                (!user.LockoutEnabled || user.LockoutEnd == null || user.LockoutEnd <= now), cancellationToken);
+        if (!allowed)
+            throw new CustomerCheckoutLockedException();
     }
 
     private async Task AcquireCheckoutLockAsync(IDbContextTransaction transaction, Guid requestId, CancellationToken cancellationToken)

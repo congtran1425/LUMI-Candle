@@ -38,6 +38,7 @@ namespace LUMI_Candle.Controllers
         ILogger<HomeController> logger) : Controller
     {
         private const string SignUpFailedMessage = "Không thể tạo tài khoản lúc này. Vui lòng thử lại.";
+        private const string AccountLockedMessage = "Tài khoản đã bị tạm khóa. Vui lòng liên hệ LUMI để được hỗ trợ.";
 
         private static readonly string[] FeaturedSkus =
             ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
@@ -409,6 +410,11 @@ namespace LUMI_Candle.Controllers
                     successUrl
                 });
             }
+            catch (CustomerCheckoutLockedException)
+            {
+                await signInManager.SignOutAsync();
+                return StatusCode(StatusCodes.Status403Forbidden, new { code = "customer_locked", message = AccountLockedMessage });
+            }
             catch (InsufficientStockException)
             {
                 return Conflict(new { code = "insufficient_stock", message = "Giá hoặc tồn kho của một sản phẩm đã thay đổi. Vui lòng kiểm tra lại giỏ hàng." });
@@ -485,11 +491,33 @@ namespace LUMI_Candle.Controllers
                 return View(input);
             }
 
-            var result = await signInManager.PasswordSignInAsync(
-                input.Email.Trim(), input.Password, input.RememberMe, lockoutOnFailure: true);
+            var user = await userManager.FindByNameAsync(input.Email.Trim());
+            var result = user switch
+            {
+                null => Microsoft.AspNetCore.Identity.SignInResult.Failed,
+                { LockedAt: not null } => Microsoft.AspNetCore.Identity.SignInResult.LockedOut,
+                _ => await signInManager.PasswordSignInAsync(user, input.Password, input.RememberMe, lockoutOnFailure: true)
+            };
+
+            if (result.Succeeded && user is not null)
+            {
+                var now = clock.GetUtcNow().UtcDateTime;
+                var cancellationToken = HttpContext.RequestAborted;
+                var updated = await dbContext.Users
+                    .Where(account => account.Id == user.Id && account.LockedAt == null && account.SecurityStamp == user.SecurityStamp)
+                    .ExecuteUpdateAsync(update => update.SetProperty(account => account.LastSignInAt, now), cancellationToken);
+                if (updated == 0)
+                {
+                    await signInManager.SignOutAsync();
+                    var locked = await dbContext.Users.AnyAsync(
+                        account => account.Id == user.Id && account.LockedAt != null, cancellationToken);
+                    result = locked ? Microsoft.AspNetCore.Identity.SignInResult.LockedOut : Microsoft.AspNetCore.Identity.SignInResult.Failed;
+                }
+            }
+
             if (!result.Succeeded)
             {
-                ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không đúng.");
+                ModelState.AddModelError(string.Empty, result.IsLockedOut ? AccountLockedMessage : "Email hoặc mật khẩu không đúng.");
                 ClearPostedPassword(nameof(CustomerSignInInput.Password));
                 return View(input);
             }
@@ -639,11 +667,14 @@ namespace LUMI_Candle.Controllers
             }
 
             var email = input.Email.Trim();
+            var now = clock.GetUtcNow().UtcDateTime;
             var user = new CustomerUser
             {
                 UserName = email,
                 Email = email,
-                DisplayName = input.Name.Trim()
+                DisplayName = input.Name.Trim(),
+                CreatedAt = now,
+                LastSignInAt = now
             };
             await using (var registration = await dbContext.Database.BeginTransactionAsync(cancellationToken))
             {

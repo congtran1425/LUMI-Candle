@@ -79,6 +79,9 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         modelBuilder.Entity<CustomerUser>(entity =>
         {
             entity.Property(user => user.DisplayName).HasMaxLength(100).IsRequired();
+            entity.Property(user => user.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(user => user.LockReason).HasMaxLength(300);
+            entity.Property(user => user.LockedByUserId).HasMaxLength(450);
             entity.HasIndex(user => user.NormalizedEmail).IsUnique()
                 .HasDatabaseName("EmailIndex");
         });
@@ -179,6 +182,7 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         entity.HasIndex(x => x.OrderCode).IsUnique();
         entity.HasIndex(x => x.CheckoutRequestId).IsUnique();
         entity.HasIndex(x => new { x.Status, x.OrderDate });
+        entity.HasIndex(x => new { x.CustomerUserId, x.OrderDate });
         entity.Property(x => x.CheckoutRequestId).IsRequired();
         entity.Property(x => x.RecipientName).HasMaxLength(150).IsRequired();
         entity.Property(x => x.Phone).HasMaxLength(20).IsRequired();

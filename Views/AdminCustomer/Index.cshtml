@@ -1,0 +1,217 @@
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Khách hàng";
+    var statistics = new (string Key, string Label, string Icon)[]
+    {
+        ("total", "Tổng khách hàng", "fa-users"),
+        ("newLast30Days", "Mới trong 30 ngày", "fa-user-plus"),
+        ("purchased", "Đã từng mua hàng", "fa-bag-shopping"),
+        ("locked", "Đã khóa", "fa-user-lock")
+    };
+    var tabs = new (string Key, string Label)[]
+    {
+        ("all", "Tất cả"), ("purchased", "Đã mua hàng"), ("notPurchased", "Chưa mua"), ("locked", "Đã khóa")
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-customers.css" asp-append-version="true" />
+}
+
+<div class="customers-page" data-customers-url="@Url.Action("Data", "AdminCustomer")" data-orders-url="@Url.Action("Orders", "Admin")">
+    <header class="customers-heading d-flex align-items-start justify-content-between gap-3 flex-wrap mb-4">
+        <div>
+            <h1 class="admin-title mb-1">Khách hàng</h1>
+            <p class="small text-body-secondary mb-0">Xem tài khoản khách, lịch sử mua hàng và khóa tài khoản khi cần.</p>
+        </div>
+        <p class="admin-user d-none d-sm-flex align-items-center gap-2 rounded-pill small px-3 py-2 mb-0">
+            <i class="fa-regular fa-circle-user" aria-hidden="true"></i>
+            <span>@(User.Identity?.Name)</span>
+        </p>
+    </header>
+
+    <section class="customer-stats" aria-label="Thống kê khách hàng">
+        @foreach (var stat in statistics)
+        {
+            <div class="admin-card card customer-stat">
+                <span class="small text-body-secondary">
+                    <i class="fa-solid @stat.Icon me-2" aria-hidden="true"></i>@stat.Label
+                </span>
+                <strong class="admin-stat-value" data-customer-stat="@stat.Key">—</strong>
+            </div>
+        }
+    </section>
+
+    <section class="admin-card card customers-directory" aria-label="Danh sách khách hàng">
+        <div class="customer-tabs" role="group" aria-label="Lọc theo trạng thái">
+            @foreach (var tab in tabs)
+            {
+                <button type="button" class="customer-tab" data-customer-tab="@tab.Key" aria-pressed="@(tab.Key == "all" ? "true" : "false")">
+                    @tab.Label <span data-customer-tab-count="">&ndash;</span>
+                </button>
+            }
+        </div>
+        <div class="customer-filters">
+            <div>
+                <label class="visually-hidden" for="customer-search">Tìm theo tên, email hoặc số điện thoại</label>
+                <input type="search" id="customer-search" class="form-control" maxlength="120"
+                       placeholder="Tìm theo tên, email hoặc số điện thoại…" autocomplete="off" />
+            </div>
+            <div>
+                <label class="visually-hidden" for="customer-sort">Sắp xếp khách hàng</label>
+                <select id="customer-sort" class="form-select">
+                    <option value="newest">Mới đăng ký</option>
+                    <option value="spending">Chi tiêu nhiều nhất</option>
+                    <option value="orders">Nhiều đơn nhất</option>
+                    <option value="lastOrder">Đơn gần nhất</option>
+                </select>
+            </div>
+        </div>
+        <div id="customer-list" aria-busy="true">
+            <p class="customer-list-status" id="customer-list-message" role="status">Đang tải danh sách khách hàng…</p>
+            <button class="btn btn-sm customer-outline" id="customer-list-retry" type="button" hidden>Tải lại</button>
+            <div class="table-responsive" id="customer-table" hidden>
+                <table class="table admin-table customer-table align-middle mb-0" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col">Khách hàng</th>
+                            <th scope="col">Số điện thoại</th>
+                            <th class="text-end" scope="col">Số đơn</th>
+                            <th class="text-end" scope="col">Tổng chi tiêu</th>
+                            <th scope="col">Đơn gần nhất</th>
+                            <th scope="col">Trạng thái</th>
+                            <th class="text-center" scope="col"><span class="visually-hidden">Thao tác</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="customer-rows" role="rowgroup"></tbody>
+                </table>
+            </div>
+            <footer class="customer-list-footer" id="customer-list-footer" hidden>
+                <p id="customer-list-summary" class="mb-0" role="status"></p>
+                <nav class="customer-pagination" id="customer-pages" aria-label="Phân trang khách hàng" hidden>
+                    <button type="button" class="btn btn-sm customer-outline" id="customer-previous" aria-label="Trang trước">
+                        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <span id="customer-page-label" class="text-nowrap"></span>
+                    <button type="button" class="btn btn-sm customer-outline" id="customer-next" aria-label="Trang sau">
+                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                    </button>
+                </nav>
+                <p class="mb-0">Chi tiêu tính theo đơn COD đã hoàn thành.</p>
+            </footer>
+        </div>
+    </section>
+</div>
+
+<template id="customer-row-template">
+    <tr class="customer-row" role="row">
+        <td class="customer-table-person" role="cell">
+            <div class="customer-person">
+                <span class="customer-avatar" data-customer-avatar="" aria-hidden="true"></span>
+                <span class="customer-person-labels">
+                    <strong data-customer-name=""></strong>
+                    <span class="small text-body-secondary" data-customer-email=""></span>
+                </span>
+            </div>
+        </td>
+        <td role="cell" data-label="Số điện thoại"><span data-customer-phone=""></span></td>
+        <td role="cell" class="text-end" data-label="Số đơn"><span data-customer-orders=""></span></td>
+        <td role="cell" class="text-end fw-semibold" data-label="Tổng chi tiêu"><span data-customer-spent=""></span></td>
+        <td role="cell" data-label="Đơn gần nhất"><span data-customer-last-order=""></span></td>
+        <td role="cell" class="customer-table-status" data-label="Trạng thái"><span class="badge rounded-pill admin-status" data-customer-status=""></span></td>
+        <td role="cell" class="text-center customer-table-action">
+            <button type="button" class="btn btn-sm customer-outline" data-customer-open="">
+                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                <span class="visually-hidden">Xem chi tiết</span>
+            </button>
+        </td>
+    </tr>
+</template>
+
+<dialog class="customer-drawer" id="customer-drawer" aria-labelledby="customer-drawer-title">
+    <header class="customer-drawer-heading">
+        <span class="customer-avatar customer-avatar-lg" id="customer-detail-avatar" aria-hidden="true" hidden></span>
+        <div class="customer-drawer-identity">
+            <h2 class="admin-section-title mb-1" id="customer-drawer-title">Chi tiết khách hàng</h2>
+            <div class="customer-drawer-meta" id="customer-detail-meta" hidden>
+                <span id="customer-member-since"></span>
+                <span class="badge rounded-pill admin-status" id="customer-detail-status"></span>
+            </div>
+        </div>
+        <button type="button" class="btn btn-sm customer-outline" id="customer-drawer-close" aria-label="Đóng chi tiết" autofocus>
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+    </header>
+    <div class="customer-drawer-body">
+        <p role="status" id="customer-detail-message">Đang tải chi tiết…</p>
+        <button type="button" class="btn btn-sm customer-outline" id="customer-detail-retry" hidden>Tải lại</button>
+        <div id="customer-detail" hidden>
+            <dl class="customer-metrics">
+                <div><dt>Số đơn</dt><dd id="customer-detail-orders"></dd></div>
+                <div><dt>Tổng chi tiêu</dt><dd id="customer-detail-spent"></dd></div>
+                <div><dt>Hoàn thành / Hủy</dt><dd id="customer-detail-outcome"></dd></div>
+            </dl>
+            <section class="customer-detail-section" aria-labelledby="customer-info-title">
+                <h3 class="customer-drawer-label" id="customer-info-title">Thông tin</h3>
+                <dl class="customer-information">
+                    <dt>Email</dt><dd id="customer-detail-email"></dd>
+                    <dt>Số điện thoại</dt><dd id="customer-detail-phone"></dd>
+                    <dt>Địa chỉ mặc định</dt><dd id="customer-detail-address"></dd>
+                    <dt>Đăng nhập gần nhất</dt><dd id="customer-detail-sign-in"></dd>
+                </dl>
+                <p class="customer-drawer-help"><i class="fa-solid fa-lock" aria-hidden="true"></i> Thông tin khách hàng ở chế độ chỉ đọc.</p>
+            </section>
+            <section class="customer-detail-section" aria-labelledby="customer-recent-title">
+                <div class="customer-recent-heading">
+                    <h3 class="customer-drawer-label mb-0" id="customer-recent-title">Đơn hàng gần đây</h3>
+                    <a id="customer-orders-link" class="customer-orders-link">
+                        Xem tất cả trong Đơn hàng <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+                <ul class="customer-recent" id="customer-recent-orders"></ul>
+                <p class="customer-drawer-help" id="customer-recent-empty" hidden>Khách hàng chưa có đơn COD.</p>
+            </section>
+            <section class="customer-detail-section" aria-labelledby="customer-lock-title">
+                <h3 class="customer-drawer-label" id="customer-lock-title">Khóa tài khoản</h3>
+                <form id="customer-lock-form" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="customer-lock-panel" id="customer-lock-controls">
+                        <p>Khóa tài khoản sẽ chặn đăng nhập và đặt hàng từ tài khoản này. Bạn có thể mở khóa lại bất cứ lúc nào.</p>
+                        <label class="form-label small fw-semibold mb-1" for="customer-lock-reason">Lý do (chỉ Admin thấy)</label>
+                        <input class="form-control form-control-sm" id="customer-lock-reason" required minlength="5" maxlength="300"
+                               placeholder="Ví dụ đặt nhiều đơn ảo, không nhận hàng" autocomplete="off" />
+                        <button type="submit" class="btn btn-sm customer-danger mt-2" id="customer-lock-button">
+                            <i class="fa-solid fa-user-lock me-1" aria-hidden="true"></i> Khóa tài khoản
+                        </button>
+                        <div class="customer-lock-confirm" id="customer-lock-confirmation" hidden>
+                            <p class="small mb-2">Xác nhận khóa tài khoản khách hàng này?</p>
+                            <button type="button" class="btn btn-sm customer-danger" id="customer-lock-confirm">Xác nhận khóa</button>
+                            <button type="button" class="btn btn-sm customer-outline" id="customer-lock-cancel">Hủy</button>
+                        </div>
+                    </div>
+                    <div class="customer-lock-panel" id="customer-unlock-controls" hidden>
+                        <p class="fw-semibold mb-1" id="customer-locked-at"></p>
+                        <p id="customer-locked-reason"></p>
+                        <button type="button" class="btn btn-sm customer-outline" id="customer-unlock">
+                            <i class="fa-solid fa-lock-open me-1" aria-hidden="true"></i> Mở khóa
+                        </button>
+                    </div>
+                    <p class="customer-lock-feedback" id="customer-lock-feedback" role="status" tabindex="-1" hidden></p>
+                </form>
+            </section>
+        </div>
+    </div>
+</dialog>
+
+<template id="customer-recent-template">
+    <li>
+        <a class="customer-recent-code"></a>
+        <span data-recent-date=""></span>
+        <span class="badge rounded-pill admin-status" data-recent-status=""></span>
+        <strong class="customer-recent-total" data-recent-total=""></strong>
+    </li>
+</template>
+
+@section Scripts {
+    <script type="module" src="~/js/admin/customers.js" asp-append-version="true"></script>
+}

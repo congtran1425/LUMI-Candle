@@ -31,6 +31,8 @@ mountOrders({
     list(params, signal) {
         const url = new URL(listUrl, location.origin);
         url.search = params.toString();
+        if (workspace.dataset.customerId)
+            url.searchParams.set('customerUserId', workspace.dataset.customerId);
         return request(url, { signal });
     },
     detail(orderId, signal) {

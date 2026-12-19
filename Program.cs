@@ -14,6 +14,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using LUMI_Candle.Services.Checkout;
 using LUMI_Candle.Services.Vouchers;
+using LUMI_Candle.Services.Customers;
 using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -51,6 +52,8 @@ builder.Services.AddIdentity<CustomerUser, IdentityRole>(options =>
     })
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.FromMinutes(1));
 builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
     options.TokenLifespan = TimeSpan.FromHours(1));
 builder.Services.AddRateLimiter(options =>
@@ -143,6 +146,7 @@ builder.Services.AddScoped<CatalogTaxonomyService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
 builder.Services.AddScoped<CustomerOrderQueryService>();
+builder.Services.AddScoped<AdminCustomerService>();
 builder.Services.AddScoped<CustomerCommunicationStore>();
 builder.Services.AddSingleton<CustomerChatLinks>();
 builder.Services.AddScoped<AdminDashboardQueryService>();

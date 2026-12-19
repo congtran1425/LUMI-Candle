@@ -246,6 +246,14 @@ export function mountOrders(source) {
 
     readUrl();
     loadOrders();
+
+    const linkedOrderId = new URLSearchParams(location.search).get('orderId');
+    if (!source.demo && linkedOrderId && /^[1-9][0-9]{0,9}$/.test(linkedOrderId) && Number(linkedOrderId) <= 2147483647) {
+        const trigger = document.createElement('button');
+        trigger.dataset.orderId = linkedOrderId;
+        trigger.dataset.orderCode = 'Chi tiết đơn hàng';
+        drawer.open(trigger);
+    }
 }
 
 function mountDrawer(source, { changed, stale, restoreFocus }) {
