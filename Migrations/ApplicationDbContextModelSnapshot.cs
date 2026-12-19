@@ -973,7 +973,16 @@ namespace LUMI_Candle.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("WeightGrams")
+                        .HasColumnType("int");
+
+                    b.Property<string>("WickType")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
                     b.HasKey("VariantId");
+
+                    b.HasIndex("ProductId", "IsActive");
 
                     b.HasIndex("ProductId", "Name")
                         .IsUnique();
@@ -983,6 +992,10 @@ namespace LUMI_Candle.Migrations
                             t.HasCheckConstraint("CK_ProductVariants_Price_NonNegative", "[Price] >= 0");
 
                             t.HasCheckConstraint("CK_ProductVariants_Stock_NonNegative", "[Stock] >= 0");
+
+                            t.HasCheckConstraint("CK_ProductVariants_WeightGrams", "[WeightGrams] IS NULL OR [WeightGrams] BETWEEN 1 AND 5000");
+
+                            t.HasCheckConstraint("CK_ProductVariants_WickType", "[WickType] IS NULL OR [WickType] COLLATE Latin1_General_100_BIN2 IN (N'cotton', N'wood')");
                         });
 
                     b.HasData(
@@ -996,7 +1009,9 @@ namespace LUMI_Candle.Migrations
                             Name = "150g - Bấc cotton",
                             Price = 189000m,
                             ProductId = 1,
-                            Stock = 20
+                            Stock = 20,
+                            WeightGrams = 150,
+                            WickType = "cotton"
                         },
                         new
                         {
@@ -1008,7 +1023,9 @@ namespace LUMI_Candle.Migrations
                             Name = "150g - Bấc gỗ",
                             Price = 209000m,
                             ProductId = 1,
-                            Stock = 15
+                            Stock = 15,
+                            WeightGrams = 150,
+                            WickType = "wood"
                         },
                         new
                         {
@@ -1020,7 +1037,9 @@ namespace LUMI_Candle.Migrations
                             Name = "150g - Hũ trắng sữa",
                             Price = 179000m,
                             ProductId = 2,
-                            Stock = 20
+                            Stock = 20,
+                            WeightGrams = 150,
+                            WickType = "cotton"
                         },
                         new
                         {
@@ -1032,7 +1051,9 @@ namespace LUMI_Candle.Migrations
                             Name = "250g - Hũ trắng sữa",
                             Price = 259000m,
                             ProductId = 2,
-                            Stock = 12
+                            Stock = 12,
+                            WeightGrams = 250,
+                            WickType = "cotton"
                         },
                         new
                         {
@@ -1044,7 +1065,9 @@ namespace LUMI_Candle.Migrations
                             Name = "180g - Hũ gốm",
                             Price = 219000m,
                             ProductId = 3,
-                            Stock = 10
+                            Stock = 10,
+                            WeightGrams = 180,
+                            WickType = "cotton"
                         },
                         new
                         {
@@ -1056,7 +1079,9 @@ namespace LUMI_Candle.Migrations
                             Name = "150g - Bấc cotton",
                             Price = 169000m,
                             ProductId = 4,
-                            Stock = 18
+                            Stock = 18,
+                            WeightGrams = 150,
+                            WickType = "cotton"
                         },
                         new
                         {
