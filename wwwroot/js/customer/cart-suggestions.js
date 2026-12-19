@@ -130,7 +130,12 @@ export function createCartSuggestions(root, tokenForm) {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'lumi-suggestion-option';
-            button.textContent = variant.name + ' · ' + formatPrice(variant.price);
+            const label = document.createElement('span');
+            label.textContent = variant.name;
+            const price = document.createElement('strong');
+            price.className = 'lumi-suggestion-option-price';
+            price.textContent = formatPrice(variant.price);
+            button.append(label, price);
             button.setAttribute('aria-pressed', String(variant === card.selected));
             button.addEventListener('click', () => {
                 card.selected = variant;

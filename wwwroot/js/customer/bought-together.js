@@ -28,6 +28,7 @@ if (bundle) {
         else if (wasDisabled) row.check.checked = true;
         row.root.classList.toggle('is-unselected', !row.check.checked);
         if (option) {
+            row.select.title = option.textContent.trim();
             row.image.src = option.dataset.image;
             row.price.textContent = formatPrice(option.dataset.price);
             row.original.textContent = formatPrice(option.dataset.originalPrice);
