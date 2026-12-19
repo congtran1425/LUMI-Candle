@@ -387,6 +387,11 @@ public sealed class AdminController(
             await orderService.TransitionAsync(orderId, OrderStatuses.Cancelled, "Đã hủy bởi Admin.", cancellationToken);
             return NoContent();
         }
+        catch (CheckoutBusyException)
+        {
+            Response.Headers.RetryAfter = "1";
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Hệ thống đang xử lý đơn hàng. Vui lòng thử lại." });
+        }
         catch (KeyNotFoundException)
         {
             return NotFound();
@@ -409,6 +414,11 @@ public sealed class AdminController(
         {
             await orderService.TransitionAsync(orderId, request.NewStatus, request.Note, cancellationToken);
             return NoContent();
+        }
+        catch (CheckoutBusyException)
+        {
+            Response.Headers.RetryAfter = "1";
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Hệ thống đang xử lý đơn hàng. Vui lòng thử lại." });
         }
         catch (KeyNotFoundException)
         {

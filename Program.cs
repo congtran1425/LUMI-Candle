@@ -208,16 +208,23 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 var app = builder.Build();
 
-if (args.Contains(VoucherDemoData.Command, StringComparer.Ordinal))
+var seedVouchers = args.Contains(VoucherDemoData.Command, StringComparer.Ordinal);
+var seedPromotions = args.Contains(PromotionDemoData.Command, StringComparer.Ordinal);
+if (seedVouchers || seedPromotions)
 {
     if (!app.Environment.IsDevelopment())
-        throw new InvalidOperationException("Voucher demo data can only be created in Development.");
+        throw new InvalidOperationException("Commerce demo data can only be created in Development.");
 
     await using var scope = app.Services.CreateAsyncScope();
     var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
-    var count = await VoucherDemoData.SeedAsync(database, clock);
-    Console.WriteLine($"Created {count} demo vouchers.");
+    if (seedVouchers)
+        Console.WriteLine($"Created {await VoucherDemoData.SeedAsync(database, clock)} demo vouchers.");
+    if (seedPromotions)
+    {
+        var adminPromotions = scope.ServiceProvider.GetRequiredService<AdminPromotionService>();
+        Console.WriteLine($"Created {await PromotionDemoData.SeedAsync(database, adminPromotions, clock)} demo promotions.");
+    }
     return;
 }
 

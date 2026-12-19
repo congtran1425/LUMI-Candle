@@ -74,6 +74,7 @@ public sealed partial class VoucherService(ApplicationDbContext db, TimeProvider
                 {
                     VoucherDiscountTypes.Percent => $"{voucher.DiscountValue:0}%",
                     VoucherDiscountTypes.FreeShipping => "Phí giao",
+                    _ when voucher.DiscountValue is >= 1_000m and <= 999_000m && voucher.DiscountValue % 1_000m == 0 => $"{voucher.DiscountValue / 1_000m:0}K",
                     _ => Money(voucher.DiscountValue)
                 },
                 OfferSummary(voucher),

@@ -139,6 +139,29 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     }
 
     [Fact]
+    public async Task Guest_voucher_preview_and_listing_share_the_ip_limit()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var variant = await TestCheckoutVariantAsync(db);
+        var token = ReadAntiforgeryToken(await client.GetStringAsync("/Home/Cart"));
+        var items = new[] { new { variantId = variant.VariantId, quantity = 1 } };
+
+        for (var request = 0; request < 10; request++)
+        {
+            var route = request % 2 == 0 ? "Preview" : "Available";
+            using var response = await PostWithToken(client, "/Home/Vouchers/" + route, token,
+                JsonContent.Create(new { items, code = "NO-SUCH-CODE" }));
+            Assert.Equal(request % 2 == 0 ? HttpStatusCode.Conflict : HttpStatusCode.OK, response.StatusCode);
+        }
+
+        using var limited = await PostWithToken(client, "/Home/Vouchers/Available", token, JsonContent.Create(new { items }));
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+    }
+
+    [Fact]
     public async Task Voucher_checkout_serializes_distinct_orders_and_normalizes_phone_across_account_and_guest()
     {
         using var factory = CreateDatabaseFactory();

@@ -91,7 +91,7 @@ public sealed class VoucherController(
             return DatabaseMoney.IsWholeVnd(quote.Subtotal)
                 ? new VoucherContext(customerId, phone, quote.Subtotal, shipping?.Fee, payment) : null;
         }
-        catch (InsufficientStockException)
+        catch (Exception error) when (error is InsufficientStockException or ArgumentException)
         {
             return null;
         }

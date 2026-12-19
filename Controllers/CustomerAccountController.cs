@@ -49,6 +49,10 @@ public sealed class CustomerAccountController(CustomerOrderQueryService orders, 
         {
             TempData["CustomerOrderMessage"] = "Đơn không còn chờ xác nhận. Liên hệ LUMI nếu cần hỗ trợ.";
         }
+        catch (CheckoutBusyException)
+        {
+            TempData["CustomerOrderMessage"] = "Hệ thống đang xử lý đơn hàng. Vui lòng thử hủy lại sau giây lát.";
+        }
 
         return returnTo == "list"
             ? RedirectToAction(nameof(Orders), new { status, q, page })
