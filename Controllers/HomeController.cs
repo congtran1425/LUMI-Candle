@@ -1,6 +1,7 @@
 using LUMI_Candle.Models;
 using LUMI_Candle.Services;
 using LUMI_Candle.Services.Blog;
+using LUMI_Candle.Services.Catalog;
 using LUMI_Candle.Services.Checkout;
 using LUMI_Candle.Services.Vouchers;
 using LUMI_Candle.Services.Promotions;
@@ -24,6 +25,8 @@ namespace LUMI_Candle.Controllers
         IOrderService orderService,
         IPricingService pricing,
         PromotionShowcase showcase,
+        BestSellerService bestSellers,
+        RecommendationService recommendations,
         DeliveryCatalog deliveryCatalog,
         ZaloPayCheckout zaloPay,
         CheckoutPaymentAccess paymentAccess,
@@ -55,7 +58,48 @@ namespace LUMI_Candle.Controllers
                 return rank < 0 ? int.MaxValue : rank;
             }).Take(FeaturedSkus.Length).ToArray();
             var campaigns = UseDatabaseCatalog ? await showcase.LoadAsync(products, cancellationToken) : [];
-            return View(new HomePageModel(featured, environment.IsDevelopment()) { Campaigns = campaigns });
+            var best = await LoadHomeBestSellersAsync(products, cancellationToken);
+            return View(new HomePageModel(featured, environment.IsDevelopment()) { Campaigns = campaigns, BestSellers = best });
+        }
+
+        private async Task<IReadOnlyList<HomeBestSeller>> LoadHomeBestSellersAsync(
+            IReadOnlyList<CustomerProduct> products, CancellationToken ct)
+        {
+            var available = products.Where(product => product.Variants.Any(variant => variant.IsActive && variant.Stock > 0))
+                .ToDictionary(product => product.Id);
+            if (available.Count == 0) return [];
+
+            IReadOnlyList<BestSellerItem> ranking = [];
+            Dictionary<int, DateTime> created = [];
+            if (UseDatabaseCatalog)
+            {
+                try
+                {
+                    ranking = await bestSellers.GetTopAsync(30, 5, ct);
+                    var ids = available.Keys.ToArray();
+                    created = await dbContext.Products.AsNoTracking().Where(product => ids.Contains(product.ProductId))
+                        .ToDictionaryAsync(product => product.ProductId, product => product.CreatedAt, ct);
+                }
+                catch (System.Data.Common.DbException exception)
+                {
+                    logger.LogWarning(exception, "Unable to load homepage sales ranking.");
+                }
+            }
+
+            var result = ranking.Where(row => available.ContainsKey(row.ProductId))
+                .Select(row => new HomeBestSeller(available[row.ProductId], row.SoldQuantity)).ToList();
+            var seen = result.Select(row => row.Product.Id).ToHashSet();
+            var fallback = available.Values.OrderBy(product =>
+            {
+                var rank = Array.IndexOf(FeaturedSkus, product.Sku);
+                return rank < 0 ? int.MaxValue : rank;
+            }).ThenByDescending(product => created.GetValueOrDefault(product.Id)).ThenByDescending(product => product.Id);
+            foreach (var product in fallback)
+            {
+                if (result.Count == 5) break;
+                if (seen.Add(product.Id)) result.Add(new HomeBestSeller(product, 0));
+            }
+            return result;
         }
 
         public IActionResult Privacy()
@@ -203,13 +247,17 @@ namespace LUMI_Candle.Controllers
             var reviews = UseDatabaseCatalog
                 ? await productReviews.GetPublicAsync(productId, customerId, filter.Rating, filter.WithImages, filter.Sort, filter.Page, cancellationToken)
                 : null;
-            return View(new ProductDetailPageModel(product, reviews, filter));
+            var suggested = UseDatabaseCatalog
+                ? await recommendations.GetProductRecommendationsAsync(productId, cancellationToken)
+                : ProductRecommendations.Empty;
+            return View(new ProductDetailPageModel(product, reviews, filter) { Recommendations = suggested });
         }
 
         [HttpGet]
         public IActionResult Cart()
         {
             ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;
+            ViewData["UseDatabaseCatalog"] = UseDatabaseCatalog;
             return View();
         }
 

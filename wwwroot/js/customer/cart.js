@@ -1,5 +1,6 @@
 import { createPromotionQuote, displayPromotionLine, promotionLineTotal } from './promotion-quote.js';
 import { loadJson } from '../store-api.js';
+import { createCartSuggestions } from './cart-suggestions.js';
 import { createVoucherPicker, renderVoucherTotals } from './voucher-picker.js';
 import { cartLineForVariant, resolveCart, showLineStatus } from './cart-catalog.js';
 import { canRetryCheckout, cartItemKey, cartTotals, formatPrice, lineTotal, readCart, updateCart, watchCart } from './storage.js';
@@ -15,6 +16,8 @@ const checkoutButton = document.getElementById('cart-checkout');
 const notice = document.getElementById('cart-notice');
 const availability = document.getElementById('cart-availability');
 const catalogUrl = items.dataset.catalogUrl;
+const refreshSuggestions = createCartSuggestions(document.getElementById('cart-suggestions'),
+    document.getElementById('cart-promotion-token'));
 const voucherPicker = createVoucherPicker(document.querySelector('[data-voucher-picker]'),
     values => renderVoucherTotals(values, subtotal, total));
 
@@ -145,7 +148,9 @@ async function refreshCatalog() {
         catalog = await loadJson(catalogUrl);
         promotionPrices.reset();
         catalogMessage = '';
-        renderCart(await updateCart(current => resolveCart(current, catalog).cart));
+        const resolved = await updateCart(current => resolveCart(current, catalog).cart);
+        renderCart(resolved);
+        refreshSuggestions?.(resolved, catalog);
     } catch {
         catalogMessage = 'Chưa cập nhật được giá và tồn kho. Vui lòng tải lại trang.';
         renderCart(readCart());

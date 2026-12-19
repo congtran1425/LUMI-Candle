@@ -40,7 +40,7 @@ public sealed class BestSellerService(ApplicationDbContext db, TimeProvider cloc
         // Cache the sales totals only. Stock, visibility and price are read afresh.
         return (await cache.GetOrCreateAsync(("catalog-bestseller", days), async entry =>
         {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(60);
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(days == 30 ? 60 : 10);
             return await Query(days).OrderByDescending(row => row.SoldQuantity)
                 .ThenByDescending(row => row.LastOrderAt)
                 .ThenBy(row => row.ProductId).ToListAsync(ct);

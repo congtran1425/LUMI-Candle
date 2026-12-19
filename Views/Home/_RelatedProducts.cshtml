@@ -1,0 +1,47 @@
+@using LUMI_Candle.Services.Catalog
+@model IReadOnlyList<RecommendedProduct>
+@if (Model.Count >= 2)
+{
+    <section class="lumi-recommendation-section lumi-related" data-related-products aria-labelledby="related-products-title">
+        <header class="lumi-recommendation-heading">
+            <div class="lumi-recommendation-heading-text">
+                <h2 id="related-products-title">Có thể bạn cũng thích</h2>
+                <p>Cùng nhóm hương và mức giá gần giống</p>
+            </div>
+            <div class="lumi-related-controls">
+                <button type="button" class="lumi-related-arrow" data-related-prev aria-label="Xem sản phẩm trước" disabled><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                <button type="button" class="lumi-related-arrow" data-related-next aria-label="Xem sản phẩm tiếp theo"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+            </div>
+        </header>
+        <div class="lumi-related-track" data-related-track tabindex="0" aria-label="Sản phẩm được gợi ý">
+            @foreach (var item in Model)
+            {
+                var product = item.Product;
+                var variant = item.StartingVariant;
+                <article class="lumi-related-card">
+                    <div class="lumi-related-image">
+                        <a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
+                            <img src="@Url.Content(product.ImagePath)" width="360" height="360" alt="@product.Name" loading="lazy" decoding="async" />
+                        </a>
+                        <span class="lumi-recommendation-reason">@item.ReasonText</span>
+                        @if (variant.PromotionPrice?.DiscountPercent is { } percent)
+                        {
+                            <span class="lumi-sale-tag">−@percent%</span>
+                        }
+                        <button type="button" class="lumi-recommend-favorite" data-favorite-product-id="@product.Id" data-favorite-sku="@product.Sku"
+                                data-favorite-name="@product.Name" aria-pressed="false" aria-label="Lưu @product.Name vào Yêu thích"><i class="fa-regular fa-heart" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="lumi-related-body">
+                        <p class="lumi-related-scent">@product.ScentText</p>
+                        <h3><a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">@product.Name</a></h3>
+                        @if (item.Rating is decimal rating)
+                        {
+                            <p class="lumi-related-rating"><i class="fa-solid fa-star" aria-hidden="true"></i> @rating.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))</p>
+                        }
+                        <p class="lumi-related-price"><partial name="_ProductPrice" model="(variant.Price, variant.OriginalPrice, true)" /></p>
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+}

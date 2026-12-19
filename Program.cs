@@ -149,6 +149,7 @@ builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<CatalogTaxonomyService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
 builder.Services.AddScoped<LUMI_Candle.Services.Catalog.BestSellerService>();
+builder.Services.AddScoped<LUMI_Candle.Services.Catalog.RecommendationService>();
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
 builder.Services.AddScoped<CustomerOrderQueryService>();
 builder.Services.AddScoped<AdminCustomerService>();

@@ -1,7 +1,11 @@
 @model ProductDetailPageModel
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
 @{
     var product = Model.Product;
     ViewData["Title"] = product.Name;
+    var imports = new[] { "~/js/store-api.js", "~/js/product-gallery.js", "~/js/customer/storage.js" }
+        .Select(path => Url.Content(path)).ToDictionary(path => path, path => FileVersions.AddFileVersionToPath(Context.Request.PathBase, path));
+    var importMap = new Microsoft.AspNetCore.Components.ImportMapDefinition(imports, null, null);
     var selected = product.Variants.FirstOrDefault(v => v.IsCover) ?? product.Variants[0];
     var gallery = new ProductGallery(product.Name, product.ImagePath,
         product.Variants.Select(v => new VariantPhoto(v.Name, v.ImagePath, v == selected)).ToArray());
@@ -10,12 +14,16 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/catalog.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/recommendations.css" asp-append-version="true" />
     @if (Model.Reviews is not null)
     {
         <link rel="stylesheet" href="~/css/reviews.css" asp-append-version="true" />
     }
 }
 
+@section HeadScripts {
+    <script type="importmap" asp-importmap="@importMap"></script>
+}
 <div class="lumi-customer-page">
     <div class="customer-width customer-content">
         <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
@@ -133,6 +141,8 @@
                 <p id="detail-notice" class="catalog-toast" role="status"></p>
             </div>
         </div>
+        <partial name="_BoughtTogether" model="Model.Recommendations.BoughtTogether" />
+        <partial name="_RelatedProducts" model="Model.Recommendations.Related" />
         @if (Model.Reviews is not null)
         {
             <partial name="~/Views/Home/_ProductReviews.cshtml" model="Model" />
@@ -142,6 +152,7 @@
 
 @section Scripts {
     <script type="module" src="~/js/customer/product-detail.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/customer/bought-together.js" asp-append-version="true"></script>
     @if (Model.Reviews is not null)
     {
         <script type="module" src="~/js/customer/review-form.js" asp-append-version="true"></script>
