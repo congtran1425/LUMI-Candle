@@ -262,6 +262,59 @@ export function cartItemKey(line) {
     return line.variantId ? String(line.variantId) : JSON.stringify([line.sku || line.id || line.name, line.variant]);
 }
 
+
+// Reorder, recommendations and wishlists use the same locked cart update.
+// Quantity is capped against stock including any legacy line already in the cart.
+export async function addManyToCart(requests) {
+    const added = [];
+    const skipped = [];
+    const cart = await updateCart(current => {
+        for (const request of requests) {
+            const stock = Number(request.stock);
+            const quantity = Number(request.quantity ?? 1);
+            const [line] = normalizeCart([{ ...request, quantity }]);
+            if (!line || !Number.isSafeInteger(stock) || stock < 0) {
+                skipped.push({ line: request, quantity, reason: 'Thông tin sản phẩm không hợp lệ.' });
+                continue;
+            }
+            const matches = current.filter(item => cartItemKey(item) === cartItemKey(line) ||
+                (line.variantId && !item.variantId && item.sku && item.sku.toLowerCase() === line.sku.toLowerCase() &&
+                    item.variant.trim().normalize('NFC').toLocaleLowerCase('vi-VN') ===
+                        line.variant.trim().normalize('NFC').toLocaleLowerCase('vi-VN')));
+            const existingQuantity = matches.reduce((total, item) => total + item.quantity, 0);
+            const increment = Math.min(quantity, Math.max(0, stock - existingQuantity));
+            if (increment > 0) {
+                const index = matches.length ? current.indexOf(matches[0]) : current.length;
+                const existingPrice = matches[0]?.previousPrice ?? matches[0]?.price;
+                const next = { ...line, quantity: existingQuantity + increment,
+                    previousPrice: existingPrice && existingPrice !== line.price ? existingPrice : null };
+                for (const match of matches) current.splice(current.indexOf(match), 1);
+                current.splice(index, 0, next);
+                added.push({ ...line, quantity: increment });
+            }
+            if (increment < quantity) {
+                skipped.push({ line, quantity: quantity - increment, reason: stock === 0
+                    ? 'Sản phẩm đã hết hàng.' : 'Số lượng trong giỏ đã đạt tồn kho hiện tại.' });
+            }
+        }
+        return current;
+    });
+    return { cart, added, skipped };
+}
+
+export function undoCartAddition(added) {
+    return updateCart(current => {
+        for (const line of added) {
+            const index = current.findIndex(item => cartItemKey(item) === cartItemKey(line));
+            if (index < 0) continue;
+            const remaining = current[index].quantity - line.quantity;
+            if (remaining > 0) current[index] = { ...current[index], quantity: remaining };
+            else current.splice(index, 1);
+        }
+        return current;
+    });
+}
+
 export function cartTotals(cart) {
     return cart.reduce((totals, line) => {
         totals.quantity += line.quantity;
