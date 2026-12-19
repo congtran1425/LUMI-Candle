@@ -21,8 +21,8 @@
 #catalog-variants .customer-chip[aria-pressed="true"] .lumi-sale-price strong,
 #catalog-variants .customer-chip[aria-pressed="true"] .lumi-sale-price del { color: inherit; }
 .lumi-flash-section, .lumi-season-section { padding: clamp(1.2rem, 4vw, 2.8rem) 0; }
-.lumi-flash-section { background: linear-gradient(110deg, #502522, #763f32); color: #fff4e6; }
-.lumi-season-section { background: #f5e5d6; color: #523025; }
+.lumi-flash-section .lumi-offer-shell { padding: clamp(.7rem, 2vw, 1.35rem); border-radius: 1.15rem; background: linear-gradient(115deg, #6c3a29, #a86e4e); color: #fff4e6; }
+.lumi-season-section { color: #523025; }
 .lumi-offer-shell { width: min(100% - 2rem, 70rem); margin-inline: auto; }
 .lumi-offer-head, .lumi-offer-campaign { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: .35rem 1rem; padding-block: .15rem .65rem; }
 .lumi-offer-head h2, .lumi-offer-campaign h3 { margin: 0; font-family: "Cormorant Garamond", Georgia, serif; font-weight: 700; color: inherit; }
@@ -40,6 +40,7 @@
 .lumi-offer-photo img { width: 100%; height: 100%; object-fit: cover; }
 .lumi-offer-card-copy { display: grid; gap: .25rem; padding: .65rem clamp(.55rem, 1.4vw, .9rem); }
 .lumi-offer-card-copy > small { color: #6e5c52; }
+.lumi-offer-scent { font-size: .64rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .lumi-offer-progress { display: block; width: 100%; height: .38rem; accent-color: #97382b; margin-block: .22rem; }
 .lumi-order-promotion { color: #97382b; font-size: .82rem; }
 .lumi-order-promotion del { color: #77655b; }

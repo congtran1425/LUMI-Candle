@@ -348,14 +348,17 @@ function renderPicker(data) {
         if (!products.has(row.variant.productId)) products.set(row.variant.productId, []);
         products.get(row.variant.productId).push(row);
     }
-    byId('promotion-picker-results').replaceChildren(...[...products.values()].map(entries => {
+    byId('promotion-picker-results').replaceChildren(...[...products.values()].map((entries, index) => {
         const detail = element('details', undefined, 'promotion-picker-item');
-        detail.open = products.size <= 3;
+        detail.open = index < 2;
         const summary = element('summary');
         const selectProduct = element('input');
         selectProduct.type = 'checkbox';
         selectProduct.setAttribute('aria-label', 'Chọn tất cả biến thể của ' + entries[0].variant.productName);
-        summary.append(selectProduct, element('strong', entries[0].variant.productName), ' · ' + entries[0].variant.sku);
+        const product = entries[0].variant;
+        summary.append(selectProduct);
+        if (product.image) summary.append(img(product.image, 'promotion-picker-thumb'));
+        summary.append(element('strong', product.productName), element('small', ' · ' + product.sku));
         detail.append(summary);
         const toggles = [];
         const updateProduct = () => {

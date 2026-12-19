@@ -11,6 +11,7 @@
         <span class="lumi-sale-tag">−@((int)decimal.Round((original - price) / original * 100, MidpointRounding.AwayFromZero))%</span>
     </div>
     <div class="lumi-offer-card-copy">
+        <small class="lumi-offer-scent">@card.Product.ScentGroup</small>
         <strong>@card.Product.Name</strong>
         <small>@card.Variant.Name</small>
         <partial name="_ProductPrice" model="(price, original, false)" />
