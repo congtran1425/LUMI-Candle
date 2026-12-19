@@ -11,6 +11,7 @@
     var isVouchers = controller == "AdminVoucher";
     var isPromotions = controller == "AdminPromotion";
     var isCustomers = controller == "AdminCustomer";
+    var showAdminSession = AdminAccess.RequireAuthentication || User.IsInRole(AdminAccessOptions.Role);
     var navigation = new (string Controller, string Action, string Label, string Icon)[]
     {
         ("Admin", "Analytics", "Thống kê", "fa-chart-line"),
@@ -89,7 +90,7 @@
                         }
                     }
                 </nav>
-                @if (AdminAccess.RequireAuthentication)
+                @if (showAdminSession)
                 {
                     <form class="admin-sidebar-action" asp-controller="Admin" asp-action="Logout" method="post">
                         <button class="admin-nav-link w-100" type="submit">
@@ -115,7 +116,7 @@
                             <h1 class="admin-title mb-1">@ViewData["Title"]</h1>
                             <p class="small text-body-secondary mb-0">Quản trị nội dung và đơn hàng LUMI Candle.</p>
                         </div>
-                        @if (AdminAccess.RequireAuthentication)
+                        @if (showAdminSession)
                         {
                             <p class="admin-user d-none d-sm-flex align-items-center gap-2 rounded-pill small px-3 py-2 mb-0">
                                 <i class="fa-regular fa-circle-user" aria-hidden="true"></i>

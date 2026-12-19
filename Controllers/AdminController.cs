@@ -5,7 +5,6 @@ using LUMI_Candle.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +15,6 @@ namespace LUMI_Candle.Controllers;
 [Authorize(Policy = AccessPolicy)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AdminController(
-    IWebHostEnvironment environment,
     AdminAccessOptions adminAccess,
     IConfiguration configuration,
     IAdminOrderQueryService orderQueries,
@@ -32,24 +30,15 @@ public sealed class AdminController(
 {
     public const string AccessPolicy = AdminAccessOptions.Policy;
 
-    public override void OnActionExecuting(ActionExecutingContext context)
-    {
-        var action = context.ActionDescriptor.RouteValues["action"];
-        if (environment.IsDevelopment() && !adminAccess.RequireAuthentication &&
-            action is (nameof(Login) or nameof(Logout)))
-        {
-            context.Result = RedirectToAction(nameof(Analytics));
-        }
-    }
-
     [AllowAnonymous]
     [HttpGet("Login")]
     public IActionResult Login(string? returnUrl)
     {
-        return View(new AdminLoginModel
-        {
-            ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null
-        });
+        var localReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        if (!adminAccess.RequireAuthentication && localReturnUrl is null)
+            return RedirectToAction(nameof(Analytics));
+
+        return View(new AdminLoginModel { ReturnUrl = localReturnUrl });
     }
 
     [AllowAnonymous]
