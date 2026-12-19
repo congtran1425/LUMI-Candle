@@ -28,8 +28,7 @@
                         {
                             <span class="lumi-sale-tag">−@percent%</span>
                         }
-                        <button type="button" class="lumi-recommend-favorite" data-favorite-product-id="@product.Id" data-favorite-sku="@product.Sku"
-                                data-favorite-name="@product.Name" aria-pressed="false" aria-label="Lưu @product.Name vào Yêu thích"><i class="fa-regular fa-heart" aria-hidden="true"></i></button>
+                        <partial name="_WishlistButton" model='new WishlistButtonModel(product.Id, product.Sku, product.Name, "lumi-recommend-favorite")' />
                     </div>
                     <div class="lumi-related-body">
                         <p class="lumi-related-scent">@product.ScentText</p>
