@@ -22,6 +22,12 @@ public sealed class CustomerCheckoutSubmission
     [StringLength(10)]
     public string? PaymentMethod { get; init; }
 
+    [StringLength(32)]
+    public string? VoucherCode { get; init; }
+
+    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public decimal? ExpectedVoucherDiscount { get; init; }
+
     [Required, StringLength(150, MinimumLength = 2)]
     public string RecipientName { get; init; } = string.Empty;
 

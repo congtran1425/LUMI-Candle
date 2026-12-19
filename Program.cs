@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Threading.RateLimiting;
 using LUMI_Candle.Services.Checkout;
+using LUMI_Candle.Services.Vouchers;
 using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -70,6 +71,20 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("blog-reaction", context => RateLimitPartition.GetFixedWindowLimiter(
         BlogAudienceService.VisitorKey(context, context.User.FindFirstValue(ClaimTypes.NameIdentifier)),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("voucher", context =>
+    {
+        var userId = context.User.IsInRole(CustomerAccountDefaults.Role)
+            ? context.User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+        var key = userId is null
+            ? $"guest:{context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown"}"
+            : $"customer:{userId}";
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = userId is null ? 10 : 20,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    });
     options.AddPolicy("customer-checkout", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -89,6 +104,8 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<VoucherService>();
+builder.Services.AddScoped<AdminVoucherService>();
 builder.Services.AddSingleton<DeliveryCatalog>();
 builder.Services.AddSingleton<CheckoutPaymentAccess>();
 builder.Services.Configure<ZaloPayOptions>(builder.Configuration.GetSection("ZaloPay"));
@@ -180,6 +197,19 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 var app = builder.Build();
+
+if (args.Contains(VoucherDemoData.Command, StringComparer.Ordinal))
+{
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Voucher demo data can only be created in Development.");
+
+    await using var scope = app.Services.CreateAsyncScope();
+    var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var clock = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+    var count = await VoucherDemoData.SeedAsync(database, clock);
+    Console.WriteLine($"Created {count} demo vouchers.");
+    return;
+}
 
 if (args.Contains(AdminAccountProvisioner.ProvisionAdminArgument, StringComparer.Ordinal))
 {

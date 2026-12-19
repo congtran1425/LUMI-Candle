@@ -1,0 +1,172 @@
+@{
+    ViewData["Title"] = "Mã giảm giá";
+    Layout = "_AdminLayout";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-vouchers.css" asp-append-version="true" />
+}
+
+<section id="admin-vouchers" data-url="@Url.Action("Data", "AdminVoucher")" aria-labelledby="vouchers-title">
+    <header class="voucher-admin-heading">
+        <div>
+            <h1 class="admin-title" id="vouchers-title">Mã giảm giá</h1>
+            <p>Tạo voucher, đặt điều kiện, thời hạn, số lượt dùng và theo dõi hiệu quả.</p>
+        </div>
+        @if (User.Identity?.Name is { } adminName)
+        {
+            <span class="voucher-admin-user"><i class="fa-regular fa-circle-user" aria-hidden="true"></i> @adminName</span>
+        }
+    </header>
+
+    <div class="voucher-admin-stats" aria-label="Thống kê mã giảm giá">
+        <article class="admin-card"><i class="fa-solid fa-ticket" aria-hidden="true"></i> Đang chạy <strong data-stat="active">—</strong></article>
+        <article class="admin-card"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Lượt dùng 30 ngày <strong data-stat="recent">—</strong></article>
+        <article class="admin-card"><i class="fa-solid fa-tag" aria-hidden="true"></i> Tổng tiền đã giảm <strong data-stat="discount">—</strong></article>
+        <article class="admin-card"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> Giá trị đơn có voucher <strong data-stat="revenue">—</strong></article>
+    </div>
+
+    <section class="admin-card voucher-admin-list" aria-labelledby="voucher-list-title">
+        <header>
+            <h2 id="voucher-list-title" class="admin-section-title mb-0">Danh sách mã</h2>
+            <button class="lumi-btn-primary" id="voucher-create" type="button">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tạo mã mới
+            </button>
+        </header>
+        <div class="voucher-admin-tabs" role="group" aria-label="Trạng thái mã">
+            <button type="button" data-status="all" aria-pressed="true">Tất cả <span>0</span></button>
+            <button type="button" data-status="active" aria-pressed="false">Đang chạy <span>0</span></button>
+            <button type="button" data-status="scheduled" aria-pressed="false">Sắp diễn ra <span>0</span></button>
+            <button type="button" data-status="ended" aria-pressed="false">Hết hạn / hết lượt <span>0</span></button>
+            <button type="button" data-status="disabled" aria-pressed="false">Đã tắt <span>0</span></button>
+        </div>
+        <form class="voucher-admin-filters" id="voucher-filters" role="search">
+            <input type="search" name="q" maxlength="120" class="form-control" placeholder="Tìm theo mã hoặc tên chương trình…" aria-label="Tìm mã giảm giá" />
+            <select class="form-select" name="type" aria-label="Kiểu giảm giá">
+                <option value="">Mọi loại giảm</option>
+                <option value="percent">Theo phần trăm</option>
+                <option value="fixed">Số tiền cố định</option>
+                <option value="free_shipping">Giảm phí giao</option>
+            </select>
+            <select class="form-select" name="sort" aria-label="Sắp xếp mã">
+                <option value="">Mới tạo</option>
+                <option value="expiry">Sắp hết hạn</option>
+                <option value="used">Dùng nhiều</option>
+            </select>
+        </form>
+        <div class="table-responsive">
+            <table class="table admin-table voucher-admin-table align-middle">
+                <thead>
+                    <tr><th scope="col">Mã</th><th scope="col">Mức giảm</th><th scope="col">Đơn tối thiểu</th>
+                        <th scope="col">Thời hạn</th><th scope="col">Đối tượng</th><th scope="col">Đã dùng</th>
+                        <th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr>
+                </thead>
+                <tbody id="voucher-rows"></tbody>
+            </table>
+        </div>
+        <p class="voucher-admin-result" id="voucher-list-message" role="status">Đang tải mã giảm giá…</p>
+        <footer class="voucher-admin-pagination" id="voucher-pages" hidden>
+            <button type="button" data-page="previous" class="btn btn-outline-secondary">Trang trước</button>
+            <span id="voucher-page-number"></span>
+            <button type="button" data-page="next" class="btn btn-outline-secondary">Trang sau</button>
+        </footer>
+    </section>
+    <p class="voucher-admin-toast" id="voucher-notice" role="status" hidden></p>
+</section>
+
+<template id="voucher-admin-row">
+    <tr>
+        <td><code data-code></code><small data-name></small></td>
+        <td><strong data-discount></strong><small data-cap></small></td>
+        <td data-minimum></td>
+        <td><span data-start></span><small data-end></small></td>
+        <td><span data-audience></span><small data-access></small></td>
+        <td><span data-uses></span><progress max="100" value="0" aria-label="Tỷ lệ lượt dùng"></progress></td>
+        <td><span class="voucher-admin-badge" data-state></span></td>
+        <td>
+            <div class="voucher-admin-actions">
+                <button type="button" data-action="edit" title="Sửa" aria-label="Sửa"><i class="fa-solid fa-pencil" aria-hidden="true"></i></button>
+                <button type="button" data-action="duplicate" title="Nhân bản" aria-label="Nhân bản"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
+                <button type="button" data-action="toggle" title="Bật hoặc tắt" aria-label="Bật hoặc tắt"><i class="fa-solid fa-power-off" aria-hidden="true"></i></button>
+            </div>
+        </td>
+    </tr>
+</template>
+
+<dialog id="voucher-drawer" class="voucher-admin-drawer" aria-labelledby="voucher-edit-title">
+    <form id="voucher-editor">
+        @Html.AntiForgeryToken()
+        <header>
+            <div>
+                <h2 id="voucher-edit-title" class="admin-section-title mb-1">Tạo mã giảm giá</h2>
+                <p>Khách nhập mã này ở giỏ hàng hoặc trang thanh toán.</p>
+            </div>
+            <button type="button" data-close class="voucher-admin-close" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </header>
+        <div class="voucher-editor-body">
+            <p class="voucher-editor-error" role="alert" id="voucher-editor-error" hidden></p>
+            <div class="voucher-editor-grid">
+                <label>Mã voucher <input class="form-control voucher-code-input" name="code" maxlength="32" autocomplete="off" placeholder="LUMI15" required /><small data-error="code"></small></label>
+                <label>Tên chương trình <input class="form-control" name="name" maxlength="120" required /><small data-error="name"></small></label>
+            </div>
+            <fieldset>
+                <legend>Mức giảm</legend>
+                <div class="voucher-type-options">
+                    <label><input name="discountType" value="percent" type="radio" checked /><span>Theo %</span></label>
+                    <label><input name="discountType" value="fixed" type="radio" /><span>Số tiền cố định</span></label>
+                    <label><input name="discountType" value="free_shipping" type="radio" /><span>Giảm phí giao</span></label>
+                </div>
+                <small data-error="discountType"></small>
+                <div class="voucher-editor-grid">
+                    <label><span id="voucher-value-label">Phần trăm giảm</span>
+                        <input class="form-control" name="discountValue" inputmode="numeric" pattern="[0-9]+" value="15" maxlength="18" required />
+                        <small data-error="discountValue"></small>
+                    </label>
+                    <label id="voucher-cap-field">Giảm tối đa (đ)
+                        <input class="form-control" name="maxDiscountAmount" inputmode="numeric" pattern="[0-9]+" maxlength="18" placeholder="Không giới hạn" />
+                        <small data-error="maxDiscountAmount"></small>
+                    </label>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Điều kiện</legend>
+                <div class="voucher-editor-grid">
+                    <label>Đơn tối thiểu (đ)<input class="form-control" name="minOrderSubtotal" inputmode="numeric" pattern="[0-9]+" maxlength="18" value="0" required /><small data-error="minOrderSubtotal"></small></label>
+                    <label>Phạm vi sản phẩm<input class="form-control" value="Tất cả sản phẩm" readonly /></label>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Thời hạn và số lượt</legend>
+                <div class="voucher-editor-grid">
+                    <label>Bắt đầu (giờ Việt Nam)<input class="form-control" name="startsAt" type="datetime-local" required /><small data-error="startsAt"></small></label>
+                    <label>Kết thúc (giờ Việt Nam)<input class="form-control" name="endsAt" type="datetime-local" required /><small data-error="endsAt"></small></label>
+                    <label>Tổng số lượt<input class="form-control" name="usageLimit" type="number" min="1" max="2147483647" placeholder="Không giới hạn" /><small data-error="usageLimit"></small></label>
+                    <label>Mỗi khách tối đa<input class="form-control" name="perCustomerLimit" type="number" min="1" max="2147483647" value="1" required /><small data-error="perCustomerLimit"></small></label>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Đối tượng</legend>
+                <label class="visually-hidden" for="voucher-audience">Đối tượng áp dụng</label>
+                <select id="voucher-audience" name="audience" class="form-select">
+                    <option value="all">Tất cả khách hàng</option>
+                    <option value="new_customer">Khách chưa có đơn hoàn thành</option>
+                    <option value="loyal">Khách thân thiết, từ 2 đơn hoàn thành</option>
+                </select>
+                <small data-error="audience"></small>
+                <label class="voucher-editor-check"><input class="form-check-input" type="checkbox" name="requiresLogin" checked /> Yêu cầu đăng nhập</label>
+                <p class="voucher-editor-help" id="voucher-access-help">Tắt để khách vãng lai dùng mã. Lượt dùng được đếm theo số điện thoại nhận hàng.</p>
+                <p class="voucher-editor-warning" id="voucher-guest-warning" hidden>Hãy đặt tổng số lượt cho mã mở với khách vãng lai.</p>
+                <label class="voucher-editor-check"><input class="form-check-input" type="checkbox" name="isActive" checked /> Bật mã giảm giá</label>
+            </fieldset>
+            <p class="voucher-editor-preview" id="voucher-preview" aria-live="polite"></p>
+        </div>
+        <footer>
+            <button class="btn btn-outline-secondary" type="button" data-close>Hủy</button>
+            <button class="lumi-btn-primary" type="submit">Lưu mã giảm giá</button>
+        </footer>
+    </form>
+</dialog>
+
+@section Scripts {
+    <script type="module" src="~/js/admin/vouchers.js" asp-append-version="true"></script>
+}

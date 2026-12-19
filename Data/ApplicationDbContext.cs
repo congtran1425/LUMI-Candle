@@ -38,6 +38,7 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         ConfigureRelaxArticles(modelBuilder);
         ConfigureBlog(modelBuilder);
         ConfigureProductReviews(modelBuilder);
+        ConfigureVouchers(modelBuilder);
         SeedCatalog(modelBuilder);
     }
 
@@ -160,7 +161,11 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
             table.HasCheckConstraint("CK_Orders_Status", "[Status] IN ('pending', 'processing', 'shipping', 'completed', 'cancelled')");
             table.HasCheckConstraint("CK_Orders_Subtotal_NonNegative", "[Subtotal] >= 0");
             table.HasCheckConstraint("CK_Orders_FeeAndTotal_Together", "([ShippingFee] IS NULL AND [TotalAmount] IS NULL) OR ([ShippingFee] IS NOT NULL AND [TotalAmount] IS NOT NULL)");
-            table.HasCheckConstraint("CK_Orders_TotalAmount_Matches", "[TotalAmount] IS NULL OR ([ShippingFee] >= 0 AND [TotalAmount] = [Subtotal] + [ShippingFee])");
+            table.HasCheckConstraint("CK_Orders_TotalAmount_Matches",
+                "[TotalAmount] IS NULL OR ([ShippingFee] >= 0 AND [TotalAmount] = [Subtotal] + [ShippingFee] - [DiscountAmount])");
+            table.HasCheckConstraint("CK_Orders_VoucherDiscount",
+                "[DiscountAmount] >= 0 AND [DiscountAmount] <= [Subtotal] + ISNULL([ShippingFee], 0) AND " +
+                "([VoucherCode] IS NOT NULL OR [DiscountAmount] = 0)");
         });
         entity.HasKey(x => x.OrderId);
         entity.Property(x => x.OrderCode).HasMaxLength(50).IsRequired();
@@ -182,6 +187,8 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         entity.Property(x => x.Subtotal).HasPrecision(18, 0);
         entity.Property(x => x.ShippingFee).HasPrecision(18, 0);
         entity.Property(x => x.TotalAmount).HasPrecision(18, 0);
+        entity.Property(x => x.VoucherCode).HasMaxLength(32);
+        entity.Property(x => x.DiscountAmount).HasPrecision(18, 0);
         entity.Property(x => x.Note).HasMaxLength(500);
     }
 

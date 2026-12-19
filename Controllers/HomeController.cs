@@ -2,6 +2,7 @@ using LUMI_Candle.Models;
 using LUMI_Candle.Services;
 using LUMI_Candle.Services.Blog;
 using LUMI_Candle.Services.Checkout;
+using LUMI_Candle.Services.Vouchers;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Models.Database;
 using LUMI_Candle.Data;
@@ -367,7 +368,7 @@ namespace LUMI_Candle.Controllers
                     submission.Note,
                     submission.ReplayOnly,
                     User.IsInRole(CustomerAccountDefaults.Role) ? userManager.GetUserId(User) : null,
-                    delivery), cancellationToken);
+                    delivery, submission.VoucherCode, submission.ExpectedVoucherDiscount), cancellationToken);
 
                 string? paymentUrl = null;
                 if (order.PaymentMethod == OrderPaymentMethods.ZaloPay)
@@ -398,6 +399,8 @@ namespace LUMI_Candle.Controllers
                     order.Subtotal,
                     subtotalText = order.Subtotal.ToString("0", CultureInfo.InvariantCulture),
                     order.ShippingFee,
+                    order.VoucherCode,
+                    discountAmount = order.DiscountAmount.ToString("0", CultureInfo.InvariantCulture),
                     order.TotalAmount,
                     totalAmountText = order.TotalAmount?.ToString("0", CultureInfo.InvariantCulture),
                     order.PaymentMethod,
@@ -409,6 +412,10 @@ namespace LUMI_Candle.Controllers
             catch (InsufficientStockException)
             {
                 return Conflict(new { code = "insufficient_stock", message = "Giá hoặc tồn kho của một sản phẩm đã thay đổi. Vui lòng kiểm tra lại giỏ hàng." });
+            }
+            catch (VoucherRejectedException exception)
+            {
+                return Conflict(new { code = exception.Code, message = exception.Message });
             }
             catch (CheckoutPriceChangedException)
             {

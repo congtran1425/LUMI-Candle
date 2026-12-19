@@ -135,7 +135,8 @@ public sealed class CustomerOrderQueryService(ApplicationDbContext db, ProductIm
                 images.ResolveVariant(item.Variant.Product.SKU, item.Variant) ?? images.Resolve(item.Variant.Product.ImagePath)))
                 .ToArray(),
             order.StatusHistories.OrderByDescending(entry => entry.ChangedAt).ThenByDescending(entry => entry.HistoryId)
-                .Select(entry => new CustomerOrderEvent(entry.NewStatus, entry.ChangedAt, EventMessage(entry))).ToArray());
+                .Select(entry => new CustomerOrderEvent(entry.NewStatus, entry.ChangedAt, EventMessage(entry))).ToArray(),
+            order.VoucherCode, order.DiscountAmount);
 
     private static string EventMessage(OrderStatusHistory entry) => entry.NewStatus switch
     {

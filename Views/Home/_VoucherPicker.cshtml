@@ -1,0 +1,47 @@
+<div class="lumi-voucher" data-voucher-picker
+     data-preview-url="@Url.Action("Preview", "Voucher")"
+     data-available-url="@Url.Action("Available", "Voucher")"
+     data-sign-in-url="@Url.Action("SignIn", "Home", new { returnUrl = Context.Request.PathBase + Context.Request.Path })">
+    <button type="button" class="lumi-voucher-trigger" data-voucher-open aria-haspopup="dialog" aria-controls="lumi-voucher-dialog" disabled>
+        <i class="fa-solid fa-ticket" aria-hidden="true"></i>
+        <span>Mã giảm giá</span>
+        <span class="lumi-voucher-trigger-value" data-voucher-label>Chọn hoặc nhập mã</span>
+        <i class="fa-solid fa-angle-right" aria-hidden="true"></i>
+    </button>
+    <p class="lumi-voucher-feedback" data-voucher-feedback role="status" hidden></p>
+    <dialog class="lumi-voucher-dialog" id="lumi-voucher-dialog" aria-labelledby="lumi-voucher-title">
+        <div class="lumi-voucher-dialog-panel">
+            <header>
+                <h2 class="customer-section-title" id="lumi-voucher-title">Chọn mã giảm giá</h2>
+                <button type="button" class="lumi-voucher-close" data-voucher-close aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </header>
+            <form class="lumi-voucher-form" data-voucher-form>
+                @Html.AntiForgeryToken()
+                <label class="visually-hidden" for="lumi-voucher-entry">Nhập mã giảm giá</label>
+                <input class="form-control customer-control" id="lumi-voucher-entry" name="code" maxlength="32" placeholder="Nhập mã giảm giá" autocomplete="off" required aria-describedby="lumi-voucher-error" />
+                <button type="submit" class="customer-button">Áp dụng</button>
+                <p class="lumi-voucher-error" id="lumi-voucher-error" data-voucher-error role="status"></p>
+            </form>
+            <div class="lumi-voucher-results" data-voucher-results aria-live="polite"></div>
+            <footer>
+                <p><span data-voucher-choice>Chưa chọn mã</span><strong data-voucher-saving></strong></p>
+                <button type="button" class="customer-button" data-voucher-confirm>Xác nhận</button>
+            </footer>
+        </div>
+    </dialog>
+</div>
+
+<template id="lumi-voucher-ticket">
+    <article class="lumi-voucher-ticket">
+        <span class="lumi-voucher-stub" data-ticket-badge></span>
+        <div class="lumi-voucher-ticket-copy">
+            <strong data-ticket-name></strong>
+            <span data-ticket-summary></span>
+            <small data-ticket-meta></small>
+            <small class="lumi-voucher-ticket-missing" data-ticket-missing hidden></small>
+            <progress data-ticket-progress value="0" max="100" aria-label="Tiến độ đạt đơn tối thiểu" hidden></progress>
+        </div>
+        <button type="button" class="lumi-voucher-select" data-ticket-select aria-pressed="false"></button>
+        <a class="lumi-voucher-login" data-ticket-login hidden>Đăng nhập</a>
+    </article>
+</template>

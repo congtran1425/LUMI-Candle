@@ -50,7 +50,9 @@ public sealed record AdminOrderDetail(
     IReadOnlyList<AdminOrderHistoryDetail> StatusHistory,
     string? ShippingMethodName = null,
     string? RecipientEmail = null,
-    string? PaymentState = null);
+    string? PaymentState = null,
+    string? VoucherCode = null,
+    decimal DiscountAmount = 0);
 
 public sealed record AdminOrderPage(
     int Page,
@@ -194,6 +196,8 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
                     ? OrderService.ZaloPayOrderCreatedNote : x.Note)).ToArray(),
             order.ShippingMethodName,
             order.RecipientEmail,
-            order.ZaloPayPayment?.State);
+            order.ZaloPayPayment?.State,
+            order.VoucherCode,
+            order.DiscountAmount);
     }
 }

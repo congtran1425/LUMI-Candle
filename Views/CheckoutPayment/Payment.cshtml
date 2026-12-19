@@ -49,6 +49,10 @@
                 <section class="customer-panel customer-panel-soft" aria-labelledby="payment-detail-title">
                     <h2 id="payment-detail-title" class="customer-section-title customer-panel-heading">Thông tin giao dịch</h2>
                     <p class="lumi-payment-amount">@money<span>đ</span></p>
+                    @if (Model.DiscountAmount > 0)
+                    {
+                        <p class="customer-note">Đã giảm @CustomerOrderDisplay.Money(Model.DiscountAmount) với mã @Model.VoucherCode.</p>
+                    }
                     <p class="customer-note">Mã đơn</p>
                     <p class="lumi-payment-code"><strong>@Model.OrderCode</strong></p>
                     <div class="lumi-payment-actions">
@@ -68,6 +72,10 @@
 
             <dl class="lumi-payment-receipt">
                 <div class="lumi-payment-receipt-total"><dt>Giá trị giao dịch</dt><dd>@money<span>đ</span></dd></div>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <div><dt>Giảm giá (@Model.VoucherCode)</dt><dd>−@CustomerOrderDisplay.Money(Model.DiscountAmount)</dd></div>
+                }
                 <div><dt>Phương thức</dt><dd>ZaloPay</dd></div>
                 <div><dt>Mã đơn</dt><dd class="lumi-payment-code">@Model.OrderCode</dd></div>
             </dl>

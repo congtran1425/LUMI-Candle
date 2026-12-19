@@ -289,7 +289,11 @@ function mountDrawer(source, { changed, stale, restoreFocus }) {
     function renderTotals() {
         if (!selected) return;
         const estimatedFee = !feeField.hidden && /^\d{1,18}$/.test(fee.value) ? BigInt(fee.value) : null;
-        const estimate = estimatedFee == null ? null : BigInt(selected.subtotal) + estimatedFee;
+        const discount = BigInt(selected.discountAmount ?? 0);
+        const estimate = estimatedFee == null ? null : BigInt(selected.subtotal) + estimatedFee - discount;
+        byId('order-detail-discount').hidden = discount === 0n;
+        byId('order-detail-voucher').textContent = 'Giảm giá (' + (selected.voucherCode ?? '') + ')';
+        byId('order-detail-discount-value').textContent = '−' + formatPrice(discount);
         byId('order-detail-subtotal').textContent = formatPrice(selected.subtotal);
         byId('order-detail-shipping').textContent = selected.shippingFee != null
             ? formatPrice(selected.shippingFee)

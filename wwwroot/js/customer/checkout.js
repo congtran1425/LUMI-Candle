@@ -1,7 +1,8 @@
 import { loadJson, sendJson } from '../store-api.js';
 import { resolveCart, showLineStatus } from './cart-catalog.js';
+import { createVoucherPicker, renderVoucherTotals } from './voucher-picker.js';
 import { createAddressCombobox } from './checkout-address.js';
-import { canRetryCheckout, cartTotals, formatPrice, isLegacyCheckoutAttempt, lineTotal, placeCartOrder, readCart, saveOrder, updateCart, watchCart } from './storage.js';
+import { canRetryCheckout, cartTotals, checkoutVoucherRetry, formatPrice, isLegacyCheckoutAttempt, lineTotal, placeCartOrder, readCart, saveOrder, updateCart, watchCart } from './storage.js';
 
 const byId = id => document.getElementById(id);
 const checkout = byId('checkout');
@@ -27,6 +28,14 @@ let address;
 let verifiedAddress;
 let step = 'contact';
 let busy = false;
+
+const voucherPicker = createVoucherPicker(document.querySelector('[data-voucher-picker]'), values => {
+    const total = renderVoucherTotals(values, byId('checkout-subtotal'), byId('checkout-total'), true);
+    if (values.shippingFee != null) {
+        const label = chosenPayment() === 'ZALOPAY' ? 'Tiếp tục với ZaloPay' : 'Đặt hàng';
+        byId('checkout-submit').textContent = label + ' · ' + formatPrice(total);
+    }
+});
 
 function showNotice(message, error = false) {
     notice.textContent = message;
@@ -90,6 +99,13 @@ function render(cart) {
         const next = chosenPayment() === 'ZALOPAY' ? 'Tiếp tục với ZaloPay' : 'Đặt hàng';
         byId('checkout-submit').textContent = next + ' · ' + formatPrice(subtotal + shippingFee);
     }
+
+    voucherPicker?.update({
+        items: quote.items, subtotal, shippingFee: hasDelivery ? shippingFee : null,
+        shippingMethodCode: hasDelivery ? chosenShipping().code : null,
+        paymentMethod: hasDelivery ? chosenPayment() : null,
+        phone: hasDelivery ? verifiedAddress?.phone : byId('checkout-phone').value.trim()
+    });
 
     for (const element of byId('checkout-progress').querySelectorAll('li')) {
         if (element.dataset.checkoutStep === (hasDelivery ? '2' : '1')) {
@@ -159,8 +175,11 @@ function displayReceipt(receipt, cartUpdated) {
 async function sendOrder(target, details) {
     const cart = await updateCart(current => resolveCart(current, catalog).cart);
     const quote = resolveCart(cart, catalog);
-    const { receipt, cartUpdated } = await placeCartOrder(cart, details, quote.items,
+    const voucherFields = checkoutVoucherRetry(cart) ??
+        (target === form && voucherPicker ? await voucherPicker.checkoutFields() : {});
+    const { receipt, cartUpdated } = await placeCartOrder(cart, { ...details, ...voucherFields }, quote.items,
         payload => sendJson(target.action, target, payload));
+    if (cartUpdated && receipt.voucherCode) voucherPicker?.clear();
     displayReceipt(receipt, cartUpdated);
 }
 
@@ -186,6 +205,7 @@ async function run(operation) {
         await operation();
     } catch (error) {
         showNotice(error.message, true);
+        if (error.code?.startsWith('voucher_')) voucherPicker?.reject(error);
         if (checkoutOnline && error.status === 409) {
             await refreshCatalog();
         }
@@ -219,6 +239,7 @@ legacyForm.addEventListener('submit', event => {
     }
 });
 
+byId('checkout-phone').addEventListener('blur', () => render(readCart()));
 form.addEventListener('input', () => showNotice(''));
 form.addEventListener('change', () => render(readCart()));
 byId('checkout-edit').addEventListener('click', () => {

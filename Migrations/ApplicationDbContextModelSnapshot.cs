@@ -454,6 +454,10 @@ namespace LUMI_Candle.Migrations
                     b.Property<string>("CustomerUserId")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -522,6 +526,10 @@ namespace LUMI_Candle.Migrations
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<string>("VoucherCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.HasKey("OrderId");
 
                     b.HasIndex("CheckoutRequestId")
@@ -548,7 +556,9 @@ namespace LUMI_Candle.Migrations
 
                             t.HasCheckConstraint("CK_Orders_Subtotal_NonNegative", "[Subtotal] >= 0");
 
-                            t.HasCheckConstraint("CK_Orders_TotalAmount_Matches", "[TotalAmount] IS NULL OR ([ShippingFee] >= 0 AND [TotalAmount] = [Subtotal] + [ShippingFee])");
+                            t.HasCheckConstraint("CK_Orders_TotalAmount_Matches", "[TotalAmount] IS NULL OR ([ShippingFee] >= 0 AND [TotalAmount] = [Subtotal] + [ShippingFee] - [DiscountAmount])");
+
+                            t.HasCheckConstraint("CK_Orders_VoucherDiscount", "[DiscountAmount] >= 0 AND [DiscountAmount] <= [Subtotal] + ISNULL([ShippingFee], 0) AND ([VoucherCode] IS NOT NULL OR [DiscountAmount] = 0)");
                         });
                 });
 
@@ -1244,6 +1254,150 @@ namespace LUMI_Candle.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Voucher", b =>
+                {
+                    b.Property<int>("VoucherId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("VoucherId"));
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DiscountType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<decimal>("DiscountValue")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("MaxDiscountAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("MinOrderSubtotal")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("PerCustomerLimit")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("RequiresLogin")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UsageLimit")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsedCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("VoucherId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "EndsAt");
+
+                    b.ToTable("Vouchers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Vouchers_Dates", "[EndsAt] > [StartsAt]");
+
+                            t.HasCheckConstraint("CK_Vouchers_Discount", "[DiscountType] IN ('percent', 'fixed', 'free_shipping') AND [DiscountValue] >= 0 AND ([DiscountType] <> 'percent' OR [DiscountValue] BETWEEN 1 AND 100) AND ([MaxDiscountAmount] IS NULL OR ([DiscountType] = 'percent' AND [MaxDiscountAmount] >= 0))");
+
+                            t.HasCheckConstraint("CK_Vouchers_LoginForAudience", "[Audience] IN ('all', 'new_customer', 'loyal') AND ([Audience] = 'all' OR [RequiresLogin] = 1)");
+
+                            t.HasCheckConstraint("CK_Vouchers_Usage", "[MinOrderSubtotal] >= 0 AND [PerCustomerLimit] >= 1 AND [UsedCount] >= 0 AND ([UsageLimit] IS NULL OR [UsageLimit] >= 1)");
+                        });
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.VoucherRedemption", b =>
+                {
+                    b.Property<int>("VoucherRedemptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("VoucherRedemptionId"));
+
+                    b.Property<string>("CustomerUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<bool>("IsSandbox")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PhoneNormalized")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("RedeemedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("VoucherId")
+                        .HasColumnType("int");
+
+                    b.HasKey("VoucherRedemptionId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("VoucherId", "IsSandbox", "CustomerUserId")
+                        .HasFilter("[ReleasedAt] IS NULL");
+
+                    b.HasIndex("VoucherId", "IsSandbox", "PhoneNormalized")
+                        .HasFilter("[ReleasedAt] IS NULL");
+
+                    b.ToTable("VoucherRedemptions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_VoucherRedemptions_Discount", "[DiscountAmount] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.ZaloPayPayment", b =>
                 {
                     b.Property<int>("OrderId")
@@ -1756,6 +1910,25 @@ namespace LUMI_Candle.Migrations
                     b.Navigation("BlogCategory");
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.VoucherRedemption", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.Order", "Order")
+                        .WithOne("VoucherRedemption")
+                        .HasForeignKey("LUMI_Candle.Models.Database.VoucherRedemption", "OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Database.Voucher", "Voucher")
+                        .WithMany()
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Voucher");
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.ZaloPayPayment", b =>
                 {
                     b.HasOne("LUMI_Candle.Models.Database.Order", "Order")
@@ -1828,6 +2001,8 @@ namespace LUMI_Candle.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("StatusHistories");
+
+                    b.Navigation("VoucherRedemption");
 
                     b.Navigation("ZaloPayPayment");
                 });

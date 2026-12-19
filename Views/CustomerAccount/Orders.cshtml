@@ -110,7 +110,11 @@
                         <div class="lumi-order-card-footer">
                             <p class="lumi-order-total">
                                 @(order.TotalAmount.HasValue ? "Thành tiền" : "Tạm tính")
-                                <strong>@((order.TotalAmount ?? order.Subtotal).ToString("N0", currency))đ</strong>
+                                <strong>@((order.TotalAmount ?? (order.Subtotal - order.DiscountAmount)).ToString("N0", currency))đ</strong>
+                                @if (order.DiscountAmount > 0)
+                                {
+                                    <small>Giảm @CustomerOrderDisplay.Money(order.DiscountAmount) với mã @order.VoucherCode</small>
+                                }
                             </p>
                             <div class="lumi-account-actions">
                                 @if (order.CanCancel)

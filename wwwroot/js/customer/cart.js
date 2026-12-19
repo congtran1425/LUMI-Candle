@@ -1,4 +1,5 @@
 import { loadJson } from '../store-api.js';
+import { createVoucherPicker, renderVoucherTotals } from './voucher-picker.js';
 import { cartLineForVariant, resolveCart, showLineStatus } from './cart-catalog.js';
 import { canRetryCheckout, cartItemKey, cartTotals, formatPrice, lineTotal, readCart, updateCart, watchCart } from './storage.js';
 
@@ -13,6 +14,9 @@ const checkoutButton = document.getElementById('cart-checkout');
 const notice = document.getElementById('cart-notice');
 const availability = document.getElementById('cart-availability');
 const catalogUrl = items.dataset.catalogUrl;
+const voucherPicker = createVoucherPicker(document.querySelector('[data-voucher-picker]'),
+    values => renderVoucherTotals(values, subtotal, total));
+
 let catalog;
 let catalogMessage = catalogUrl ? 'Đang kiểm tra giá và tồn kho.' : '';
 
@@ -113,6 +117,7 @@ function renderCart(cart) {
     });
 
     items.replaceChildren(...rows);
+    voucherPicker?.update({ items: quote.items, subtotal: totals.subtotal, shippingFee: null });
 }
 
 watchCart(renderCart);

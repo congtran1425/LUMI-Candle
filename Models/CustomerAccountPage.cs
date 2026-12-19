@@ -19,7 +19,7 @@ public sealed record CustomerOrderReceipt(CustomerOrderCard Order, string Recipi
 
 public sealed record CustomerOrderCard(string OrderCode, DateTime OrderDate, string Status, decimal Subtotal,
     decimal? ShippingFee, decimal? TotalAmount, IReadOnlyList<CustomerOrderLine> Items,
-    IReadOnlyList<CustomerOrderEvent> History)
+    IReadOnlyList<CustomerOrderEvent> History, string? VoucherCode = null, decimal DiscountAmount = 0)
 {
     public bool CanCancel => Status == OrderStatuses.Pending;
     public DateTime LastUpdated => History.FirstOrDefault()?.ChangedAt ?? OrderDate;

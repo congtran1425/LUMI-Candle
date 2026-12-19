@@ -1,10 +1,20 @@
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
 @{
+    var useDatabase = ViewData["UseDatabaseCheckout"] is true;
+    var imports = new[] { "~/js/store-api.js", "~/js/customer/storage.js", "~/js/customer/cart-catalog.js", "~/js/customer/voucher-picker.js" }
+        .Select(path => Url.Content(path)).ToDictionary(path => path, path => FileVersions.AddFileVersionToPath(Context.Request.PathBase, path));
+    var importMap = new Microsoft.AspNetCore.Components.ImportMapDefinition(imports, null, null);
     ViewData["Title"] = "Giỏ hàng";
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/voucher.css" asp-append-version="true" />
+}
+
+@section HeadScripts {
+    <script type="importmap" asp-importmap="@importMap"></script>
 }
 
 <div class="lumi-customer-page">
@@ -42,12 +52,17 @@
 
             <aside class="customer-panel customer-panel-soft customer-sticky" aria-labelledby="cart-summary-title">
                 <h2 id="cart-summary-title" class="customer-section-title customer-panel-heading">Tóm tắt đơn hàng</h2>
+                @if (useDatabase)
+                {
+                    <partial name="_VoucherPicker" />
+                }
                 <dl class="customer-order-totals">
                     <div><dt>Tạm tính</dt><dd id="cart-subtotal">0đ</dd></div>
                     <div><dt>Phí vận chuyển</dt><dd>Tính khi đặt hàng</dd></div>
+                    <div class="lumi-voucher-discount" data-voucher-discount hidden><dt data-discount-label></dt><dd data-discount-value></dd></div>
                     <div class="customer-order-total"><dt>Tổng cộng</dt><dd id="cart-total">0đ</dd></div>
                 </dl>
-                <p class="customer-note mb-3">Phí vận chuyển sẽ được xác nhận khi cửa hàng tiếp nhận đơn hàng.</p>
+                <p class="lumi-voucher-saved" data-voucher-saved hidden></p>
                 <form asp-controller="Home" asp-action="Checkout" method="get">
                     <button id="cart-checkout" class="customer-button w-100" type="submit" disabled>Tiến hành đặt hàng</button>
                 </form>

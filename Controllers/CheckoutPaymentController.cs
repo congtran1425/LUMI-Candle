@@ -72,7 +72,7 @@ public sealed class CheckoutPaymentController(
         var canPay = payment.State == ZaloPayPaymentStates.Pending && expiresAt > clock.GetUtcNow().UtcDateTime;
         return new CheckoutPaymentDetails(payment.Order.OrderCode, payment.Order.TotalAmount!.Value, payment.State,
             expiresAt, canPay, canPay && (payment.QrCode is not null || payment.OrderUrl is not null),
-            payment.QrCode is not null, canPay ? payment.OrderUrl : null);
+            payment.QrCode is not null, canPay ? payment.OrderUrl : null, payment.Order.VoucherCode, payment.Order.DiscountAmount);
     }
 
     private IActionResult CallbackResult(int code, string message) =>

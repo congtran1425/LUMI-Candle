@@ -66,7 +66,14 @@
                     @if (order.ShippingFee is decimal fee)
                     {
                         <div><dt>Phí giao hàng</dt><dd>@CustomerOrderDisplay.Money(fee)</dd></div>
-                        <div class="lumi-order-success-total"><dt>Tổng cộng (COD)</dt><dd>@CustomerOrderDisplay.Money(order.TotalAmount ?? order.Subtotal + fee)</dd></div>
+                    }
+                    @if (order.DiscountAmount > 0)
+                    {
+                        <div><dt>Giảm giá (@order.VoucherCode)</dt><dd>−@CustomerOrderDisplay.Money(order.DiscountAmount)</dd></div>
+                    }
+                    @if (order.TotalAmount is decimal total)
+                    {
+                        <div class="lumi-order-success-total"><dt>Tổng cộng (COD)</dt><dd>@CustomerOrderDisplay.Money(total)</dd></div>
                     }
                     else
                     {

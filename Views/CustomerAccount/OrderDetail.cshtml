@@ -124,6 +124,10 @@
                         <dl class="lumi-order-payment">
                             <div><dt>Tạm tính (@order.Items.Sum(item => item.Quantity) sản phẩm)</dt><dd>@order.Subtotal.ToString("N0", currency)đ</dd></div>
                             <div><dt>Phí giao hàng</dt><dd>@(order.ShippingFee.HasValue ? $"{order.ShippingFee.Value.ToString("N0", currency)}đ" : "Báo khi xác nhận")</dd></div>
+                            @if (order.DiscountAmount > 0)
+                            {
+                                <div><dt>Giảm giá (@order.VoucherCode)</dt><dd>−@CustomerOrderDisplay.Money(order.DiscountAmount)</dd></div>
+                            }
                             <div><dt>Phương thức</dt><dd>COD</dd></div>
                             @if (Model.ShippingMethodName is not null)
                             {

@@ -29,6 +29,7 @@ async function requestJson(url, options) {
         const error = new Error(response.status === 413 ? 'Tệp tải lên quá lớn.' : data?.message ?? details ?? data?.detail ?? fallback);
         error.status = response.status;
         error.code = data?.code;
+        error.details = data?.errors;
         error.block = data?.block;
         throw error;
     }
