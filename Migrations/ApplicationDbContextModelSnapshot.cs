@@ -1562,6 +1562,37 @@ namespace LUMI_Candle.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.WishlistItem", b =>
+                {
+                    b.Property<int>("WishlistItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("WishlistItemId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("CustomerUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.HasKey("WishlistItemId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("CustomerUserId", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("WishlistItems", (string)null);
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.ZaloPayPayment", b =>
                 {
                     b.Property<int>("OrderId")
@@ -2134,6 +2165,25 @@ namespace LUMI_Candle.Migrations
                     b.Navigation("Order");
 
                     b.Navigation("Voucher");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.WishlistItem", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", "CustomerUser")
+                        .WithMany()
+                        .HasForeignKey("CustomerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Database.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CustomerUser");
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("LUMI_Candle.Models.Database.ZaloPayPayment", b =>
