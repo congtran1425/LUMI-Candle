@@ -25,7 +25,8 @@ public sealed record CustomerOrderCard(string OrderCode, DateTime OrderDate, str
     public DateTime LastUpdated => History.FirstOrDefault()?.ChangedAt ?? OrderDate;
 }
 
-public sealed record CustomerOrderLine(string ProductName, string VariantName, int Quantity, decimal LineTotal, string? Image);
+public sealed record CustomerOrderLine(string ProductName, string VariantName, int Quantity, decimal LineTotal, string? Image,
+    decimal? OriginalUnitPrice = null, string? PromotionName = null);
 
 public sealed record CustomerOrderEvent(string Status, DateTime ChangedAt, string Message);
 

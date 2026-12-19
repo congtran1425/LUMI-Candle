@@ -24,7 +24,9 @@ public sealed record AdminOrderItemDetail(
     string VariantName,
     decimal UnitPrice,
     int Quantity,
-    decimal LineTotal);
+    decimal LineTotal,
+    decimal? OriginalUnitPrice = null,
+    string? PromotionName = null);
 
 public sealed record AdminOrderHistoryDetail(
     string? OldStatus,
@@ -52,7 +54,13 @@ public sealed record AdminOrderDetail(
     string? RecipientEmail = null,
     string? PaymentState = null,
     string? VoucherCode = null,
-    decimal DiscountAmount = 0);
+    decimal DiscountAmount = 0)
+{
+    public string DiscountAmountText => DiscountAmount.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string SubtotalText => Subtotal.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string? ShippingFeeText => ShippingFee?.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string? TotalAmountText => TotalAmount?.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+}
 
 public sealed record AdminOrderPage(
     int Page,
@@ -188,7 +196,9 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
                 x.VariantNameSnapshot,
                 x.UnitPrice,
                 x.Quantity,
-                x.LineTotal)).ToArray(),
+                x.LineTotal,
+                x.OriginalUnitPrice,
+                x.PromotionNameSnapshot)).ToArray(),
             order.StatusHistories.OrderBy(x => x.ChangedAt).ThenBy(x => x.HistoryId).Select(x => new AdminOrderHistoryDetail(
                 x.OldStatus,
                 x.NewStatus,

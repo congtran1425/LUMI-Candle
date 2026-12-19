@@ -26,7 +26,12 @@
 
         <div class="catalog-detail" id="catalog-detail" data-product-id="@product.Id"
              data-product-sku="@product.Sku" data-product-name="@product.Name">
-            <partial name="_ProductGallery" model="gallery" />
+            <div class="lumi-detail-gallery">
+                <partial name="_ProductGallery" model="gallery" />
+                <span class="lumi-sale-tag" id="detail-image-discount" hidden="@(selected.Price == selected.OriginalPrice)">
+                    −@(selected.PromotionPrice?.DiscountPercent)%
+                </span>
+            </div>
             <div>
                 <div class="catalog-detail-meta">
                     <span class="catalog-tag">@product.ScentText</span>
@@ -52,7 +57,22 @@
                         <span class="review-muted">Đã bán @stats.Sold</span>
                     </div>
                 }
-                <p id="detail-price" class="catalog-detail-price" aria-live="polite">@CustomerCatalog.FormatPrice(selected.Price)</p>
+                <div id="detail-flash" class="lumi-detail-flash" hidden="@(selected.PromotionPrice?.PromotionKind != "flash")">
+                    <span><i class="fa-solid fa-bolt" aria-hidden="true"></i> <strong data-flash-title>@selected.PromotionPrice?.PromotionName</strong></span>
+                    <span data-flash-quota></span>
+                    <time data-flash-time></time>
+                </div>
+                <div class="catalog-detail-price lumi-detail-price" aria-live="polite">
+                    <strong id="detail-price">@CustomerCatalog.FormatPrice(selected.Price)</strong>
+                    <del id="detail-original-price" hidden="@(selected.Price == selected.OriginalPrice)">@CustomerCatalog.FormatPrice(selected.OriginalPrice)</del>
+                    <span class="lumi-sale-pill" id="detail-discount" hidden="@(selected.Price == selected.OriginalPrice)">
+                        −@(selected.PromotionPrice?.DiscountPercent)%
+                    </span>
+                </div>
+                <p class="lumi-promotion-saving" id="detail-saving" hidden="@(selected.Price == selected.OriginalPrice)">
+                    Tiết kiệm @CustomerCatalog.FormatPrice(selected.OriginalPrice - selected.Price) so với giá gốc.
+                </p>
+                <p id="detail-promotion-limit" class="customer-note" hidden="@(selected.PromotionPrice?.PerCustomerLimit is null)"></p>
                 @if (selected.Id > 0)
                 {
                     <p id="detail-stock" class="customer-note" aria-live="polite">Tồn kho: @selected.Stock</p>
@@ -75,8 +95,17 @@
                         {
                             <button type="button" class="customer-chip" data-variant-id="@variant.Id" data-variant="@variant.Name"
                                     data-price="@variant.Price.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" data-stock="@variant.Stock"
+                                    data-original-price="@variant.OriginalPrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture)"
+                                    data-promotion-kind="@variant.PromotionPrice?.PromotionKind"
+                                    data-promotion-name="@variant.PromotionPrice?.PromotionName"
+                                    data-discount="@variant.PromotionPrice?.DiscountPercent"
+                                    data-quota="@variant.PromotionPrice?.QuantityLimit"
+                                    data-remaining="@variant.PromotionPrice?.RemainingQuantity"
+                                    data-customer-limit="@variant.PromotionPrice?.PerCustomerLimit"
+                                    data-promotion-ends="@(variant.PromotionPrice?.EndsAt is DateTime ends ? DateTime.SpecifyKind(ends, DateTimeKind.Utc).ToString("O") : null)"
                                     aria-pressed="@(variant == selected ? "true" : "false")" disabled="@(!variant.IsActive)">
-                                @variant.Name@(variant.Stock == 0 ? " · Hết hàng" : "")
+                                <span>@variant.Name@(variant.Stock == 0 ? " · Hết hàng" : "")</span>
+                                <small><partial name="_ProductPrice" model="(variant.Price, variant.OriginalPrice, false)" /></small>
                             </button>
                         }
                     </div>

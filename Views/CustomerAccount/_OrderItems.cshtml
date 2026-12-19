@@ -25,6 +25,10 @@
                         <span class="lumi-order-mobile-only"> · +@(Model.Count - 1) sản phẩm</span>
                     }
                 </p>
+                @if (item.PromotionName is not null && item.OriginalUnitPrice is decimal original)
+                {
+                    <small class="lumi-order-promotion"><del>@CustomerCatalog.FormatPrice(original)</del> · @item.PromotionName</small>
+                }
             </div>
             <span class="lumi-order-item-price">@item.LineTotal.ToString("N0", currency)đ</span>
         </li>

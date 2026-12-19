@@ -64,6 +64,7 @@
                         <article class="catalog-card">
                             <a class="catalog-card-link" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
                                 <div class="catalog-image">
+                                    <partial name="_ProductSaleTag" model="product.StartingVariant" />
                                     <img src="@Url.Content(product.ImagePath)" alt="@product.Name" width="576" height="576" loading="lazy" />
                                 </div>
                                 <p class="catalog-scent">
@@ -74,7 +75,7 @@
                                     }
                                 </p>
                                 <h3 class="catalog-name">@product.Name</h3>
-                                <p class="catalog-price">Từ @CustomerCatalog.FormatPrice(product.BasePrice)</p>
+                                <p class="catalog-price"><partial name="_ProductPrice" model="(product.BasePrice, product.StartingVariant.OriginalPrice, true)" /></p>
                             </a>
                         </article>
                     }

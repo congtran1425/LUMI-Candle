@@ -157,10 +157,6 @@ export function createVoucherPicker(root, updateTotals) {
         render();
     }
 
-    function updateSubtotal(subtotal) {
-        if (context) update({ ...context.request, subtotal, shippingFee: context.shippingFee });
-    }
-
     function renderDraft() {
         dialog.querySelector('[data-voucher-choice]').textContent = draft ? 'Đã chọn ' + draft.code : 'Chưa chọn mã';
         dialog.querySelector('[data-voucher-saving]').textContent = draft
@@ -312,7 +308,6 @@ export function createVoucherPicker(root, updateTotals) {
 
     return {
         update,
-        updateSubtotal,
         async checkoutFields() {
             if (!selected) return {};
             const data = verified ?? await refreshSelected();

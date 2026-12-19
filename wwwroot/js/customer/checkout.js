@@ -1,3 +1,4 @@
+import { createPromotionQuote, displayPromotionLine, promotionLineTotal } from './promotion-quote.js';
 import { loadJson, sendJson } from '../store-api.js';
 import { resolveCart, showLineStatus } from './cart-catalog.js';
 import { createVoucherPicker, renderVoucherTotals } from './voucher-picker.js';
@@ -28,6 +29,9 @@ let address;
 let verifiedAddress;
 let step = 'contact';
 let busy = false;
+const promotionPrices = createPromotionQuote(checkout.dataset.promotionUrl, form, () => render(readCart()));
+let visiblePromotion;
+let quotePhone = '';
 
 const voucherPicker = createVoucherPicker(document.querySelector('[data-voucher-picker]'), values => {
     const total = renderVoucherTotals(values, byId('checkout-subtotal'), byId('checkout-total'), true);
@@ -53,6 +57,8 @@ function chosenPayment() {
 
 function render(cart) {
     const quote = resolveCart(cart, catalog);
+    const promoItems = quote.rows.some(row => row.promotion) ? quote.items : null;
+    visiblePromotion = promotionPrices.quote(promoItems, step === 'delivery' ? verifiedAddress?.phone : quotePhone);
     items.replaceChildren(...quote.rows.map(entry => {
         const { line } = entry;
         const row = template.cloneNode(true);
@@ -64,12 +70,19 @@ function render(cart) {
         }
         row.querySelector('[data-line-name]').textContent = line.name;
         row.querySelector('[data-line-details]').textContent = [line.variant, '× ' + line.quantity].filter(Boolean).join(' · ');
-        row.querySelector('[data-line-total]').textContent = formatPrice(lineTotal(line));
+        const pricedLines = visiblePromotion?.byVariant?.get(line.variantId);
+        const linePromo = row.querySelector('[data-line-promotion]');
+        linePromo.hidden = !pricedLines?.some(item => item.promotionId);
+        if (!linePromo.hidden) displayPromotionLine(linePromo, pricedLines, line.price);
+        row.querySelector('[data-line-total]').textContent = formatPrice(promotionLineTotal(pricedLines) ?? lineTotal(line));
         showLineStatus(row.querySelector('[data-line-status]'), entry);
         return row;
     }));
 
-    const subtotal = cartTotals(quote.cart).subtotal;
+    const subtotal = visiblePromotion?.subtotal ?? cartTotals(quote.cart).subtotal;
+    const saving = byId('checkout-promotion-saving');
+    saving.hidden = !(visiblePromotion?.savings > 0n);
+    if (!saving.hidden) saving.querySelector('dd').textContent = formatPrice(visiblePromotion.savings);
     const hasDelivery = step === 'delivery';
     const shippingFee = hasDelivery ? BigInt(chosenShipping().fee) : 0n;
     byId('checkout-subtotal').textContent = formatPrice(subtotal);
@@ -89,11 +102,11 @@ function render(cart) {
     legacyForm.hidden = !recovering;
 
     contactFields.disabled = disabled || step !== 'contact' || recovering;
-    deliveryFields.disabled = disabled || !hasDelivery || recovering;
+    deliveryFields.disabled = disabled || !hasDelivery || recovering || Boolean(!retry && (visiblePromotion?.loading || visiblePromotion?.error));
     byId('checkout-legacy-fields').disabled = disabled || !recovering;
     byId('checkout-continue').disabled = !addressesLoaded || disabled;
     byId('checkout-review-cart').hidden = !unavailable || !cart.length;
-    byId('checkout-availability').textContent = !cart.length ? '' : catalogMessage || addressMessage ||
+    byId('checkout-availability').textContent = !cart.length ? '' : catalogMessage || addressMessage || visiblePromotion?.error?.message ||
         (unavailable ? 'Có sản phẩm cần điều chỉnh trước khi đặt hàng.' : '');
     if (hasDelivery) {
         const next = chosenPayment() === 'ZALOPAY' ? 'Tiếp tục với ZaloPay' : 'Đặt hàng';
@@ -104,7 +117,7 @@ function render(cart) {
         items: quote.items, subtotal, shippingFee: hasDelivery ? shippingFee : null,
         shippingMethodCode: hasDelivery ? chosenShipping().code : null,
         paymentMethod: hasDelivery ? chosenPayment() : null,
-        phone: hasDelivery ? verifiedAddress?.phone : byId('checkout-phone').value.trim()
+        phone: hasDelivery ? verifiedAddress?.phone : quotePhone
     });
 
     for (const element of byId('checkout-progress').querySelectorAll('li')) {
@@ -126,6 +139,7 @@ function goTo(next) {
 async function refreshCatalog() {
     try {
         catalog = await loadJson(checkout.dataset.catalogUrl);
+        promotionPrices.reset();
         catalogMessage = '';
         render(await updateCart(current => resolveCart(current, catalog).cart));
     } catch {
@@ -175,9 +189,19 @@ function displayReceipt(receipt, cartUpdated) {
 async function sendOrder(target, details) {
     const cart = await updateCart(current => resolveCart(current, catalog).cart);
     const quote = resolveCart(cart, catalog);
-    const voucherFields = checkoutVoucherRetry(cart) ??
-        (target === form && voucherPicker ? await voucherPicker.checkoutFields() : {});
-    const { receipt, cartUpdated } = await placeCartOrder(cart, { ...details, ...voucherFields }, quote.items,
+    const pending = checkoutVoucherRetry(cart);
+    const promo = visiblePromotion;
+    if (pending === null && (promo?.loading || promo?.error)) {
+        throw new Error('Vui lòng đợi cập nhật giá sản phẩm trước khi đặt hàng.');
+    }
+    const pricedItems = quote.items?.map(item => {
+        const allocation = promo?.byVariant?.get(item.variantId);
+        return allocation?.length ? { ...item, expectedUnitPrice: allocation[0].unitPrice } : item;
+    });
+    const voucherFields = pending ?? (target === form && voucherPicker ? await voucherPicker.checkoutFields() : {});
+    const checkoutDetails = { ...details, ...voucherFields };
+    if (promo?.subtotal != null) checkoutDetails.expectedMerchandiseSubtotal = String(promo.subtotal);
+    const { receipt, cartUpdated } = await placeCartOrder(cart, checkoutDetails, pricedItems,
         payload => sendJson(target.action, target, payload));
     if (cartUpdated && receipt.voucherCode) voucherPicker?.clear();
     displayReceipt(receipt, cartUpdated);
@@ -239,14 +263,21 @@ legacyForm.addEventListener('submit', event => {
     }
 });
 
-byId('checkout-phone').addEventListener('blur', () => render(readCart()));
 form.addEventListener('input', () => showNotice(''));
 form.addEventListener('change', () => render(readCart()));
 byId('checkout-edit').addEventListener('click', () => {
     if (!busy) {
         showNotice('');
+        verifiedAddress = undefined;
         goTo('contact');
     }
+});
+
+byId('checkout-phone').addEventListener('blur', event => {
+    const value = event.target.value.trim();
+    if (value === quotePhone) return;
+    quotePhone = value;
+    render(readCart());
 });
 
 watchCart(render);

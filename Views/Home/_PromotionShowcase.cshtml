@@ -1,0 +1,67 @@
+@using LUMI_Candle.Services.Promotions
+@model IReadOnlyList<PromotionDisplayCampaign>
+@{
+    var flash = Model.Where(campaign => campaign.Kind == "flash").ToArray();
+    var seasons = Model.Where(campaign => campaign.Kind == "seasonal").ToArray();
+}
+@if (flash.Length > 0)
+{
+    <section class="lumi-flash-section" aria-labelledby="lumi-flash-heading">
+        <div class="lumi-offer-shell">
+            <div class="lumi-offer-head">
+                <h2 id="lumi-flash-heading"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Flash Sale</h2>
+            </div>
+            @if (flash.Length > 1)
+            {
+                <div class="lumi-flash-times" aria-label="Khung giờ ưu đãi">
+                    @for (var index = 0; index < flash.Length; index++)
+                    {
+                        var campaign = flash[index];
+                        var inVietnam = campaign.StartsAt.AddHours(7);
+                        <button type="button" class="lumi-flash-time" aria-pressed="@(index == 0 ? "true" : "false")"
+                                aria-controls="lumi-campaign-@campaign.Id">
+                            <strong>@inVietnam.ToString("dd/MM · HH:mm")</strong>
+                            <span>@(campaign.Upcoming ? "Sắp diễn ra" : "Đang diễn ra")</span>
+                        </button>
+                    }
+                </div>
+            }
+            @for (var index = 0; index < flash.Length; index++)
+            {
+                var campaign = flash[index];
+                <div id="lumi-campaign-@campaign.Id" data-flash-campaign hidden="@(index > 0)">
+                    <div class="lumi-offer-campaign">
+                        <h3>@campaign.Name</h3>
+                        <span>@(campaign.Upcoming ? "Bắt đầu sau" : "Kết thúc sau") <time data-offer-until="@((campaign.Upcoming ? campaign.StartsAt : campaign.EndsAt).ToString("O"))"></time></span>
+                    </div>
+                    <div class="lumi-offer-grid">
+                        @foreach (var card in campaign.Products)
+                        {
+                            <partial name="_PromotionShowcaseCard" model="(card, !campaign.Upcoming)" />
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
+@foreach (var campaign in seasons)
+{
+    <section class="lumi-season-section" aria-labelledby="lumi-season-@campaign.Id">
+        <div class="lumi-offer-shell">
+            <div class="lumi-offer-head">
+                <div>
+                    <span class="lumi-offer-season-label">Ưu đãi theo mùa</span>
+                    <h2 id="lumi-season-@campaign.Id">@campaign.Name</h2>
+                </div>
+                <span>@campaign.StartsAt.AddHours(7).ToString("dd/MM") – @campaign.EndsAt.AddHours(7).ToString("dd/MM")</span>
+            </div>
+            <div class="lumi-offer-grid">
+                @foreach (var card in campaign.Products)
+                {
+                    <partial name="_PromotionShowcaseCard" model="(card, false)" />
+                }
+            </div>
+        </div>
+    </section>
+}

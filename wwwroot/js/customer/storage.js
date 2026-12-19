@@ -156,7 +156,8 @@ export function placeCartOrder(cart, contact, items, submit) {
             throw new Error('Giỏ hàng vừa thay đổi. Vui lòng kiểm tra lại trước khi đặt.');
         }
 
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([signature, contact])));
+        const { expectedMerchandiseSubtotal, ...requestContact } = contact;
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([signature, requestContact])));
         const fingerprint = Array.from(new Uint8Array(digest)).join(',');
         const pending = state.checkoutAttempt?.signature === signature ? state.checkoutAttempt : null;
         const differentContact = pending && pending.fingerprint !== fingerprint;
@@ -172,6 +173,7 @@ export function placeCartOrder(cart, contact, items, submit) {
             fingerprint,
             items: priorId ? cart.map(line => ({ variantId: line.variantId, quantity: line.quantity })) : items,
             replayOnly: Boolean(priorId),
+            expectedMerchandiseSubtotal: priorId ? undefined : expectedMerchandiseSubtotal,
             version: contact.delivery ? 2 : undefined,
             voucher: contact.voucherCode ? { voucherCode: contact.voucherCode, expectedVoucherDiscount: contact.expectedVoucherDiscount } : undefined
         };
@@ -184,12 +186,14 @@ export function placeCartOrder(cart, contact, items, submit) {
         try {
             // The single address field can reproduce the same address with a different JSON shape.
             // On a mismatch, the server may recover the existing order but must not create one.
-            receipt = await submit({ ...contact, voucherCode: attempt.voucher?.voucherCode,
-                expectedVoucherDiscount: attempt.voucher?.expectedVoucherDiscount,
-                checkoutRequestId: attempt.id, items: attempt.items, replayOnly: Boolean(differentContact || attempt.replayOnly) });
+            receipt = await submit({ ...requestContact, checkoutRequestId: attempt.id, items: attempt.items,
+                voucherCode: attempt.voucher?.voucherCode, expectedVoucherDiscount: attempt.voucher?.expectedVoucherDiscount,
+                expectedMerchandiseSubtotal: attempt.expectedMerchandiseSubtotal,
+                replayOnly: Boolean(differentContact || attempt.replayOnly) });
         } catch (error) {
             const latest = readState();
-            const rejected = error.status === 400 || (error.status === 409 && error.code !== 'checkout_request_conflict');
+            const rejected = error.status === 400 || (error.status === 409 && error.code !== 'checkout_request_conflict') ||
+                (error.status === 403 && error.code === 'customer_locked');
             if (rejected && latest.checkoutAttempt?.id === attempt.id) {
                 localStorage.setItem(storageKey, JSON.stringify({ ...latest, checkoutAttempt: null }));
             }

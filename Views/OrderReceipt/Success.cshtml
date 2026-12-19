@@ -56,6 +56,10 @@
                             <div>
                                 <strong>@item.ProductName</strong>
                                 <span class="customer-note">@item.VariantName · ×@item.Quantity</span>
+                                @if (item.PromotionName is not null && item.OriginalUnitPrice is decimal original)
+                                {
+                                    <small class="lumi-order-promotion"><del>@CustomerCatalog.FormatPrice(original)</del> · @item.PromotionName</small>
+                                }
                             </div>
                             <span>@CustomerOrderDisplay.Money(item.LineTotal)</span>
                         </li>

@@ -1,0 +1,9 @@
+@model CustomerVariant
+@if (Model.PromotionPrice?.DiscountPercent is int percent)
+{
+    <span class="lumi-sale-tag">−@percent%</span>
+    @if (Model.PromotionPrice.PromotionKind == "seasonal")
+    {
+        <span class="lumi-sale-season" title="@Model.PromotionPrice.PromotionName">@Model.PromotionPrice.PromotionName</span>
+    }
+}

@@ -1,3 +1,4 @@
+import { createPromotionQuote, displayPromotionLine, promotionLineTotal } from './promotion-quote.js';
 import { loadJson } from '../store-api.js';
 import { createVoucherPicker, renderVoucherTotals } from './voucher-picker.js';
 import { cartLineForVariant, resolveCart, showLineStatus } from './cart-catalog.js';
@@ -18,6 +19,8 @@ const voucherPicker = createVoucherPicker(document.querySelector('[data-voucher-
     values => renderVoucherTotals(values, subtotal, total));
 
 let catalog;
+const promotionPrices = createPromotionQuote(items.dataset.promotionUrl, document.getElementById('cart-promotion-token'),
+    () => renderCart(readCart()));
 let catalogMessage = catalogUrl ? 'Đang kiểm tra giá và tồn kho.' : '';
 
 async function changeItem(key, change, action, focusSelector) {
@@ -55,13 +58,18 @@ function renderCart(cart) {
     const totals = cartTotals(quote.cart);
     const empty = cart.length === 0;
     count.textContent = `${totals.quantity} sản phẩm`;
-    subtotal.textContent = formatPrice(totals.subtotal);
+    const promotion = promotionPrices.quote(quote.rows.some(row => row.promotion) ? quote.items : null);
+    const pricedSubtotal = promotion?.subtotal ?? totals.subtotal;
+    subtotal.textContent = formatPrice(pricedSubtotal);
+    const saving = document.getElementById('cart-promotion-saving');
+    saving.hidden = !(promotion?.savings > 0n);
+    if (!saving.hidden) saving.querySelector('dd').textContent = formatPrice(promotion.savings);
     total.textContent = subtotal.textContent;
     emptyState.hidden = !empty;
     continueShopping.hidden = empty;
     const retry = canRetryCheckout(cart);
     checkoutButton.disabled = empty || Boolean(catalogUrl && !quote.items && !retry);
-    availability.textContent = empty ? '' : catalogMessage ||
+    availability.textContent = empty ? '' : catalogMessage || promotion?.error?.message ||
         (catalogUrl && !quote.items && !retry ? 'Vui lòng xử lý các dòng cần điều chỉnh trước khi đặt hàng.' : '');
 
     const rows = quote.rows.map(entry => {
@@ -77,9 +85,10 @@ function renderCart(cart) {
         }
         row.querySelector('h3').textContent = line.name;
         row.querySelector('[data-line-variant]').textContent = line.variant;
-        row.querySelector('[data-line-price]').textContent = `${formatPrice(line.price)} / sản phẩm`;
+        const pricedLines = promotion?.byVariant?.get(line.variantId);
+        displayPromotionLine(row.querySelector('[data-line-price]'), pricedLines, line.price, ' / sản phẩm');
         row.querySelector('output').value = line.quantity;
-        row.querySelector('[data-line-total]').textContent = formatPrice(lineTotal(line));
+        row.querySelector('[data-line-total]').textContent = formatPrice(promotionLineTotal(pricedLines) ?? lineTotal(line));
         showLineStatus(row.querySelector('[data-line-status]'), entry);
 
         const replacement = row.querySelector('[data-replacement]');
@@ -117,7 +126,7 @@ function renderCart(cart) {
     });
 
     items.replaceChildren(...rows);
-    voucherPicker?.update({ items: quote.items, subtotal: totals.subtotal, shippingFee: null });
+    voucherPicker?.update({ items: quote.items, subtotal: pricedSubtotal, shippingFee: null });
 }
 
 watchCart(renderCart);
@@ -134,6 +143,7 @@ if (catalogUrl) {
 async function refreshCatalog() {
     try {
         catalog = await loadJson(catalogUrl);
+        promotionPrices.reset();
         catalogMessage = '';
         renderCart(await updateCart(current => resolveCart(current, catalog).cart));
     } catch {

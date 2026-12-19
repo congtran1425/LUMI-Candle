@@ -1,0 +1,13 @@
+@model (decimal Price, decimal OriginalPrice, bool From)
+<span class="lumi-sale-price @(Model.Price < Model.OriginalPrice ? "is-discounted" : null)">
+    @if (Model.From)
+    {
+        <span>Từ</span>
+    }
+    <strong>@CustomerCatalog.FormatPrice(Model.Price)</strong>
+    @if (Model.Price < Model.OriginalPrice)
+    {
+        <del>@CustomerCatalog.FormatPrice(Model.OriginalPrice)</del>
+        <span class="lumi-sale-pill">−@((int)decimal.Round((Model.OriginalPrice - Model.Price) / Model.OriginalPrice * 100, MidpointRounding.AwayFromZero))%</span>
+    }
+</span>

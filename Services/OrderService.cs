@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using LUMI_Candle.Services.Checkout;
 using LUMI_Candle.Services.Vouchers;
+using LUMI_Candle.Services.Promotions;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
 using Microsoft.Data.SqlClient;
@@ -22,6 +23,7 @@ public sealed record CheckoutOrderRequest(
     bool ReplayOnly = false,
     string? CustomerUserId = null,
     CheckoutDelivery? Delivery = null,
+    decimal? ExpectedMerchandiseSubtotal = null,
     string? VoucherCode = null,
     decimal? ExpectedVoucherDiscount = null);
 
@@ -43,12 +45,13 @@ public sealed class CheckoutPriceChangedException : InvalidOperationException;
 public sealed class CheckoutReplayNotFoundException : InvalidOperationException;
 public sealed class CustomerCheckoutLockedException : InvalidOperationException;
 
-public sealed class OrderService(ApplicationDbContext db, VoucherService? vouchers = null) : IOrderService
+public sealed class OrderService(ApplicationDbContext db, IPricingService? pricingService = null, VoucherService? vouchers = null) : IOrderService
 {
     internal const string ZaloPayOrderCreatedNote = "Đơn ZaloPay được tạo, không giữ tồn kho và không giao hàng.";
     internal const string CustomerCancelledNote = "Khách hủy đơn.";
 
     private VoucherService Vouchers => vouchers ?? new VoucherService(db, TimeProvider.System);
+    private readonly IPricingService pricing = pricingService ?? new PricingService(db);
 
     public Task<Order> CreateCodOrderAsync(CheckoutOrderRequest request, CancellationToken cancellationToken = default) =>
         CreateOrderAsync(request, cancellationToken);
@@ -74,6 +77,8 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
         if (request.ReplayOnly)
             throw new CheckoutReplayNotFoundException();
 
+        await PricingService.LockAsync(db, cancellationToken);
+
         var variants = await db.ProductVariants.AsNoTracking()
             .Where(x => quantities.Keys.Contains(x.VariantId) && x.IsActive && x.Product.IsActive && x.Product.Category.IsActive)
             .Select(x => new
@@ -93,10 +98,17 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
             throw new InsufficientStockException(missingId);
         }
 
-        if (expectedPrices.Any(group => group.Any(price => price != variants[group.Key].Price)))
+        var now = DateTime.UtcNow;
+        var normalizedPhone = PhoneNumber.Normalize(request.Phone);
+        var quote = await pricing.GetCheckoutQuoteAsync(
+            quantities.Select(line => new PromotionQuoteRequestLine(line.Key, line.Value)),
+            request.CustomerUserId, normalizedPhone, now, cancellationToken);
+        var firstPrices = quote.Lines.GroupBy(line => line.VariantId)
+            .ToDictionary(group => group.Key, group => group.Min(line => line.UnitPrice));
+        if (expectedPrices.Any(group => group.Any(price => price != firstPrices[group.Key])) ||
+            request.ExpectedMerchandiseSubtotal is { } subtotal && subtotal != quote.Subtotal)
             throw new CheckoutPriceChangedException();
 
-        var now = DateTime.UtcNow;
         var order = new Order
         {
             OrderCode = $"LUMI-{request.CheckoutRequestId:N}".ToUpperInvariant(),
@@ -104,7 +116,7 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
             CustomerUserId = request.CustomerUserId,
             RecipientName = request.RecipientName.Trim(),
             Phone = request.Phone.Trim(),
-            PhoneNormalized = PhoneNumber.Normalize(request.Phone),
+            PhoneNormalized = normalizedPhone,
             ShippingAddress = request.ShippingAddress.Trim(),
             OrderDate = now,
             PaymentMethod = request.Delivery?.PaymentMethod ?? OrderPaymentMethods.Cod,
@@ -114,18 +126,21 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
             ShippingFee = request.Delivery?.Shipping.Fee,
             Status = OrderStatuses.Pending,
             Note = NormalizeNote(request.Note),
-            Items = quantities.Select(pair =>
+            Items = quote.Lines.Select(line =>
             {
-                var variant = variants[pair.Key];
+                var variant = variants[line.VariantId];
                 return new OrderItem
                 {
                     VariantId = variant.VariantId,
                     ProductNameSnapshot = variant.ProductName,
                     ProductSKUSnapshot = variant.ProductSku,
                     VariantNameSnapshot = variant.VariantName,
-                    UnitPrice = variant.Price,
-                    Quantity = pair.Value,
-                    LineTotal = variant.Price * pair.Value
+                    UnitPrice = line.UnitPrice,
+                    OriginalUnitPrice = line.OriginalPrice,
+                    PromotionId = line.PromotionId,
+                    PromotionNameSnapshot = line.PromotionName,
+                    Quantity = line.Quantity,
+                    LineTotal = line.UnitPrice * line.Quantity
                 };
             }).ToList()
         };
@@ -276,6 +291,8 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (newStatus == OrderStatuses.Cancelled)
+            await PricingService.LockAsync(db, cancellationToken);
         var order = await FindOrderWithItemsAsync(orderId, cancellationToken);
         var valid = OrderStatuses.AllowedTransitions(order).Contains(newStatus, StringComparer.Ordinal);
         if (!valid)
@@ -290,6 +307,7 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
     public async Task CancelCustomerOrderAsync(string userId, string orderCode, CancellationToken cancellationToken = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await PricingService.LockAsync(db, cancellationToken);
         var order = await db.Orders.AsNoTracking().Include(row => row.Items).SingleOrDefaultAsync(row =>
             row.OrderCode == orderCode && row.CustomerUserId == userId && row.PaymentMethod == OrderPaymentMethods.Cod,
             cancellationToken) ?? throw new KeyNotFoundException("Order was not found.");
@@ -413,7 +431,8 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
         if (request.Items is null || request.Items.Count == 0 ||
             request.Items.Any(x => x is null || x.VariantId <= 0 || x.Quantity <= 0))
             throw new ArgumentException("An order must contain at least one valid variant and positive quantity.", nameof(request));
-        if (request.Items.Any(x => x.ExpectedUnitPrice is decimal price && !DatabaseMoney.IsWholeVnd(price)))
+        if (request.Items.Any(x => x.ExpectedUnitPrice is decimal price && !DatabaseMoney.IsWholeVnd(price)) ||
+            request.ExpectedMerchandiseSubtotal is decimal subtotal && !DatabaseMoney.IsWholeVnd(subtotal))
             throw new ArgumentException("Đơn giá phải là số nguyên VND trong giới hạn lưu trữ.", nameof(request));
         if (request.ExpectedVoucherDiscount is decimal discount && !DatabaseMoney.IsWholeVnd(discount))
             throw new ArgumentException("Tiền giảm không hợp lệ.", nameof(request));
@@ -424,9 +443,11 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
     private static void EnsureSameRequest(Order existing, CheckoutOrderRequest request,
         IReadOnlyDictionary<int, int> quantities, ILookup<int, decimal> expectedPrices)
     {
-        var sameItems = existing.Items.Count == quantities.Count && existing.Items.All(item =>
-            quantities.TryGetValue(item.VariantId, out var quantity) && item.Quantity == quantity &&
-            expectedPrices[item.VariantId].All(price => price == item.UnitPrice));
+        var groups = existing.Items.GroupBy(item => item.VariantId).ToArray();
+        var sameItems = groups.Length == quantities.Count && groups.All(group =>
+            quantities.TryGetValue(group.Key, out var quantity) && group.Sum(item => item.Quantity) == quantity &&
+            expectedPrices[group.Key].All(price => price == group.Min(item => item.UnitPrice))) &&
+            (request.ExpectedMerchandiseSubtotal is null || request.ExpectedMerchandiseSubtotal == existing.Subtotal);
         if (!sameItems || existing.CustomerUserId != request.CustomerUserId || existing.RecipientName != request.RecipientName.Trim() || existing.Phone != request.Phone.Trim() ||
             existing.ShippingAddress != request.ShippingAddress.Trim() || existing.Note != NormalizeNote(request.Note) ||
             existing.VoucherCode != VoucherService.NormalizeCode(request.VoucherCode) ||

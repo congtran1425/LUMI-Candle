@@ -1,7 +1,7 @@
 @inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
 @{
     var useDatabase = ViewData["UseDatabaseCheckout"] is true;
-    var imports = new[] { "~/js/store-api.js", "~/js/customer/storage.js", "~/js/customer/cart-catalog.js", "~/js/customer/voucher-picker.js" }
+    var imports = new[] { "~/js/store-api.js", "~/js/customer/storage.js", "~/js/customer/cart-catalog.js", "~/js/customer/promotion-quote.js", "~/js/customer/voucher-picker.js" }
         .Select(path => Url.Content(path)).ToDictionary(path => path, path => FileVersions.AddFileVersionToPath(Context.Request.PathBase, path));
     var importMap = new Microsoft.AspNetCore.Components.ImportMapDefinition(imports, null, null);
     ViewData["Title"] = "Giỏ hàng";
@@ -34,7 +34,9 @@
                     <h2 id="cart-title" class="customer-section-title">Sản phẩm đã chọn</h2>
                     <span id="cart-count" class="customer-note" role="status">0 sản phẩm</span>
                 </div>
+                <form id="cart-promotion-token" hidden>@Html.AntiForgeryToken()</form>
                 <div id="cart-items" class="customer-cart-items"
+                     data-promotion-url="@(ViewData["UseDatabaseCheckout"] is true ? Url.Action("CheckoutPromotionQuote") : null)"
                      data-catalog-url="@(ViewData["UseDatabaseCheckout"] is true ? Url.Action("CheckoutCatalog") : null)"></div>
                 <div id="cart-empty" class="customer-cart-empty" hidden>
                     <span class="cart-empty-icon" aria-hidden="true"><i class="fa-regular fa-heart"></i></span>
@@ -58,6 +60,7 @@
                 }
                 <dl class="customer-order-totals">
                     <div><dt>Tạm tính</dt><dd id="cart-subtotal">0đ</dd></div>
+                    <div class="lumi-promotion-saving" id="cart-promotion-saving" hidden><dt>Đã giảm trong giá sản phẩm</dt><dd></dd></div>
                     <div><dt>Phí vận chuyển</dt><dd>Tính khi đặt hàng</dd></div>
                     <div class="lumi-voucher-discount" data-voucher-discount hidden><dt data-discount-label></dt><dd data-discount-value></dd></div>
                     <div class="customer-order-total"><dt>Tổng cộng</dt><dd id="cart-total">0đ</dd></div>

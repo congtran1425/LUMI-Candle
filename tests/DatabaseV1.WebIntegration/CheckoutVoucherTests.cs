@@ -6,6 +6,7 @@ using LUMI_Candle.Models.Database;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Services;
 using LUMI_Candle.Services.Checkout;
+using LUMI_Candle.Services.Promotions;
 using LUMI_Candle.Services.Vouchers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -212,6 +213,60 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         await service.ExpireZaloPayAsync(sandbox.OrderId);
         Assert.NotNull(await db.VoucherRedemptions.Where(row => row.OrderId == sandbox.OrderId).Select(row => row.ReleasedAt).SingleAsync());
         Assert.Equal(1, await db.Vouchers.Where(row => row.VoucherId == voucher.VoucherId).Select(row => row.UsedCount).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Voucher_calculates_from_flash_and_regular_lines_before_shipping()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var variant = await TestCheckoutVariantAsync(db);
+        var sale = variant.Price - 40_000m;
+        var subtotal = variant.Price + sale;
+        var discount = decimal.Floor(subtotal / 10m);
+        var voucher = TestVoucher("PRICE");
+        voucher.DiscountType = VoucherDiscountTypes.Percent;
+        voucher.DiscountValue = 10m;
+        db.Vouchers.Add(voucher);
+        await db.SaveChangesAsync();
+        var promotions = services.GetRequiredService<AdminPromotionService>();
+        var now = DateTimeOffset.UtcNow;
+        var promotionId = await promotions.SaveAsync(null, new PromotionInput("Flash + voucher QA", PromotionKinds.Flash,
+            PromotionScopes.Selected, null, null, null, now.AddMinutes(-5), now.AddHours(1), true, null,
+            [new PromotionItemInput(variant.VariantId, sale, 1, null)]), default);
+
+        var token = ReadAntiforgeryToken(await client.GetStringAsync("/Home/Checkout"));
+        var items = new[] { new { variantId = variant.VariantId, quantity = 2, expectedUnitPrice = sale } };
+        using var preview = await PostWithToken(client, "/Home/Vouchers/Preview", token,
+            JsonContent.Create(new { code = voucher.Code, items, shippingMethodCode = "express" }));
+        preview.EnsureSuccessStatusCode();
+        var quote = await preview.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(subtotal, decimal.Parse(quote.GetProperty("subtotal").GetString()!, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(discount, decimal.Parse(quote.GetProperty("discount").GetString()!, System.Globalization.CultureInfo.InvariantCulture));
+
+        var checkout = CheckoutPayload(Guid.NewGuid(), variant, OrderPaymentMethods.Cod);
+        using var placed = await PostWithToken(client, "/Home/Checkout", token,
+            JsonContent.Create(new
+            {
+                checkout.CheckoutRequestId, checkout.RecipientName, checkout.Phone, checkout.ShippingAddress,
+                checkout.Delivery, checkout.ShippingMethodCode, checkout.ExpectedShippingFee, checkout.PaymentMethod,
+                items, voucherCode = voucher.Code, expectedVoucherDiscount = discount, expectedMerchandiseSubtotal = subtotal
+            }));
+        placed.EnsureSuccessStatusCode();
+        var receipt = await placed.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(subtotal + 50_000m - discount, receipt.GetProperty("totalAmount").GetDecimal());
+
+        var orderId = receipt.GetProperty("orderId").GetInt32();
+        var lines = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == orderId).ToListAsync();
+        Assert.Equal(promotionId, Assert.Single(lines, item => item.UnitPrice == sale).PromotionId);
+        Assert.Null(Assert.Single(lines, item => item.UnitPrice == variant.Price).PromotionId);
+
+        await services.GetRequiredService<IOrderService>().TransitionAsync(orderId, OrderStatuses.Cancelled);
+        await db.Promotions.Where(promotion => promotion.PromotionId == promotionId)
+            .ExecuteUpdateAsync(update => update.SetProperty(promotion => promotion.IsActive, false));
     }
 
     private static Voucher TestVoucher(string prefix, bool requiresLogin = false) => new()

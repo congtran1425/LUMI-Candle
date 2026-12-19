@@ -1,15 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
-using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Services;
 using LUMI_Candle.Services.Checkout;
 using LUMI_Candle.Services.Vouchers;
+using LUMI_Candle.Services.Promotions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Controllers;
 
@@ -19,7 +18,7 @@ namespace LUMI_Candle.Controllers;
 [RequestSizeLimit(24_576)]
 [AutoValidateAntiforgeryToken]
 public sealed class VoucherController(
-    IConfiguration configuration, ApplicationDbContext db, VoucherService vouchers, UserManager<CustomerUser> users) : Controller
+    IConfiguration configuration, IPricingService pricing, VoucherService vouchers, UserManager<CustomerUser> users, TimeProvider clock) : Controller
 {
     [HttpPost("Available")]
     public async Task<IActionResult> Available([FromBody] VoucherBasketRequest? input, CancellationToken cancellationToken)
@@ -79,22 +78,23 @@ public sealed class VoucherController(
         if (payment is not (OrderPaymentMethods.Cod or OrderPaymentMethods.ZaloPay))
             return null;
 
-        var quantities = input.Items.GroupBy(item => item.VariantId)
-            .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Quantity));
-        var variantIds = quantities.Keys.ToArray();
-        var variants = await db.ProductVariants.AsNoTracking()
-            .Where(variant => variantIds.Contains(variant.VariantId) && variant.IsActive && variant.Product.IsActive)
-            .Select(variant => new { variant.VariantId, variant.Price, variant.Stock }).ToListAsync(cancellationToken);
-
-        if (variants.Count != quantities.Count || variants.Any(variant => quantities[variant.VariantId] > variant.Stock))
-            return null;
-
-        var subtotal = variants.Sum(variant => variant.Price * quantities[variant.VariantId]);
-        if (!DatabaseMoney.IsWholeVnd(subtotal))
+        if (input.Items.GroupBy(item => item.VariantId).Any(group => group.Sum(item => (long)item.Quantity) > int.MaxValue))
             return null;
 
         var customerId = User.IsInRole(CustomerAccountDefaults.Role) ? users.GetUserId(User) : null;
-        return new VoucherContext(customerId, PhoneNumber.Normalize(input.Phone), subtotal, shipping?.Fee, payment);
+        var phone = PhoneNumber.Normalize(input.Phone);
+        try
+        {
+            var quote = await pricing.GetCheckoutQuoteAsync(input.Items.Select(item =>
+                new PromotionQuoteRequestLine(item.VariantId, item.Quantity)), customerId, phone,
+                clock.GetUtcNow().UtcDateTime, cancellationToken);
+            return DatabaseMoney.IsWholeVnd(quote.Subtotal)
+                ? new VoucherContext(customerId, phone, quote.Subtotal, shipping?.Fee, payment) : null;
+        }
+        catch (InsufficientStockException)
+        {
+            return null;
+        }
     }
 
     private IActionResult InvalidBasket() =>

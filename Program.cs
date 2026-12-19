@@ -15,6 +15,7 @@ using System.Threading.RateLimiting;
 using LUMI_Candle.Services.Checkout;
 using LUMI_Candle.Services.Vouchers;
 using LUMI_Candle.Services.Customers;
+using LUMI_Candle.Services.Promotions;
 using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -110,6 +111,9 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<VoucherService>();
 builder.Services.AddScoped<AdminVoucherService>();
+builder.Services.AddScoped<IPricingService, PricingService>();
+builder.Services.AddScoped<AdminPromotionService>();
+builder.Services.AddScoped<PromotionShowcase>();
 builder.Services.AddSingleton<DeliveryCatalog>();
 builder.Services.AddSingleton<CheckoutPaymentAccess>();
 builder.Services.Configure<ZaloPayOptions>(builder.Configuration.GetSection("ZaloPay"));

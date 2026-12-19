@@ -7,7 +7,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace LUMI_Candle.Services.Blog;
 
-public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage media, TimeProvider clock, IMemoryCache cache)
+public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage media, TimeProvider clock, IMemoryCache cache, ICustomerCatalogService catalog)
 {
     private const int PageSize = 20;
     private static readonly string[] ReservedSlugs = ["articles", "new", "categories", "comments", "preview"];
@@ -316,7 +316,14 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
             .ThenByDescending(p => db.OrderItems.Where(i => i.Variant.ProductId == p.ProductId && i.Order.Status == OrderStatuses.Completed)
                 .Sum(i => (int?)i.Quantity) ?? 0).ThenBy(p => p.ProductId)
             .Where(p => !mentioned.Contains(p.ProductId)).Take(4 - inline.Count)).ToListAsync(token);
-        return inline.OrderBy(p => System.Array.IndexOf(mentioned, p.ProductId)).Concat(extras).ToArray();
+        var suggestions = inline.OrderBy(p => Array.IndexOf(mentioned, p.ProductId)).Concat(extras).ToArray();
+        var live = (await catalog.GetActiveProductsAsync(suggestions.Select(row => row.ProductId).ToArray(), token))
+            .ToDictionary(product => product.Id);
+        return suggestions.Where(row => live.ContainsKey(row.ProductId)).Select(row =>
+        {
+            var product = live[row.ProductId];
+            return row with { Price = product.BasePrice, OriginalPrice = product.StartingVariant.OriginalPrice };
+        }).ToArray();
     }
 
     public static IQueryable<BlogProductChoice> QueryProducts(IQueryable<Product> products) =>

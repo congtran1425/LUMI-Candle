@@ -19,6 +19,9 @@ public sealed class CustomerCheckoutSubmission
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public decimal? ExpectedShippingFee { get; init; }
 
+    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public decimal? ExpectedMerchandiseSubtotal { get; init; }
+
     [StringLength(10)]
     public string? PaymentMethod { get; init; }
 
@@ -54,4 +57,13 @@ public sealed class CustomerCheckoutLine
 
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public decimal? ExpectedUnitPrice { get; init; }
+}
+
+public sealed class CustomerPromotionQuoteInput
+{
+    [StringLength(30)]
+    public string? Phone { get; init; }
+
+    [Required, MinLength(1), MaxLength(150)]
+    public CustomerCheckoutLine[] Items { get; init; } = [];
 }
