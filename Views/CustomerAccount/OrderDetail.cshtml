@@ -3,6 +3,8 @@
 @{
     ViewData["Title"] = "Chi tiết đơn hàng";
     ViewData["AccountSection"] = "orders";
+    ViewData["ShowAvailability"] = true;
+    ViewData["ShowReviewLinks"] = true;
     var order = Model.Order;
     var lastEvent = order.History.FirstOrDefault();
     var archived = order.Status == OrderStatuses.Cancelled;
@@ -153,6 +155,7 @@
                                 <button type="submit" class="lumi-account-button">Hủy đơn</button>
                             </form>
                         }
+                        <partial name="_ReorderButton" model="order" />
                         <a asp-controller="Home" asp-action="Contact" class="lumi-account-button lumi-account-button-outline">Liên hệ LUMI</a>
                     </div>
                     <p class="customer-note lumi-order-footnote">
@@ -163,8 +166,10 @@
         </div>
     </div>
     <partial name="_CancelOrderDialog" />
+    <partial name="_ReorderResult" />
 </div>
 
 @section Scripts {
     <script src="~/js/customer/account-orders.js" asp-append-version="true" defer></script>
+    <script type="module" src="~/js/customer/reorder.js" asp-append-version="true"></script>
 }

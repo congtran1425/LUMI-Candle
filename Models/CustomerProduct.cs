@@ -31,6 +31,9 @@ public static class CustomerCatalog
 {
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
+    public static readonly string[] FeaturedSkus =
+        ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
+
     public static string FormatPrice(decimal price) => price.ToString("N0", Vietnamese) + "đ";
 
     public static IReadOnlyList<CustomerProduct> Products { get; } =

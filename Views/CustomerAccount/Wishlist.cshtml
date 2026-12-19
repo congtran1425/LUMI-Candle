@@ -1,0 +1,90 @@
+@model CustomerWishlistPage
+@{
+    ViewData["Title"] = "Yêu thích";
+    ViewData["AccountSection"] = "wishlist";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/customer-account.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page lumi-account-page lumi-account-wishlist">
+    <div class="customer-width lumi-account-shell">
+        <nav class="customer-breadcrumb lumi-account-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a><span aria-hidden="true">/</span>
+            <a asp-action="Account">Tài khoản</a><span aria-hidden="true">/</span>
+            <span aria-current="page">Yêu thích</span>
+        </nav>
+        <div class="lumi-account-layout">
+            <partial name="_AccountSidebar" model="Model.Navigation" />
+            <section class="lumi-account-main lumi-account-panel lumi-wishlist-panel" data-wishlist-page aria-labelledby="lumi-wishlist-title">
+                <partial name="_AccountQuickTabs" />
+                <header class="lumi-wishlist-heading">
+                    <h1 id="lumi-wishlist-title">Yêu thích <span>(<span data-wishlist-total>@Model.Items.Count</span>)</span></h1>
+                </header>
+                <div class="lumi-wishlist-grid" data-wishlist-grid hidden="@(Model.Items.Count == 0)">
+                    @foreach (var product in Model.Items)
+                    {
+                        var soldOut = product.IsAvailable && !product.InStock;
+                        <article class="lumi-wish-card" data-wishlist-item-id="@product.Id" data-wishlist-available="@(product.IsAvailable ? "true" : "false")">
+                            <div class="lumi-wish-photo @(!product.InStock ? "is-unavailable" : "")">
+                                @if (product.IsAvailable)
+                                {
+                                    <a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id" aria-label="@product.Name">
+                                        <img src="@Url.Content(product.ImagePath)" alt="@product.Name" width="320" height="320" loading="lazy" />
+                                    </a>
+                                }
+                                else
+                                {
+                                    <img src="@Url.Content(product.ImagePath)" alt="@product.Name" width="320" height="320" loading="lazy" />
+                                }
+                                @if (!product.IsAvailable || soldOut)
+                                {
+                                    <span class="lumi-wish-label">@(soldOut ? "Hết hàng" : "Ngừng bán")</span>
+                                }
+                                else if (product.DiscountPercent is > 0)
+                                {
+                                    <span class="lumi-wish-label lumi-wish-label-sale">−@product.DiscountPercent%</span>
+                                }
+                            </div>
+                            <div class="lumi-wish-meta">
+                                <h2 class="lumi-wish-name">
+                                    @if (product.IsAvailable)
+                                    {
+                                        <a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">@product.Name</a>
+                                    }
+                                    else
+                                    {
+                                        <span>@product.Name</span>
+                                    }
+                                </h2>
+                                @if (product.Price is decimal price)
+                                {
+                                    var discounted = product.OriginalPrice is decimal original && original > price;
+                                    <div class="lumi-wish-price @(discounted ? "is-discounted" : "")">
+                                        <strong>@(discounted ? CustomerCatalog.FormatPrice(price) : $"Từ {CustomerCatalog.FormatPrice(price)}")</strong>
+                                        @if (discounted)
+                                        {
+                                            <del>@CustomerCatalog.FormatPrice(product.OriginalPrice!.Value)</del>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <partial name="_WishlistButton" model='new WishlistButtonModel(product.Id, product.Sku, product.Name, "lumi-wish-remove", true)' />
+                            <button class="lumi-wish-cart" type="button" data-wishlist-cart="@Url.Action("WishlistCartLine", "CustomerAccount", new { productId = product.Id })"
+                                    aria-label="Thêm @product.Name vào giỏ hàng" disabled="@(!product.InStock)">
+                                <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+                            </button>
+                        </article>
+                    }
+                </div>
+                <div class="lumi-wishlist-empty" data-wishlist-empty hidden="@(Model.Items.Count > 0)">
+                    <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                    <p>Bạn chưa lưu sản phẩm nào</p>
+                    <a asp-controller="Home" asp-action="Products" class="lumi-account-button">Khám phá sản phẩm</a>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

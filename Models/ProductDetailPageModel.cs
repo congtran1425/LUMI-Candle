@@ -8,7 +8,11 @@ public sealed record ProductDetailPageModel(
     ProductReviewPage? Reviews,
     ProductReviewFilter Filter,
     ProductReviewInput? Draft = null,
-    string? Error = null);
+    string? Error = null)
+{
+    public LUMI_Candle.Services.Catalog.ProductRecommendations Recommendations { get; init; } =
+        LUMI_Candle.Services.Catalog.ProductRecommendations.Empty;
+}
 
 public sealed record ProductReviewFilter(int? Rating, bool WithImages, string Sort, int Page)
 {

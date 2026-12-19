@@ -1,0 +1,117 @@
+@model ProductListingViewModel
+@{
+    var result = Model.Result!;
+    var query = result.Query;
+    var pageUrl = Url.Action(Model.IsSearch ? "Search" : "Products", "Home")!;
+    var clearUrl = pageUrl + result.ClearQuery;
+    var emptyTitleId = Model.IsSearch ? "search-empty-title" : "catalog-empty-title";
+}
+<section class="catalog-listing-results" data-listing-results aria-label="Kết quả sản phẩm" aria-busy="false">
+    <div class="catalog-listing-toolbar">
+        <button class="catalog-mobile-filter" data-open-filter type="button">
+            <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+            <span>Lọc</span>
+            <span class="filter-count-badge" data-filter-count hidden="@(query.FilterCount == 0)">@query.FilterCount</span>
+        </button>
+        <p id="catalog-count" class="catalog-listing-count catalog-desktop-count" role="status" data-result-count>
+            @if (Model.IsSearch)
+            {
+                <text>Tìm thấy <strong>@result.Total</strong> sản phẩm cho “@query.Keyword”</text>
+            }
+            else
+            {
+                <strong>@result.ShownCount</strong><text> / @result.Total sản phẩm phù hợp</text>
+            }
+        </p>
+        <div class="catalog-sort-control">
+            <label class="visually-hidden" for="catalog-sort">Sắp xếp</label>
+            <select class="form-select catalog-sort-native" id="catalog-sort" form="catalog-filter-form" name="sort">
+                @foreach (var option in ProductQuery.SortOptions.Where(option => result.SupportsDiscounts || option.Key != "discount"))
+                {
+                    <option value="@option.Key" selected="@(query.Sort == option.Key)">@option.Value</option>
+                }
+            </select>
+            <details class="catalog-sort-popover" data-sort-popover>
+                <summary><span>Sắp xếp:</span> <strong data-sort-label>@query.SortLabel</strong> <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                <partial name="_ProductSortOptions" model="Model" />
+            </details>
+            <button class="catalog-mobile-sort" type="button" data-open-sort>
+                <i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i>
+                <strong data-sort-label>@query.SortLabel</strong>
+            </button>
+        </div>
+    </div>
+
+    <div class="catalog-active-filters" data-filter-chips hidden="@(result.ActiveFilters.Count == 0)">
+        @foreach (var chip in result.ActiveFilters)
+        {
+            <a href="@(pageUrl + chip.RemoveQuery)" class="catalog-active-chip" data-remove-filter aria-label="Bỏ lọc @chip.Label">
+                <span>@chip.Label</span><i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </a>
+        }
+        <a href="@clearUrl" class="catalog-clear-chips" data-filter-clear>Xóa tất cả</a>
+    </div>
+    <p class="catalog-listing-count catalog-mobile-count" role="status" data-result-count>
+        @if (Model.IsSearch)
+        {
+            <text>Tìm thấy <strong>@result.Total</strong> sản phẩm cho “@query.Keyword”</text>
+        }
+        else
+        {
+            <strong>@result.ShownCount</strong><text> / @result.Total sản phẩm</text>
+        }
+    </p>
+
+    <div class="catalog-grid catalog-listing-grid" id="catalog-grid" data-product-grid hidden="@(result.Items.Count == 0)">
+        @foreach (var product in result.Items)
+        {
+            <partial name="_ProductListingCard" model="product" />
+        }
+    </div>
+    <section class="catalog-listing-empty" data-listing-empty hidden="@(result.Total != 0)" aria-labelledby="@emptyTitleId" aria-live="polite">
+        <span class="catalog-empty-icon" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i></span>
+        <h2 id="@emptyTitleId">Không tìm thấy sản phẩm phù hợp</h2>
+        <p>Hãy thử từ khóa khác hoặc bỏ bớt bộ lọc.</p>
+        <a class="customer-button" href="@(result.ActiveFilters.Count > 0 ? clearUrl : Url.Action("Products", "Home"))"
+           data-empty-clear hidden="@(result.ActiveFilters.Count == 0 && !Model.IsSearch)">@(result.ActiveFilters.Count > 0 ? "Xóa bộ lọc" : "Xem tất cả sản phẩm")</a>
+    </section>
+    <aside class="catalog-filter-suggestion" data-filter-suggestion hidden="@(result.Suggestion is null)">
+        <i class="fa-regular fa-lightbulb" aria-hidden="true"></i>
+        <span data-suggestion-text>
+            @if (result.Suggestion is { } suggestion)
+            {
+                <text>Ít kết quả? Bỏ bớt bộ lọc <strong>@suggestion.Label</strong> để xem thêm @suggestion.AdditionalProducts sản phẩm.</text>
+            }
+        </span>
+        <a href="@(pageUrl + result.Suggestion?.RemoveQuery)" data-suggestion-link>Xem thêm</a>
+    </aside>
+    <div class="catalog-more" data-catalog-more hidden="@(result.Total == 0)">
+        <a class="catalog-more-button" data-load-more href="@(pageUrl + result.NextQuery)" hidden="@(!result.HasMore)">Xem thêm @Math.Min(ProductQuery.PageSize, Math.Max(0, result.Total - result.ShownCount)) sản phẩm</a>
+        <p data-progress>Đang xem @result.ShownCount / @result.Total</p>
+    </div>
+    <p class="catalog-fetch-feedback" data-listing-feedback role="status" hidden></p>
+</section>
+
+<template data-product-card-template>
+    <article class="catalog-card catalog-listing-card">
+        <a class="catalog-card-link">
+            <div class="catalog-image">
+                <span class="lumi-sale-tag" data-sale-tag hidden></span>
+                <img alt="" width="576" height="576" loading="lazy" decoding="async" />
+            </div>
+            <div class="catalog-listing-card-body">
+                <p class="catalog-scent"></p>
+                <h2 class="catalog-name"></h2>
+                <p class="catalog-card-meta">
+                    <span data-card-rating hidden><i class="fa-solid fa-star" aria-hidden="true"></i> <span data-card-rating-value></span></span>
+                    <span data-card-attributes hidden></span>
+                </p>
+                <span class="catalog-sold-out" data-card-unavailable hidden>Hết hàng</span>
+                <p class="catalog-price"><span class="lumi-sale-price"><span>Từ</span><strong data-card-price></strong><del data-card-original-price hidden></del></span></p>
+            </div>
+        </a>
+        <button type="button" class="catalog-listing-favorite" aria-pressed="false">
+            <i class="fa-regular fa-heart" aria-hidden="true"></i>
+        </button>
+    </article>
+</template>

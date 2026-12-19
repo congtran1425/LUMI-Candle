@@ -1,7 +1,7 @@
 @inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
 @{
     var useDatabase = ViewData["UseDatabaseCheckout"] is true;
-    var imports = new[] { "~/js/store-api.js", "~/js/customer/storage.js", "~/js/customer/cart-catalog.js", "~/js/customer/promotion-quote.js", "~/js/customer/voucher-picker.js" }
+    var imports = new[] { "~/js/store-api.js", "~/js/customer/storage.js", "~/js/customer/cart-catalog.js", "~/js/customer/promotion-quote.js", "~/js/customer/voucher-picker.js", "~/js/customer/cart-suggestions.js" }
         .Select(path => Url.Content(path)).ToDictionary(path => path, path => FileVersions.AddFileVersionToPath(Context.Request.PathBase, path));
     var importMap = new Microsoft.AspNetCore.Components.ImportMapDefinition(imports, null, null);
     ViewData["Title"] = "Giỏ hàng";
@@ -11,13 +11,14 @@
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/voucher.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/recommendations.css" asp-append-version="true" />
 }
 
 @section HeadScripts {
     <script type="importmap" asp-importmap="@importMap"></script>
 }
 
-<div class="lumi-customer-page">
+<div class="lumi-customer-page lumi-cart-page">
     <div class="customer-width customer-content">
         <header class="customer-heading">
             <h1 class="customer-title">Giỏ hàng của bạn</h1>
@@ -50,6 +51,43 @@
                 <p id="cart-notice" class="customer-feedback" role="status"></p>
                 <p id="cart-availability" class="customer-note" role="status"></p>
                 <noscript><p class="customer-note mt-3">Bật JavaScript để xem giỏ hàng.</p></noscript>
+                @if (ViewData["UseDatabaseCatalog"] is true && useDatabase)
+                {
+                    <section class="lumi-suggestions" id="cart-suggestions" hidden
+                             data-url="@Url.Action("Cart", "Recommendations")" aria-labelledby="cart-suggestions-title">
+                        <header class="lumi-recommendation-heading">
+                            <h2 id="cart-suggestions-title">Thêm vào đơn hàng</h2>
+                            <p data-suggestion-subtitle>Gợi ý dựa trên các sản phẩm trong giỏ</p>
+                        </header>
+                        <div class="lumi-suggestion-track" data-suggestion-track tabindex="0" aria-label="Sản phẩm gợi ý"></div>
+                        <div class="lumi-suggestion-toast" data-suggestion-toast hidden role="status" aria-live="polite">
+                            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                            <span data-suggestion-message></span>
+                            <button class="lumi-suggestion-undo" type="button" data-suggestion-undo hidden>Hoàn tác</button>
+                        </div>
+                        <template data-suggestion-template>
+                            <article class="lumi-suggestion-card">
+                                <div class="lumi-suggestion-image">
+                                    <a data-suggestion-link><img data-suggestion-image alt="" width="180" height="180" loading="lazy" decoding="async" /></a>
+                                    <span class="lumi-sale-tag" data-suggestion-discount hidden></span>
+                                    <button type="button" class="lumi-favorite-button lumi-recommend-favorite" data-favorite-product-id="" data-favorite-sku=""
+                                            aria-pressed="false" aria-label="Lưu vào Yêu thích"><i class="fa-regular fa-heart" aria-hidden="true"></i></button>
+                                </div>
+                                <p class="lumi-suggestion-reason" data-suggestion-reason></p>
+                                <h3><a data-suggestion-name></a></h3>
+                                <div class="lumi-suggestion-actions" data-suggestion-actions>
+                                    <p class="lumi-suggestion-price">Từ <strong data-suggestion-price></strong><del data-suggestion-original hidden></del></p>
+                                    <button type="button" class="lumi-suggestion-add" data-suggestion-add aria-expanded="false">+ Thêm</button>
+                                </div>
+                                <div data-suggestion-picker hidden>
+                                    <div class="lumi-suggestion-options" data-suggestion-options role="group" aria-label="Chọn phân loại"></div>
+                                    <button type="button" class="lumi-suggestion-confirm" data-suggestion-confirm>Thêm vào giỏ</button>
+                                </div>
+                            </article>
+                        </template>
+                    </section>
+                }
+
             </section>
 
             <aside class="customer-panel customer-panel-soft customer-sticky" aria-labelledby="cart-summary-title">

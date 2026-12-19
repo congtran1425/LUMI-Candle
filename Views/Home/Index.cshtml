@@ -82,11 +82,7 @@
                                      width="576" height="576" alt="@product.Name" loading="lazy" decoding="async" />
                             }
                         </div>
-                        <button class="btn lumi-wishlist position-absolute rounded-circle" type="button"
-                                data-favorite-sku="@product.Sku" aria-pressed="false"
-                                aria-label="Yêu thích @product.Name" disabled>
-                            <i class="fa-regular fa-heart" aria-hidden="true"></i>
-                        </button>
+                        <partial name="_WishlistButton" model='new WishlistButtonModel(product.Id, product.Sku, product.Name, "lumi-wishlist position-absolute rounded-circle")' />
                         <div class="card-body px-0 pt-3 pb-0">
                             <h3 class="h6 mb-1">@product.Name</h3>
                             <p class="lumi-product-price small mb-2"><partial name="_ProductPrice" model="(product.BasePrice, product.StartingVariant.OriginalPrice, true)" /></p>
@@ -128,6 +124,8 @@
         }
     </div>
 </section>
+
+<partial name="_BestSellers" model="Model.BestSellers" />
 
 <section class="lumi-story position-relative overflow-hidden d-flex align-items-end align-items-md-center" id="story" aria-labelledby="lumi-story-title">
     <img class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover"

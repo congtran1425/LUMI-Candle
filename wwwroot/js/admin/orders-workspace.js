@@ -14,6 +14,7 @@ const dateTimeFormat = new Intl.DateTimeFormat(locale, { timeZone, day: '2-digit
 const timeFormat = new Intl.DateTimeFormat(locale, { timeZone, timeStyle: 'short' });
 const quantityFormat = new Intl.NumberFormat(locale);
 const actionLabels = { processing: 'Xác nhận đơn', shipping: 'Bắt đầu giao', completed: 'Hoàn tất đơn' };
+const openStatuses = ['pending', 'processing', 'shipping'];
 
 const byId = id => document.getElementById(id);
 const number = value => quantityFormat.format(value);
@@ -50,6 +51,14 @@ function setNotice(element, message = '', isError = false) {
 }
 
 export function mountOrders(source) {
+    const workspace = document.querySelector('.orders-page');
+    const backLink = byId('order-analytics-back');
+    const filterBar = byId('order-filter-bar');
+    const statusChip = byId('order-filter-status');
+    const variantChip = byId('order-filter-variant');
+    const keywordChip = byId('order-filter-keyword');
+    const periodChip = byId('order-filter-period');
+    const summary = byId('order-filter-summary');
     const search = byId('order-search');
     const period = byId('order-period');
     const sort = byId('order-sort');
@@ -67,6 +76,8 @@ export function mountOrders(source) {
     const next = byId('order-next');
     const feedback = byId('order-feedback');
     let status = '';
+    let variantId = null;
+    let fromAnalytics = false;
     let page = 1;
     let searchTimer;
     let listRequest;
@@ -90,8 +101,23 @@ export function mountOrders(source) {
         const params = new URLSearchParams(location.search);
         search.value = (params.get('q') ?? '').slice(0, search.maxLength);
         period.value = ['1', '7', '30'].includes(params.get('days')) ? params.get('days') : '0';
-        sort.value = params.get('sort') === 'oldest' ? 'oldest' : 'newest';
-        status = Object.hasOwn(orderStatuses, params.get('status')) ? params.get('status') : '';
+        fromAnalytics = params.get('from') === 'analytics';
+        const requestedSort = params.get('sort');
+        sort.value = requestedSort === 'oldest' || (requestedSort === null && fromAnalytics) ? 'oldest' : 'newest';
+        const requestedStatus = params.get('status');
+        status = requestedStatus === 'open' || Object.hasOwn(orderStatuses, requestedStatus) ? requestedStatus : '';
+
+        const requestedVariant = params.get('variantId');
+        const parsedVariant = Number(requestedVariant);
+        variantId = requestedVariant !== null && /^-?\d{1,10}$/.test(requestedVariant) &&
+            Number.isSafeInteger(parsedVariant) && parsedVariant >= -2147483648 && parsedVariant <= 2147483647
+            ? parsedVariant : null;
+
+        const analyticsDays = ['7', '30', '90'].includes(params.get('analyticsDays')) ? params.get('analyticsDays') : '30';
+        const analyticsUrl = new URL(backLink.href);
+        analyticsUrl.searchParams.set('days', analyticsDays);
+        backLink.href = analyticsUrl.href;
+        backLink.hidden = !fromAnalytics;
         const requested = Number(params.get('page'));
         page = Number.isSafeInteger(requested) && requested > 0 && requested <= 2147483647 ? requested : 1;
     }
@@ -100,19 +126,100 @@ export function mountOrders(source) {
         const params = new URLSearchParams();
         if (search.value.trim()) params.set('q', search.value.trim());
         if (status) params.set('status', status);
+        if (variantId !== null) params.set('variantId', String(variantId));
         if (period.value !== '0') params.set('days', period.value);
-        if (sort.value !== 'newest') params.set('sort', sort.value);
+        if (sort.value !== 'newest' || fromAnalytics) params.set('sort', sort.value);
         if (page !== 1) params.set('page', String(page));
+        if (fromAnalytics) params.set('from', 'analytics');
         return params;
     }
 
     function writeUrl(params) {
         const url = new URL(location.href);
-        for (const key of ['q', 'status', 'days', 'sort', 'page']) {
+        for (const key of ['q', 'status', 'days', 'sort', 'page', 'variantId']) {
             if (params.has(key)) url.searchParams.set(key, params.get(key));
             else url.searchParams.delete(key);
         }
         if (url.href !== location.href) history.replaceState(history.state, '', url);
+    }
+
+    function showVariant(metadata, pending = false) {
+        variantChip.dataset.variantId = variantId === null ? '' : String(variantId);
+        byId('order-filter-product-name').textContent = metadata?.productName ??
+            (pending ? 'Đang tải sản phẩm…' : 'Sản phẩm không tồn tại');
+        const variantName = byId('order-filter-variant-name');
+        variantName.textContent = metadata?.variantName ?? '';
+        variantName.hidden = !metadata;
+        const image = byId('order-filter-image');
+        if (metadata?.image) image.src = metadata.image;
+        else image.removeAttribute('src');
+        image.hidden = !metadata?.image;
+        byId('order-filter-image-fallback').hidden = !image.hidden;
+    }
+
+    function updateFiltersUi() {
+        const isOpen = status === 'open';
+        const keyword = search.value.trim();
+        workspace.toggleAttribute('data-open-filter', isOpen);
+        for (const button of statusButtons) {
+            const selected = button.dataset.orderFilter === status ||
+                (isOpen && button.classList.contains('orders-workflow-card') && openStatuses.includes(button.dataset.orderFilter));
+            button.setAttribute('aria-pressed', String(selected));
+        }
+
+        statusChip.hidden = !status;
+        byId('order-filter-status-name').textContent = isOpen
+            ? variantId !== null ? 'Chưa giao xong' : 'Chưa giao xong (Chờ xác nhận + Đang xử lý + Đang giao)'
+            : statusLabel(status);
+        variantChip.hidden = variantId === null;
+        if (variantId !== null && variantChip.dataset.variantId !== String(variantId)) showVariant(null, true);
+        keywordChip.hidden = !keyword;
+        byId('order-filter-keyword-name').textContent = 'Từ khóa ' + keyword;
+        periodChip.hidden = period.value === '0';
+        byId('order-filter-period-name').textContent = period.selectedOptions[0].textContent;
+        filterBar.hidden = !status && variantId === null && !keyword && period.value === '0';
+        summary.textContent = 'Đang tải thống kê…';
+        if (isOpen) {
+            const completedCount = countFields.find(field => field.dataset.orderStatusCount === 'completed');
+            completedCount.textContent = '—';
+        }
+    }
+
+    function updateFilterSummary(result) {
+        if (variantId !== null) showVariant(result.variant);
+        if (filterBar.hidden) return;
+
+        const bold = value => {
+            const element = document.createElement('strong');
+            element.textContent = number(value);
+            return element;
+        };
+        summary.replaceChildren();
+        if (variantId !== null) {
+            if (!result.variant) {
+                summary.textContent = 'Không tìm thấy sản phẩm. Bỏ lọc sản phẩm để xem các đơn khác.';
+                return;
+            }
+            const quantities = result.summary?.variantStatusQuantities ?? {};
+            summary.append(bold(result.totalCount), ' đơn có sản phẩm này, tổng ',
+                bold(result.summary?.variantQuantity ?? 0), ' hũ');
+            if (status === 'open') {
+                summary.append(' đang chờ giao (',
+                    number(quantities.pending ?? 0), ' chờ xác nhận · ',
+                    number(quantities.processing ?? 0), ' đang xử lý · ',
+                    number(quantities.shipping ?? 0), ' đang giao)');
+            } else if (openStatuses.includes(status)) {
+                summary.append(' đang chờ giao');
+            } else {
+                summary.append(' trong các đơn đã lọc');
+            }
+            summary.append(' · Kho còn ', number(result.variant.stock));
+        } else if (status === 'open') {
+            summary.append(bold(result.totalCount), ' đơn chưa giao xong, gồm ',
+                bold(result.summary?.totalQuantity ?? 0), ' sản phẩm. Bấm vào một ô trạng thái ở trên để xem riêng từng bước.');
+        } else {
+            summary.append(bold(result.totalCount), ' đơn khớp bộ lọc.');
+        }
     }
 
     function showListState(message, action = '', handler) {
@@ -133,6 +240,9 @@ export function mountOrders(source) {
         row.querySelector('[data-order-avatar]').textContent = initials(order.recipientName);
         row.querySelector('[data-order-customer]').textContent = order.recipientName;
         row.querySelector('[data-order-quantity]').textContent = number(order.itemCount);
+        const quantity = row.querySelector('[data-order-variant-quantity]');
+        quantity.hidden = variantId === null || order.variantQuantity == null;
+        quantity.textContent = quantity.hidden ? '' : number(order.variantQuantity) + ' hũ này';
         const awaitingFee = order.totalAmount == null;
         row.querySelector('[data-order-total]').textContent = formatPrice(order.totalAmount ?? order.subtotal);
         row.querySelector('[data-order-amount-label]').textContent = awaitingFee ? 'Tạm tính' : describePayment(order);
@@ -156,13 +266,18 @@ export function mountOrders(source) {
             byId('order-count').textContent = number(start) + '–' + number(start + orders.length - 1) +
                 ' trong ' + number(totalCount) + ' đơn';
             showListState('');
-        } else if (status || search.value.trim() || period.value !== '0') {
+        } else if (status || variantId !== null || search.value.trim() || period.value !== '0') {
             showListState('Không có đơn nào khớp bộ lọc.', 'Xóa bộ lọc', resetFilters);
         } else {
             showListState('Chưa có đơn hàng.');
         }
 
-        for (const field of countFields) field.textContent = number(statusCounts[field.dataset.orderStatusCount] ?? 0);
+        for (const field of countFields) {
+            const state = field.dataset.orderStatusCount;
+            field.textContent = status === 'open' && state === 'completed'
+                ? '—' : number(statusCounts[state] ?? 0);
+        }
+        updateFilterSummary(result);
         const time = byId('order-updated');
         const now = new Date();
         time.dateTime = now.toISOString();
@@ -177,7 +292,7 @@ export function mountOrders(source) {
         listRequest = request;
         const params = queryParams();
         writeUrl(params);
-        for (const button of statusButtons) button.setAttribute('aria-pressed', String(button.dataset.orderFilter === status));
+        updateFiltersUi();
         resultsRegion.setAttribute('aria-busy', 'true');
         if (table.hidden) showListState('Đang tải đơn hàng…');
         refresh.disabled = true;
@@ -193,6 +308,7 @@ export function mountOrders(source) {
             byId('order-pagination').hidden = true;
             byId('order-updated').hidden = true;
             for (const field of countFields) field.textContent = '—';
+            summary.textContent = 'Chưa tải được thống kê bộ lọc.';
             showListState('Không thể tải đơn hàng. Vui lòng thử lại.', 'Tải lại', loadOrders);
         } finally {
             if (!request.signal.aborted) {
@@ -212,6 +328,7 @@ export function mountOrders(source) {
         period.value = '0';
         sort.value = 'newest';
         status = '';
+        variantId = null;
         applyFilters();
         search.focus();
     }
@@ -222,6 +339,31 @@ export function mountOrders(source) {
             applyFilters();
         });
     }
+    byId('order-filter-clear').addEventListener('click', resetFilters);
+    filterBar.addEventListener('click', event => {
+        const button = event.target.closest('[data-remove-order-filter]');
+        if (!button) return;
+
+        switch (button.dataset.removeOrderFilter) {
+            case 'variant':
+                variantId = null;
+                search.focus();
+                break;
+            case 'status':
+                status = '';
+                document.querySelector('.orders-tabs [data-order-filter=""]').focus();
+                break;
+            case 'keyword':
+                search.value = '';
+                search.focus();
+                break;
+            case 'period':
+                period.value = '0';
+                period.focus();
+                break;
+        }
+        applyFilters();
+    });
     search.addEventListener('input', () => {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(applyFilters, 220);

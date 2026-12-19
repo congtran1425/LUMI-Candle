@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LUMI_Candle.Services;
 
 public sealed record NewVariant(string Name, decimal Price, int Stock, bool IsActive = true,
-    string? ImagePath = null, bool IsCover = false);
+    string? ImagePath = null, bool IsCover = false, int? WeightGrams = null, string? WickType = null);
 
 public sealed record NewProduct(
     int CategoryId,
@@ -45,6 +45,8 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
         if (request.Variants.Any(x => x is null || !ValidVariant(x.Name, x.Price, x.Stock)))
             throw new ArgumentException("Mỗi biến thể cần tên, giá VND và tồn kho hợp lệ.", nameof(request));
         ValidateUniqueNames(request.Variants.Select(x => x.Name.Trim()));
+        if (request.Variants.Any(x => !ValidFilterAttributes(x.WeightGrams, x.WickType)))
+            throw new ArgumentException("Khối lượng phải từ 1 đến 5.000g và loại bấc phải hợp lệ.");
 
         var now = DateTime.UtcNow;
         var product = new Product
@@ -65,6 +67,8 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
                 Name = x.Name.Trim(),
                 Price = x.Price,
                 Stock = x.Stock,
+                WeightGrams = x.WeightGrams,
+                WickType = x.WickType,
                 ImagePath = x.ImagePath ?? request.ImagePath,
                 IsCover = x.IsCover,
                 IsActive = x.IsActive,
@@ -110,7 +114,7 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
             CreateProductAsync(new NewProduct(request.CategoryId, request.ScentGroupId,
                 request.Sku, request.Name, request.Description, request.Notes?.Top, request.Notes?.Heart, request.Notes?.Base, path,
                 request.Variants.Select(x => new NewVariant(x.Name, x.Price!.Value, x.Stock!.Value, x.IsActive,
-                    x.ImagePath, x.IsCover)).ToArray(),
+                    x.ImagePath, x.IsCover, x.WeightGrams, x.WickType)).ToArray(),
                 request.IsActive), cancellationToken), cancellationToken);
         return ToAdminProduct(product);
     }
@@ -176,6 +180,8 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
             variant.Name = edit.Name.Trim();
             variant.Price = edit.Price!.Value;
             variant.Stock = edit.Stock ?? variant.Stock;
+            if (edit.WeightGramsSpecified) variant.WeightGrams = edit.WeightGrams;
+            if (edit.WickTypeSpecified) variant.WickType = edit.WickType;
             variant.IsActive = edit.IsActive;
             variant.ImagePath = edit.RemoveImage ? null : edit.ImagePath ?? variant.ImagePath;
             if (edit.IsCover) requestedCover = variant;
@@ -283,11 +289,16 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
         !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= 100 &&
         price is decimal amount && DatabaseMoney.IsWholeVnd(amount) && stock is not < 0;
 
+    private static bool ValidFilterAttributes(int? weightGrams, string? wickType) =>
+        (weightGrams is null or >= 1 and <= 5000) && (wickType is null or "cotton" or "wood");
+
     private static void ValidateAdminVariants(IReadOnlyList<SaveAdminVariantRequest> variants)
     {
         if (variants is null || variants.Any(x => x is null || !ValidVariant(x.Name, x.Price, x.Stock) ||
                 (x.Id.HasValue ? x.RowVersion?.Length != 8 : !x.Stock.HasValue)))
             throw new ArgumentException("Kiểm tra tên, giá và tồn kho. Mỗi biến thể đang sửa cần phiên bản đã tải.");
+        if (variants.Any(x => !ValidFilterAttributes(x.WeightGrams, x.WickType)))
+            throw new ArgumentException("Khối lượng phải từ 1 đến 5.000g và loại bấc phải hợp lệ.");
         if (variants.Count(v => v.IsCover) > 1 || variants.Any(v => v.RemoveImage && (v.ImagePath is not null || v.IsCover)))
             throw new ArgumentException("Hãy chọn đúng một ảnh đại diện và kiểm tra các ảnh vừa gỡ.");
     }
@@ -316,7 +327,7 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
             product.Description, product.IsActive, product.UpdatedAt,
             product.Variants.OrderBy(x => x.VariantId).Select(x => new AdminCatalogVariant(x.VariantId,
                 x.Name, x.Price.ToString("0", CultureInfo.InvariantCulture), x.Stock, x.IsActive, x.RowVersion,
-                images.ResolveVariant(product.SKU, x), x.IsCover)).ToArray(),
+                images.ResolveVariant(product.SKU, x), x.IsCover, x.WeightGrams, x.WickType)).ToArray(),
             images.ResolveCover(product),
             new ProductNotes { Top = product.TopNotes, Heart = product.HeartNotes, Base = product.BaseNotes });
 }

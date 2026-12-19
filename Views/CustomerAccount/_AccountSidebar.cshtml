@@ -30,6 +30,11 @@
                 <span class="lumi-account-menu-count" aria-label="@Model.ActiveCount đơn đang chờ hoặc đang xử lý">@Model.ActiveCount</span>
             }
         </a>
+        <a asp-controller="CustomerAccount" asp-action="Wishlist" data-wishlist-menu
+           class="lumi-account-menu-item" aria-current="@(current == "wishlist" ? "page" : null)">
+            <i class="fa-regular fa-heart" aria-hidden="true"></i><span>Yêu thích</span>
+            <span class="lumi-account-menu-count" data-wishlist-total data-hide-zero hidden="@(Model.WishlistCount == 0)">@Model.WishlistCount</span>
+        </a>
         <p class="lumi-account-menu-heading">Hồ sơ</p>
         <form asp-controller="Home" asp-action="SignOut" method="post" class="lumi-account-menu-profile">
             <a asp-controller="Home" asp-action="Profile"

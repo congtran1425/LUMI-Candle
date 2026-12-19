@@ -125,6 +125,8 @@ function addVariant(variant) {
         row.querySelector('[data-variant-name]').value = variant.name;
         row.querySelector('[data-variant-price]').value = variant.price;
         row.querySelector('[data-variant-stock]').value = variant.stock;
+        row.querySelector('[data-variant-weight]').value = variant.weightGrams ?? '';
+        row.querySelector('[data-variant-wick]').value = variant.wickType ?? '';
         row.querySelector('[data-variant-active]').checked = variant.isActive;
     }
     row.dataset.originalImage = variant?.imagePath ?? '';
@@ -168,17 +170,22 @@ function readVariantEdits(product) {
         const name = row.querySelector('[data-variant-name]').value.trim();
         const price = row.querySelector('[data-variant-price]').value;
         const stock = row.querySelector('[data-variant-stock]').valueAsNumber;
+        const weight = row.querySelector('[data-variant-weight]');
+        const weightGrams = weight.value === '' ? null : weight.valueAsNumber;
+        const wickType = row.querySelector('[data-variant-wick]').value || null;
         const isActive = row.querySelector('[data-variant-active]').checked;
         const imagePath = row.dataset.imagePath || null;
         const isCover = row.querySelector('[data-variant-cover]').checked;
         const changedStock = !original || stock !== original.stock;
         const changedImage = imagePath !== original?.imagePath || isCover !== original?.isCover;
-        if (original && !changedStock && !changedImage && name === original.name && price === original.price && isActive === original.isActive) {
+        const changedAttributes = weightGrams !== (original?.weightGrams ?? null) || wickType !== (original?.wickType ?? null);
+        if (original && !changedStock && !changedImage && !changedAttributes &&
+            name === original.name && price === original.price && isActive === original.isActive) {
             return [];
         }
         return [{
             id, name, price, stock: changedStock ? stock : undefined, isActive, rowVersion: original?.rowVersion,
-            imagePath, isCover, removeImage: Boolean(original?.imagePath && !imagePath)
+            weightGrams, wickType, imagePath, isCover, removeImage: Boolean(original?.imagePath && !imagePath)
         }];
     });
 }

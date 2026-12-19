@@ -41,6 +41,8 @@ mountOrders({
     list(params) {
         const query = normalize(params.get('q') ?? '');
         const status = params.get('status');
+        const variantId = params.get('variantId');
+        const openStatuses = ['pending', 'processing', 'shipping'];
         const days = Number(params.get('days'));
         const direction = params.get('sort') === 'oldest' ? 1 : -1;
         const today = new Date(Date.now() + vietnamOffset).toISOString().slice(0, 10);
@@ -49,9 +51,10 @@ mountOrders({
         const orders = [];
         for (const order of data.orders) {
             const matches = !query || [order.id, order.customer, order.phone].some(value => normalize(value).includes(query));
-            if (!matches || (days && (order.date < start || order.date > today))) continue;
+            // Demo orders predate the database variant IDs and cannot be matched to one safely.
+            if (variantId !== null || !matches || (days && (order.date < start || order.date > today))) continue;
             counts[order.status] = (counts[order.status] ?? 0) + 1;
-            if (!status || status === order.status) orders.push(order);
+            if (!status || status === order.status || (status === 'open' && openStatuses.includes(order.status))) orders.push(order);
         }
 
         orders.sort((a, b) => direction * (a.date.localeCompare(b.date) || a.id.localeCompare(b.id)));
@@ -61,6 +64,12 @@ mountOrders({
         return {
             page, pageSize, pageCount, totalCount: orders.length,
             statusCounts: counts,
+            summary: {
+                totalQuantity: orders.reduce((total, order) => total + order.items.reduce((sum, item) => sum + item.quantity, 0), 0),
+                variantQuantity: variantId === null ? null : 0,
+                variantStatusQuantities: {}
+            },
+            variant: null,
             orders: orders.slice(offset, offset + pageSize).map(toDetail)
         };
     },

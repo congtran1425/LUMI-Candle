@@ -298,7 +298,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             variantId = product.Variants.Single().VariantId;
         }
 
-        var catalogResponse = await client.GetAsync("/Home/Products");
+        var catalogResponse = await client.GetAsync("/Home/Products?page=50");
         Assert.Equal(HttpStatusCode.OK, catalogResponse.StatusCode);
         Assert.Contains(sku, await catalogResponse.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
@@ -382,7 +382,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
 
         using var demoFactory = CreateDemoFactory();
         using var demoClient = demoFactory.CreateClient();
-        var demoCatalog = await demoClient.GetAsync("/Home/Products");
+        var demoCatalog = await demoClient.GetAsync("/Home/Products?page=50");
         Assert.Equal(HttpStatusCode.OK, demoCatalog.StatusCode);
         Assert.Contains("CANDLE-LAV-001", await demoCatalog.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         var demoCheckout = await demoClient.GetAsync("/Home/Checkout");
@@ -524,7 +524,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var created = (await createdResponse.Content.ReadFromJsonAsync<AdminCatalogProduct>())!;
         var savedVariant = Assert.Single(created.Variants);
         Assert.Equal(8, savedVariant.RowVersion.Length);
-        Assert.Contains(sku, await client.GetStringAsync("/Home/Products"), StringComparison.Ordinal);
+        Assert.Contains(sku, await client.GetStringAsync("/Home/Products?page=50"), StringComparison.Ordinal);
         var publicDetail = await client.GetStringAsync($"/Home/ProductDetail/{created.Id}");
         Assert.Contains($"data-variant-id=\"{savedVariant.Id}\"", publicDetail, StringComparison.Ordinal);
         Assert.Contains("/images/products/defaults/CANDLE-LAV-001.png", publicDetail, StringComparison.Ordinal);
@@ -605,7 +605,10 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             JsonContent.Create(new { updated.UpdatedAt }));
         stopped.EnsureSuccessStatusCode();
         Assert.False((await stopped.Content.ReadFromJsonAsync<AdminCatalogProduct>())!.IsActive);
-        Assert.Contains("id=\"search-empty-title\"", await client.GetStringAsync(searchUrl), StringComparison.Ordinal);
+        var stoppedResults = await client.GetStringAsync(searchUrl);
+        Assert.Contains("id=\"search-empty-title\"", stoppedResults, StringComparison.Ordinal);
+        Assert.DoesNotContain($"data-product-id=\"{created.Id}\"", stoppedResults, StringComparison.Ordinal);
+        Assert.Matches("data-listing-empty(?![^>]*\\bhidden\\b)[^>]*aria-labelledby=\"search-empty-title\"", stoppedResults);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Home/ProductDetail/{created.Id}")).StatusCode);
         using var unavailable = await PostWithToken(client, "/Home/Checkout", checkoutToken,
             JsonContent.Create(checkout with { checkoutRequestId = Guid.NewGuid() }));

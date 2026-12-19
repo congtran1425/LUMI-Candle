@@ -1,0 +1,7 @@
+@{
+    var current = ViewData["AccountSection"] as string;
+}
+<nav class="lumi-account-quick-tabs" aria-label="Chuyển mục tài khoản">
+    <a asp-controller="CustomerAccount" asp-action="Wishlist" aria-current="@(current == "wishlist" ? "page" : null)">Yêu thích</a>
+    <a asp-controller="CustomerAccount" asp-action="Orders" aria-current="@(current == "orders" ? "page" : null)">Đơn mua</a>
+</nav>

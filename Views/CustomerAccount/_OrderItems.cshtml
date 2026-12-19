@@ -20,11 +20,16 @@
                 <strong>@item.ProductName</strong>
                 <p class="customer-note">
                     @item.VariantName <span aria-hidden="true">·</span> ×@item.Quantity
-                    @if (compact && i == 0 && Model.Count > 1)
-                    {
-                        <span class="lumi-order-mobile-only"> · +@(Model.Count - 1) sản phẩm</span>
-                    }
                 </p>
+                @if (ViewData["ShowAvailability"] is true && item.Availability is { } availability)
+                {
+                    <small class="lumi-order-unavailable"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> @availability</small>
+                }
+                @if (ViewData["ShowReviewLinks"] is true && item.CanReview)
+                {
+                    <a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@item.ProductId"
+                       asp-route-reviewItem="@item.OrderItemId" asp-fragment="danh-gia" class="lumi-order-review-link">Đánh giá</a>
+                }
                 @if (item.PromotionName is not null && item.OriginalUnitPrice is decimal original)
                 {
                     <small class="lumi-order-promotion"><del>@CustomerCatalog.FormatPrice(original)</del> · @item.PromotionName</small>

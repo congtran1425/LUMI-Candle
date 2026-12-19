@@ -1,5 +1,5 @@
 import { bindProductGallery } from '../product-gallery.js';
-import { cartItemKey, cartTotals, formatPrice, updateCart, watchCart } from './storage.js';
+import { addManyToCart, cartTotals, formatPrice, watchCart } from './storage.js';
 
 const detail = document.getElementById('catalog-detail');
 const options = document.getElementById('catalog-options');
@@ -109,24 +109,19 @@ add.addEventListener('click', async () => {
         name: detail.dataset.productName,
         variant: selected.dataset.variant,
         price: selected.dataset.price,
+        stock: Number(selected.dataset.stock),
         quantity
     };
 
     adding = true;
     showQuantity();
     try {
-        const cart = await updateCart(current => {
-            const existing = current.find(item => cartItemKey(item) === cartItemKey(line));
-            if (existing) {
-                const nextQuantity = existing.quantity + line.quantity;
-                Object.assign(existing, line, { quantity: nextQuantity });
-            } else {
-                current.push(line);
-            }
-            return current;
-        });
-        showCartCount(cart);
-        showMessage(`Đã thêm ${line.quantity} sản phẩm vào giỏ hàng.`);
+        const result = await addManyToCart([line]);
+        const added = result.added.reduce((sum, item) => sum + item.quantity, 0);
+        showCartCount(result.cart);
+        showMessage(added === 0 ? 'Số lượng trong giỏ đã đạt tồn kho hiện tại.' :
+            'Đã thêm ' + added + ' sản phẩm vào giỏ hàng.' +
+            (result.skipped.length ? ' Số lượng còn lại đã đạt tồn kho.' : ''));
     } catch {
         showMessage('Không thể lưu vào giỏ hàng trên trình duyệt này.');
     } finally {

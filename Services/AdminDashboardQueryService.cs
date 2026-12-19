@@ -2,6 +2,7 @@ using System.Globalization;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models;
 using LUMI_Candle.Models.Database;
+using LUMI_Candle.Services.Customers;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Services;
@@ -32,7 +33,8 @@ public sealed class AdminDashboardQueryService(ApplicationDbContext db, TimeProv
                 order.OrderDate >= previousStartUtc && order.OrderDate < endUtc)
             .GroupBy(order => new { Date = order.OrderDate.AddHours(VietnamOffset.TotalHours).Date, order.Status })
             .Select(group => new OrderDay(group.Key.Date, group.Key.Status, group.Count(),
-                group.Sum(order => order.TotalAmount) ?? 0m))
+                group.Sum(order => order.TotalAmount) ?? 0m,
+                group.Count(order => order.CustomerUserId == null && order.Status != OrderStatuses.Cancelled)))
             .ToListAsync(cancellationToken);
 
         var current = orderDays.Where(day => DateOnly.FromDateTime(day.Date) >= firstDay).ToArray();
@@ -73,11 +75,124 @@ public sealed class AdminDashboardQueryService(ApplicationDbContext db, TimeProv
             .Take(5)
             .ToListAsync(cancellationToken);
 
+        var customers = await GetCustomerStatsAsync(startUtc, endUtc, current.Sum(day => day.GuestOrders), cancellationToken);
+        var shipments = await GetPendingShipmentAsync(cancellationToken);
+
         return new AdminAnalyticsPage(days, firstDay, today, Totals(current), Totals(previous), trend,
             current.GroupBy(day => day.Status).ToDictionary(
                 daysInStatus => daysInStatus.Key, daysInStatus => daysInStatus.Sum(day => day.Count)),
             products.Select(product => new AdminAnalyticsProduct(product.Key.ProductId, product.Key.SKU, product.Key.Name,
-                images.Resolve(product.Key.ImagePath), product.Units, product.Merchandise)).ToArray());
+                images.Resolve(product.Key.ImagePath), product.Units, product.Merchandise)).ToArray(),
+            customers, shipments);
+    }
+
+    private async Task<AdminCustomerStats> GetCustomerStatsAsync(DateTime startUtc, DateTime endUtc,
+        int guestOrders, CancellationToken cancellationToken)
+    {
+        var accounts = AdminCustomerService.CustomerAccounts(db).AsNoTracking();
+        var realOrders = db.Orders.AsNoTracking().Where(order => order.CustomerUserId != null &&
+            order.PaymentMethod == OrderPaymentMethods.Cod);
+
+        // Pre-aggregate by customer before joining the account directory. That keeps a
+        // customer with multiple orders (or a customer with no orders) to one row.
+        var orderFacts = realOrders.GroupBy(order => order.CustomerUserId)
+            .Select(group => new
+            {
+                UserId = group.Key,
+                Completed = group.Count(order => order.Status == OrderStatuses.Completed),
+                CompletedBefore = group.Count(order => order.Status == OrderStatuses.Completed && order.OrderDate < startUtc),
+                InPeriod = group.Count(order => order.Status != OrderStatuses.Cancelled &&
+                    order.OrderDate >= startUtc && order.OrderDate < endUtc)
+            });
+
+        var accountFacts = from account in accounts
+                           join facts in orderFacts on account.Id equals facts.UserId into totals
+                           from facts in totals.DefaultIfEmpty()
+                           select new
+                           {
+                               account.CreatedAt,
+                               Completed = (int?)facts.Completed ?? 0,
+                               CompletedBefore = (int?)facts.CompletedBefore ?? 0,
+                               InPeriod = (int?)facts.InPeriod ?? 0
+                           };
+        var stats = await accountFacts.GroupBy(_ => 1).Select(group => new
+        {
+            Total = group.Count(),
+            NewCustomers = group.Count(account => account.CreatedAt >= startUtc && account.CreatedAt < endUtc),
+            Purchased = group.Count(account => account.Completed > 0),
+            Placed = group.Count(account => account.InPeriod > 0),
+            Repeat = group.Count(account => account.InPeriod > 0 && account.CompletedBefore > 0)
+        }).SingleOrDefaultAsync(cancellationToken);
+
+        var spending = realOrders.Where(order => order.Status == OrderStatuses.Completed &&
+                order.OrderDate >= startUtc && order.OrderDate < endUtc)
+            .GroupBy(order => order.CustomerUserId)
+            .Select(group => new { UserId = group.Key, TotalSpent = group.Sum(order => order.TotalAmount) ?? 0m });
+        var top = await (from total in spending
+                         join account in accounts on total.UserId equals account.Id
+                         join profile in db.CustomerProfiles.AsNoTracking() on account.Id equals profile.UserId into profiles
+                         from profile in profiles.DefaultIfEmpty()
+                         orderby total.TotalSpent descending, account.Id
+                         select new AdminAnalyticsCustomer(
+                             profile != null && profile.FullName != "" ? profile.FullName : account.DisplayName,
+                             total.TotalSpent))
+            .Take(3).ToArrayAsync(cancellationToken);
+
+        return new AdminCustomerStats(stats?.Total ?? 0, stats?.NewCustomers ?? 0, stats?.Purchased ?? 0,
+            stats?.Placed ?? 0, stats?.Repeat ?? 0, guestOrders, top);
+    }
+
+    private async Task<AdminPendingShipment> GetPendingShipmentAsync(CancellationToken cancellationToken)
+    {
+        var openOrders = db.Orders.AsNoTracking().Where(order => order.PaymentMethod == OrderPaymentMethods.Cod &&
+            OrderStatuses.Open.Contains(order.Status));
+
+        // One grouped query for the table, the status breakdown and the quantity KPI,
+        // including lines split by a promotion and products no longer offered for sale.
+        var groups = await db.OrderItems.AsNoTracking()
+            .Where(item => item.Order.PaymentMethod == OrderPaymentMethods.Cod && OrderStatuses.Open.Contains(item.Order.Status))
+            .GroupBy(item => new
+            {
+                item.VariantId,
+                item.Order.Status,
+                ProductName = item.Variant.Product.Name,
+                item.Variant.Product.SKU,
+                VariantName = item.Variant.Name,
+                item.Variant.Stock,
+                item.Variant.ImagePath,
+                item.Variant.UpdatedAt,
+                ProductImage = item.Variant.Product.ImagePath
+            })
+            .Select(group => new { group.Key, Quantity = group.Sum(item => (long)item.Quantity) })
+            .ToListAsync(cancellationToken);
+
+        var products = groups.GroupBy(row => new
+        {
+            row.Key.VariantId,
+            row.Key.ProductName,
+            row.Key.SKU,
+            row.Key.VariantName,
+            row.Key.Stock,
+            row.Key.ImagePath,
+            row.Key.UpdatedAt,
+            row.Key.ProductImage
+        }).Select(group =>
+        {
+            var quantities = new AdminShipmentQuantities(
+                group.Where(row => row.Key.Status == OrderStatuses.Pending).Sum(row => row.Quantity),
+                group.Where(row => row.Key.Status == OrderStatuses.Processing).Sum(row => row.Quantity),
+                group.Where(row => row.Key.Status == OrderStatuses.Shipping).Sum(row => row.Quantity));
+            var image = images.ResolveVariant(group.Key.SKU, group.Key.VariantName, group.Key.ImagePath, group.Key.UpdatedAt)
+                ?? images.Resolve(group.Key.ProductImage);
+            return new AdminPendingShipmentVariant(group.Key.VariantId, group.Key.ProductName, group.Key.VariantName,
+                image, group.Key.Stock, quantities);
+        }).OrderByDescending(product => product.Quantities.Total).ThenBy(product => product.VariantId).ToArray();
+
+        var totalQuantities = new AdminShipmentQuantities(products.Sum(row => row.Quantities.Pending),
+            products.Sum(row => row.Quantities.Processing), products.Sum(row => row.Quantities.Shipping));
+        var orderCount = await openOrders.CountAsync(cancellationToken);
+        return new AdminPendingShipment(orderCount, totalQuantities, products.Take(8).ToArray(),
+            Math.Max(0, products.Length - 8));
     }
 
     private static DateTime AtVietnamMidnight(DateOnly date) =>
@@ -100,7 +215,7 @@ public sealed class AdminDashboardQueryService(ApplicationDbContext db, TimeProv
         return new AdminAnalyticsTotals(orders, completed, revenue);
     }
 
-    private sealed record OrderDay(DateTime Date, string Status, int Count, decimal Total);
+    private sealed record OrderDay(DateTime Date, string Status, int Count, decimal Total, int GuestOrders);
 
     public async Task<AdminDashboard> GetAsync(CancellationToken cancellationToken)
     {

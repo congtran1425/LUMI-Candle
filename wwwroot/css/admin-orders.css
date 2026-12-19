@@ -23,6 +23,20 @@
     display: none !important;
 }
 
+.orders-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin-bottom: .95rem;
+    color: #815036;
+    font-size: .82rem;
+    text-underline-offset: .18em;
+}
+
+.orders-back-link:hover {
+    color: #5d3927;
+}
+
 .orders-heading {
     display: flex;
     align-items: flex-end;
@@ -168,6 +182,15 @@
     background: #f5e4d3;
 }
 
+.orders-page[data-open-filter] .orders-workflow-card[data-status="completed"] {
+    opacity: .5;
+}
+
+.orders-page[data-open-filter] .orders-workflow-card[data-status="completed"]:hover,
+.orders-page[data-open-filter] .orders-workflow-card[data-status="completed"]:focus-visible {
+    opacity: .9;
+}
+
 .orders-workflow-icon,
 .orders-avatar {
     display: inline-grid;
@@ -234,6 +257,139 @@
 
 .orders-tabs button[aria-pressed="true"] {
     color: #75462e;
+}
+
+.orders-filter-bar {
+    display: grid;
+    gap: .48rem;
+    padding: .62rem .9rem;
+    border: 1px solid #e7cbb3;
+    border-radius: .9rem;
+    background: #fcf6ee;
+    font-size: .8rem;
+}
+
+.orders-filter-heading,
+.orders-filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem .5rem;
+    min-width: 0;
+}
+
+.orders-filter-label {
+    color: #916a52;
+    font-size: .73rem;
+    font-weight: 650;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+
+.orders-filter-chips {
+    flex: 1 1 auto;
+}
+
+.orders-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .36rem;
+    min-width: 0;
+    max-width: 100%;
+    padding: .15rem .25rem .15rem .65rem;
+    border: 1px solid #e7cdb8;
+    border-radius: 2rem;
+    background: #fffdf9;
+    color: var(--order-ink);
+    overflow-wrap: anywhere;
+}
+
+#order-filter-variant {
+    padding-left: .25rem;
+}
+
+.orders-filter-chip :is(img, .orders-filter-thumbnail) {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 50%;
+    background: #f1e4d7;
+    color: #9b6a49;
+    object-fit: cover;
+    font-size: .7rem;
+}
+
+.orders-filter-variant-name {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .2rem .32rem;
+    min-width: 0;
+}
+
+#order-filter-variant-name::before {
+    margin-right: .32rem;
+    content: "·";
+}
+
+.orders-filter-chip button {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #f2e7db;
+    color: #8d6044;
+    font-size: .68rem;
+}
+
+.orders-filter-chip button:hover {
+    background: #e8cdb6;
+    color: #5e3927;
+}
+
+.orders-filter-clear {
+    min-height: 1.9rem;
+    margin-left: auto;
+    padding: .2rem .12rem;
+    border: 0;
+    border-radius: .2rem;
+    background: transparent;
+    color: #a13f2c;
+    text-decoration: underline;
+    text-underline-offset: .14em;
+}
+
+.orders-filter-clear:hover {
+    color: #75281d;
+}
+
+.orders-filter-summary {
+    margin: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+    color: var(--order-muted);
+}
+
+.orders-filter-summary strong {
+    color: var(--order-ink);
+}
+
+.orders-variant-quantity {
+    display: inline-block;
+    margin-left: .35rem;
+    padding: .17rem .4rem;
+    border-radius: .35rem;
+    background: #f3e4d7;
+    color: #845033;
+    font-size: .72rem;
+    font-weight: 650;
+    white-space: nowrap;
 }
 
 .orders-controls {
@@ -759,7 +915,21 @@
 }
 
 @media (max-width: 767.98px) {
-    .orders-heading {
+    .orders-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin-bottom: .95rem;
+    color: #815036;
+    font-size: .82rem;
+    text-underline-offset: .18em;
+}
+
+.orders-back-link:hover {
+    color: #5d3927;
+}
+
+.orders-heading {
         margin-bottom: 1.05rem;
     }
 
@@ -771,6 +941,18 @@
 
     .orders-search {
         grid-column: 1 / -1;
+    }
+
+    .orders-filter-bar {
+        padding-inline: .65rem;
+    }
+
+    .orders-filter-chips {
+        flex-basis: 65%;
+    }
+
+    .orders-filter-clear {
+        margin-left: 0;
     }
 
     .orders-select .form-select {

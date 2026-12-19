@@ -6,7 +6,7 @@ namespace LUMI_Candle.Services;
 public sealed record AdminCatalogOption(int Id, string Name, bool IsActive = true);
 
 public sealed record AdminCatalogVariant(int Id, string Name, string Price, int Stock, bool IsActive,
-    byte[] RowVersion, string? ImagePath, bool IsCover);
+    byte[] RowVersion, string? ImagePath, bool IsCover, int? WeightGrams = null, string? WickType = null);
 
 public sealed record AdminCatalogProduct(int Id, string Sku, string Name, int CategoryId, int ScentGroupId,
     string? Description, bool IsActive, DateTime? UpdatedAt, IReadOnlyList<AdminCatalogVariant> Variants,
@@ -65,6 +65,31 @@ public sealed class SaveAdminVariantRequest
 
     [Range(0, int.MaxValue)]
     public int? Stock { get; init; }
+
+    private int? weightGrams;
+    private string? wickType;
+
+    [Range(1, 5000)]
+    public int? WeightGrams
+    {
+        get => weightGrams;
+        init { weightGrams = value; WeightGramsSpecified = true; }
+    }
+
+    [StringLength(16)]
+    [RegularExpression("cotton|wood")]
+    public string? WickType
+    {
+        get => wickType;
+        init { wickType = value; WickTypeSpecified = true; }
+    }
+
+    // An older admin client omitting a field must not erase its persisted value.
+    [JsonIgnore]
+    public bool WeightGramsSpecified { get; private set; }
+
+    [JsonIgnore]
+    public bool WickTypeSpecified { get; private set; }
 
     public bool IsActive { get; init; } = true;
     public byte[]? RowVersion { get; init; }

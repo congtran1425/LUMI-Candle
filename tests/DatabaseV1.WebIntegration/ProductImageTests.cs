@@ -93,7 +93,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             Assert.NotNull(updated.ImagePath);
             Assert.NotEqual(product.ImagePath, updated.ImagePath);
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(product.ImagePath)).StatusCode);
-            Assert.Contains(updated.ImagePath, await client.GetStringAsync("/Home/Products"));
+            Assert.Contains(updated.ImagePath, await client.GetStringAsync("/Home/Products?page=50"));
             using var stale = await PostWithToken(client, editUrl, token, Photo(png, product), HttpMethod.Put);
             Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
             Assert.Equal(2, directory.GetFiles().Length);

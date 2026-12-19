@@ -315,3 +315,321 @@
     .lumi-order-detail-actions button { width: 100%; }
     body:has(.lumi-account-detail) .lumi-chat-launcher { display: none; }
 }
+
+/***** Wishlist and reorder *****/
+.lumi-account-wishlist .lumi-account-shell, .lumi-account-orders .lumi-account-shell {
+    --customer-width: 1288px;
+}
+.lumi-account-menu-item[data-wishlist-menu][aria-current]::after { display: none; }
+.lumi-account-quick-tabs { display: none; }
+.lumi-wishlist-panel, .lumi-order-list-panel {
+    padding: clamp(1rem, 2vw, 1.55rem);
+    border: 1px solid var(--account-line);
+    border-radius: 20px;
+    background: #fcf8f3;
+}
+.lumi-wishlist-heading {
+    margin: 0 0 1rem;
+}
+.lumi-wishlist-heading h1 {
+    margin: 0;
+    color: var(--lumi-ink);
+    font: 500 clamp(1.8rem, 3vw, 2.4rem)/1.1 var(--lumi-heading-font);
+}
+.lumi-wishlist-heading h1 > span {
+    font: 500 .55em/1.5 "Be Vietnam Pro", system-ui, sans-serif;
+    color: #876455;
+}
+.lumi-wishlist-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1rem;
+}
+.lumi-wish-card {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #dfc9ba;
+    border-radius: 1rem;
+    background: #fffdfb;
+    opacity: 1;
+    transition: opacity .18s ease;
+}
+.lumi-wish-card.is-removing { opacity: 0; pointer-events: none; }
+.lumi-wish-photo { position: relative; aspect-ratio: 1; overflow: hidden; background: #f0e4d9; }
+.lumi-wish-photo > a { position: absolute; inset: 0; display: block; }
+.lumi-wish-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lumi-wish-photo.is-unavailable img { opacity: .66; }
+.lumi-wish-label {
+    position: absolute;
+    z-index: 1;
+    top: .55rem;
+    left: .55rem;
+    color: #fff;
+    background: #654634;
+    font-size: .68rem;
+    line-height: 1.2;
+    font-weight: 600;
+    border-radius: .45rem;
+    padding: .24rem .42rem;
+}
+.lumi-wish-label-sale { background: #97382b; }
+.lumi-wish-meta { padding: .65rem .75rem .85rem; }
+.lumi-wish-name {
+    min-width: 0;
+    margin: 0 0 .25rem;
+    color: #583120;
+    font: 600 1.06rem/1.15 var(--lumi-heading-font);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.lumi-wish-name a {
+    color: inherit;
+    text-decoration: none;
+}
+.lumi-wish-name a:hover { text-decoration: underline; }
+.lumi-wish-price {
+    min-height: 2.05rem;
+    padding-right: 2.25rem;
+    font-size: .82rem;
+    line-height: 1.2;
+    color: #583120;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.lumi-wish-price strong { font-weight: 650; white-space: nowrap; }
+.lumi-wish-price del { font-size: .72rem; color: #a48877; white-space: nowrap; }
+.lumi-wish-price.is-discounted strong { color: #97382b; }
+.lumi-wish-remove {
+    position: absolute;
+    z-index: 2;
+    width: 1.85rem;
+    height: 1.85rem;
+    top: .5rem;
+    right: .5rem;
+    font-size: .8rem;
+}
+.lumi-wish-remove[aria-pressed="true"] {
+    border-color: transparent;
+    background: rgb(255 250 244 / 95%);
+}
+.lumi-wish-cart {
+    position: absolute;
+    display: inline-grid;
+    place-items: center;
+    color: #fff3e6;
+    background: #784630;
+    font-size: .86rem;
+    border: 1px solid #784630;
+    padding: 0;
+    width: 2rem;
+    height: 2rem;
+    right: .7rem;
+    bottom: .75rem;
+    border-radius: 50%;
+}
+.lumi-wish-cart:not(:disabled):hover { background: #633522; }
+.lumi-wish-cart:disabled {
+    color: #aa907b;
+    background: #e5d7cb;
+    border-color: #e5d7cb;
+}
+.lumi-wishlist-empty {
+    min-height: 13rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: .85rem;
+    text-align: center;
+    font-size: .94rem;
+    color: #755852;
+}
+.lumi-wishlist-empty > i { font-size: 2rem; color: #b8937d; }
+.lumi-order-unavailable, .lumi-order-review-link {
+    display: block;
+    margin-top: .18rem;
+    font-size: .74rem;
+    color: #97382b;
+}
+.lumi-order-review-link { color: var(--account-brown); text-underline-offset: .15em; font-weight: 600; }
+.lumi-order-list-panel .lumi-account-list-heading h1 {
+    color: var(--lumi-ink);
+    font-size: clamp(1.85rem, 3vw, 2.4rem);
+}
+.lumi-order-list-panel .lumi-order-card {
+    padding: 1rem 1.15rem;
+    border-radius: 1rem;
+    box-shadow: none;
+    background: #fff;
+}
+.lumi-order-list-panel .lumi-order-item-info > strong {
+    font: 700 1.03rem/1.2 var(--lumi-heading-font);
+}
+.lumi-order-list-panel .lumi-order-total strong { color: #97382b; }
+.lumi-order-list-panel .lumi-account-actions form {
+    display: flex;
+}
+[data-order-reorder] button { gap: .35rem; }
+[data-order-reorder] button:disabled { opacity: .68; cursor: wait; }
+.lumi-reorder-result {
+    position: fixed;
+    z-index: 1085;
+    right: 1.75rem;
+    top: 6rem;
+    width: min(22rem, calc(100vw - 2rem));
+    padding: 1rem;
+    border: 1px solid #ddcbbf;
+    border-radius: 1rem;
+    background: #fffdfb;
+    box-shadow: 0 16px 36px rgb(74 28 28 / 15%);
+    animation: lumi-reorder-appear .18s ease-out;
+}
+.lumi-reorder-result h2 {
+    display: flex;
+    gap: .55rem;
+    align-items: baseline;
+    margin-bottom: .55rem;
+    font: 650 .97rem/1.4 "Be Vietnam Pro", system-ui, sans-serif;
+    color: #583120;
+}
+.lumi-reorder-result h2 i { color: #39814c; }
+.lumi-reorder-result h2 i.is-error { color: #97382b; }
+.lumi-reorder-lines {
+    margin: 0 0 .7rem;
+    padding-left: 1.15rem;
+    color: #725344;
+    font-size: .82rem;
+    line-height: 1.5;
+    max-height: min(14rem, 40vh);
+    overflow-y: auto;
+}
+.lumi-reorder-skipped { color: #97382b; }
+.lumi-reorder-result .customer-note { margin-bottom: .7rem; }
+.lumi-reorder-actions { display: flex; gap: .5rem; }
+.lumi-reorder-actions > * { flex: 1; }
+@keyframes lumi-reorder-appear {
+    from { opacity: 0; transform: translateY(.6rem); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (min-width: 768px) and (max-width: 1250px) {
+    .lumi-wishlist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+}
+@media (min-width: 768px) and (max-width: 1000px) {
+    .lumi-wishlist-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+    .lumi-account-wishlist .lumi-account-breadcrumb, .lumi-account-orders .lumi-account-breadcrumb {
+        display: flex !important;
+        gap: .25rem;
+        font-size: .78rem;
+        margin-bottom: 1.1rem;
+    }
+    .lumi-account-quick-tabs {
+        display: flex;
+        align-items: center;
+        gap: .45rem;
+        margin: 0 0 .65rem;
+    }
+    .lumi-account-quick-tabs a {
+        text-decoration: none;
+        color: #583120;
+        background: #fff;
+        border: 1px solid #ddcbbf;
+        border-radius: 999px;
+        padding: .42rem .85rem;
+        font-size: .83rem;
+        white-space: nowrap;
+    }
+    .lumi-account-quick-tabs a[aria-current] {
+        background: #784630;
+        color: #fff3e6;
+        border-color: #784630;
+        font-weight: 600;
+    }
+    .lumi-wishlist-panel, .lumi-order-list-panel { padding: 1rem; border-radius: 1rem; }
+    .lumi-wishlist-heading { margin: 0; padding-bottom: .35rem; }
+    .lumi-wishlist-heading h1 { font-size: 1.65rem; }
+    .lumi-wishlist-grid { display: block; }
+    .lumi-wish-card {
+        display: grid;
+        grid-template-columns: 72px minmax(0, 1fr) auto auto;
+        align-items: center;
+        column-gap: .55rem;
+        padding: .62rem 0;
+        border: 0;
+        border-top: 1px solid #ead8c9;
+        border-radius: 0;
+        background: transparent;
+    }
+    .lumi-wish-photo {
+        border-radius: .55rem;
+        width: 72px;
+        height: 72px;
+        overflow: hidden;
+    }
+    .lumi-wish-label {
+        font-size: .58rem;
+        padding: .15rem .27rem;
+        inset-inline-start: .22rem;
+        top: .22rem;
+        white-space: nowrap;
+    }
+    .lumi-wish-meta { padding: 0; min-width: 0; }
+    .lumi-wish-name { display: block; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+    .lumi-wish-price {
+        padding: 0;
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: start;
+        gap: .1rem .3rem;
+        min-height: 0;
+        font-size: .78rem;
+    }
+    .lumi-wish-price del { font-size: .66rem; }
+    .lumi-wish-remove, .lumi-wish-cart {
+        position: static;
+        width: 2rem;
+        height: 2rem;
+    }
+    .lumi-wish-remove[aria-pressed="true"] { background: #fbeee8; border-color: #e1b8aa; }
+    .lumi-order-list-panel .lumi-account-list-heading {
+        margin: .3rem 0 .5rem;
+    }
+    .lumi-order-list-panel .lumi-order-back { display: none !important; }
+    .lumi-order-list-panel .lumi-order-card {
+        padding: .8rem 1rem;
+        margin-bottom: .85rem;
+    }
+    .lumi-account-orders .lumi-order-items-compact .lumi-order-item:not(:first-child) { display: flex; }
+    .lumi-account-orders .lumi-order-items-compact .lumi-order-item-price { display: inline; font-size: .78rem; }
+    .lumi-order-list-panel .lumi-order-thumb { width: 56px; height: 56px; }
+    .lumi-order-list-panel .lumi-order-item { gap: .55rem; align-items: center; }
+    .lumi-order-list-panel .lumi-order-item-info > strong { font-size: 1rem; }
+    .lumi-order-card-footer { flex-direction: column; align-items: stretch; gap: .7rem; }
+    .lumi-order-card-footer .lumi-account-actions { justify-content: end; gap: .5rem; }
+    .lumi-order-list-panel .lumi-order-card-footer .lumi-account-actions > *,
+    .lumi-order-list-panel .lumi-order-card-footer .lumi-account-actions form > button { flex: 1; }
+    .lumi-reorder-result {
+        inset: auto .75rem max(1rem, env(safe-area-inset-bottom));
+        width: auto;
+        max-width: unset;
+        padding: 1rem;
+    }
+}
+@media (max-width: 359px) {
+    .lumi-wish-card { column-gap: .3rem; grid-template-columns: 64px minmax(0,1fr) auto auto; }
+    .lumi-wish-photo { width: 64px; height: 64px; }
+    .lumi-wish-remove, .lumi-wish-cart { width: 1.85rem; height: 1.85rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .lumi-wish-card { transition: none; }
+    .lumi-reorder-result { animation: none; }
+}
