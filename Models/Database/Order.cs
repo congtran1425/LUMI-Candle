@@ -11,6 +11,9 @@ public static class OrderStatuses
     public static IReadOnlyList<string> All { get; } = Array.AsReadOnly(
         new[] { Pending, Processing, Shipping, Completed, Cancelled });
 
+    public static IReadOnlyList<string> Open { get; } = Array.AsReadOnly(
+        new[] { Pending, Processing, Shipping });
+
     public static IReadOnlyList<string> Progress { get; } = Array.AsReadOnly(
         new[] { Pending, Processing, Shipping, Completed });
 

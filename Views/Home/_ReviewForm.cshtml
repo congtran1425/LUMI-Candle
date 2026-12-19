@@ -3,6 +3,8 @@
     var purchases = Model.Reviews!.EligibleItems;
     var filter = Model.Filter;
     var draft = Model.Draft;
+    var chosenItem = draft?.OrderItemId ??
+        (int.TryParse(Context.Request.Query["reviewItem"], out var reviewItem) ? reviewItem : 0);
     var target = filter.RouteValues(Model.Product.Id);
     var action = Url.Action("Create", "ProductReviews", target) + "#danh-gia";
     var hints = new[] { "Rất tệ", "Không hài lòng", "Bình thường", "Hài lòng", "Tuyệt vời" };
@@ -26,7 +28,7 @@
                 <select name="OrderItemId" aria-label="Chọn đơn và phân loại bạn muốn đánh giá" required>
                     @foreach (var purchase in purchases)
                     {
-                        <option value="@purchase.OrderItemId" selected="@(purchase.OrderItemId == draft?.OrderItemId)">
+                        <option value="@purchase.OrderItemId" selected="@(purchase.OrderItemId == chosenItem)">
                             Đơn @purchase.OrderCode · @purchase.VariantName
                         </option>
                     }

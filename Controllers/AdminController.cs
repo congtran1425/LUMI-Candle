@@ -299,13 +299,20 @@ public sealed class AdminController(
     }
 
     [HttpGet("Orders")]
-    public IActionResult Orders(string? customerUserId)
+    public async Task<IActionResult> Orders(string? customerUserId, int? variantId, string? from,
+        int? analyticsDays, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrEmpty(customerUserId) && !User.IsInRole(AdminAccessOptions.Role))
             return Forbid();
 
+        var useDatabase = configuration.GetValue("Database:UseAdminOrders", false);
         ViewData["OrdersCustomerId"] = customerUserId;
-        ViewData["UseDatabaseOrders"] = configuration.GetValue("Database:UseAdminOrders", false);
+        ViewData["UseDatabaseOrders"] = useDatabase;
+        ViewData["OrdersFromAnalytics"] = from == "analytics";
+        ViewData["OrdersAnalyticsDays"] = analyticsDays is int days && AdminAnalyticsPage.Periods.Contains(days) ? days : 30;
+        ViewData["OrdersVariantId"] = variantId;
+        if (variantId is int id && useDatabase)
+            ViewData["OrdersVariant"] = await orderQueries.GetVariantAsync(id, cancellationToken);
         return View();
     }
 
@@ -319,14 +326,18 @@ public sealed class AdminController(
 
     [HttpGet("Orders/List")]
     public async Task<IActionResult> OrderList(string? q, string? status, int days = 0, string? sort = null,
-        int page = 1, string? customerUserId = null, CancellationToken cancellationToken = default)
+        int page = 1, string? customerUserId = null, int? variantId = null, string? from = null,
+        CancellationToken cancellationToken = default)
     {
         if (!configuration.GetValue("Database:UseAdminOrders", false))
             return NotFound();
         if (!string.IsNullOrEmpty(customerUserId) && !User.IsInRole(AdminAccessOptions.Role))
             return Forbid();
 
-        return Json(await orderQueries.GetPageAsync(q, status, days, sort == "oldest", page, cancellationToken, customerUserId));
+        var fromAnalytics = from == "analytics";
+        var oldestFirst = sort == "oldest" || (sort == null && fromAnalytics);
+        return Json(await orderQueries.GetPageAsync(q, status, days, oldestFirst, page, cancellationToken, customerUserId,
+            variantId, fromAnalytics));
     }
 
     [HttpGet("Orders/{orderId:int}")]

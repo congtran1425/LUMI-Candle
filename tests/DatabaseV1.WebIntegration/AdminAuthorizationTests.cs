@@ -64,7 +64,8 @@ public sealed partial class AdminAuthorizationTests
         });
         foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
                      "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data",
-                     "/Admin/Orders/Data", "/Admin/Orders/List",
+                     "/Admin/Orders/Data", "/Admin/Orders/List", "/Admin/Orders/List?status=open&variantId=1",
+                     "/Admin/Orders?status=open&variantId=1&from=analytics",
                      "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit",
                      "/Admin/Blog/Articles", "/Admin/Blog/Articles/New", "/Admin/Blog/Articles/Data",
                      "/Admin/Blog/Categories/Data", "/Admin/Blog/Comments/Data", "/Admin/Blog/Reactions/Summary" })
@@ -92,7 +93,8 @@ public sealed partial class AdminAuthorizationTests
 
         foreach (var route in new[] { "/Admin/Analytics", "/Admin/Dashboard", "/Admin/Dashboard/Data", "/Admin/Support",
                      "/Admin/Products", "/Admin/Products/1", "/Admin/Products/Images", "/Admin/Products/Data",
-                     "/Admin/Orders/Data", "/Admin/Orders/List",
+                     "/Admin/Orders/Data", "/Admin/Orders/List", "/Admin/Orders/List?status=open&variantId=1",
+                     "/Admin/Orders?status=open&variantId=1&from=analytics",
                      "/Admin/Articles", "/Admin/Articles/Create", "/Admin/Articles/1/Edit",
                      "/Admin/Blog/Articles", "/Admin/Blog/Articles/New", "/Admin/Blog/Articles/Data",
                      "/Admin/Blog/Categories/Data", "/Admin/Blog/Comments/Data", "/Admin/Blog/Reactions/Summary" })

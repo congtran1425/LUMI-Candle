@@ -1,4 +1,4 @@
-@model CustomerSearchViewModel
+@model ProductListingViewModel
 @{
     ViewData["Title"] = "Tìm kiếm sản phẩm";
 }
@@ -7,30 +7,30 @@
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/catalog.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/search.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/catalog-filters.css" asp-append-version="true" />
 }
 
-<div class="lumi-customer-page">
-    <div class="customer-width customer-content customer-search-page">
-        <header class="customer-heading">
-            <p class="search-eyebrow">Tìm mùi hương dành riêng cho bạn</p>
-            <h1 class="customer-title">Tìm kiếm sản phẩm</h1>
-            <p class="customer-intro">Khám phá nến thơm theo tên sản phẩm hoặc mùi hương bạn yêu thích.</p>
+<div class="lumi-customer-page catalog-filter-page">
+    <div class="customer-width customer-content customer-search-page catalog-filter-width">
+        <header class="customer-heading catalog-listing-heading">
+            <h1 class="customer-title">Tìm kiếm</h1>
         </header>
-
-        <form class="search-form" asp-controller="Home" asp-action="Search" method="get" role="search">
-            <div class="customer-field search-field">
-                <label for="search-query">Tên nến hoặc mùi hương</label>
-                <input class="form-control customer-control" id="search-query" name="q" type="search"
-                       value="@Model.Query" placeholder="Ví dụ: lavender, vanilla, hoa hồng…"
-                       autocomplete="off" />
-            </div>
-            <button class="customer-button search-submit" type="submit">
-                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                Tìm kiếm
-            </button>
+        <form class="catalog-keyword-form" asp-controller="Home" asp-action="Search" method="get" role="search">
+            <button type="submit" aria-label="Tìm kiếm sản phẩm"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button>
+            <label for="search-query" class="visually-hidden">Tên nến hoặc mùi hương</label>
+            <input id="search-query" name="q" type="search" maxlength="100" value="@Model.Query.Keyword"
+                   placeholder="Tên nến hoặc mùi hương…" autocomplete="off" />
+            @if (Model.HasSearched)
+            {
+                <a asp-controller="Home" asp-action="Search" aria-label="Xóa từ khóa"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
+            }
         </form>
 
-        @if (!Model.HasSearched)
+        @if (Model.HasSearched)
+        {
+            <partial name="_ProductListing" model="Model" />
+        }
+        else
         {
             <section class="search-state customer-panel" aria-labelledby="search-start-title">
                 <span class="search-state-icon" aria-hidden="true"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
@@ -39,48 +39,12 @@
                 <a class="customer-text-link" asp-controller="Home" asp-action="Products">Xem tất cả sản phẩm</a>
             </section>
         }
-        else if (Model.Products.Count == 0)
-        {
-            <section class="search-state customer-panel" aria-labelledby="search-empty-title" role="status">
-                <span class="search-state-icon" aria-hidden="true"><i class="fa-regular fa-face-frown"></i></span>
-                <h2 class="customer-section-title" id="search-empty-title">Chưa tìm thấy sản phẩm phù hợp</h2>
-                <p class="customer-note">Không có kết quả cho “<strong>@Model.Query</strong>”. Hãy thử từ khóa khác hoặc khám phá bộ sưu tập của LUMI.</p>
-                <a class="customer-button search-catalog-link" asp-controller="Home" asp-action="Products">Khám phá sản phẩm</a>
-            </section>
-        }
-        else
-        {
-            <section class="search-results" aria-labelledby="search-results-title">
-                <div class="search-results-heading">
-                    <div>
-                        <h2 class="customer-section-title" id="search-results-title">Kết quả tìm kiếm</h2>
-                        <p class="customer-note">Từ khóa: “@Model.Query”</p>
-                    </div>
-                    <p class="catalog-count" role="status">Tìm thấy @Model.Products.Count sản phẩm</p>
-                </div>
-                <div class="catalog-grid">
-                    @foreach (var product in Model.Products)
-                    {
-                        <article class="catalog-card">
-                            <a class="catalog-card-link" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
-                                <div class="catalog-image">
-                                    <partial name="_ProductSaleTag" model="product.StartingVariant" />
-                                    <img src="@Url.Content(product.ImagePath)" alt="@product.Name" width="576" height="576" loading="lazy" />
-                                </div>
-                                <p class="catalog-scent">
-                                    @product.ScentGroup
-                                    @if (product.ScentLabel != product.ScentGroup)
-                                    {
-                                        <text> · @product.ScentLabel</text>
-                                    }
-                                </p>
-                                <h3 class="catalog-name">@product.Name</h3>
-                                <p class="catalog-price"><partial name="_ProductPrice" model="(product.BasePrice, product.StartingVariant.OriginalPrice, true)" /></p>
-                            </a>
-                        </article>
-                    }
-                </div>
-            </section>
-        }
     </div>
 </div>
+
+@section Scripts {
+    @if (Model.HasSearched)
+    {
+        <script type="module" src="~/js/customer/product-filters.js" asp-append-version="true"></script>
+    }
+}

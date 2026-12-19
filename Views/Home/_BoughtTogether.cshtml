@@ -1,0 +1,74 @@
+@using LUMI_Candle.Services.Catalog
+@using System.Globalization
+@model BoughtTogetherResult
+@if (Model.Current is { } current && Model.Products.Count > 0)
+{
+    var initial = current.Variants.FirstOrDefault(variant => variant.IsCover) ?? current.Variants[0];
+    var bundle = new[] { new RecommendedProduct(current, "current", "Đang xem") }.Concat(Model.Products).ToArray();
+    var total = Model.Products.Sum(item => item.DefaultVariant.Price) + (initial.Stock > 0 ? initial.Price : 0);
+    var count = Model.Products.Count + (initial.Stock > 0 ? 1 : 0);
+    <section class="lumi-recommendation-section lumi-bundle" data-bought-together aria-labelledby="bought-together-title">
+        <header class="lumi-recommendation-heading">
+            <h2 id="bought-together-title">Thường được mua cùng</h2>
+            <p>@(Model.BasedOnOrders ? $"Dựa trên đơn hàng của khách đã mua {current.Name}" : "Gợi ý kết hợp từ LUMI")</p>
+        </header>
+        <div class="lumi-bundle-panel">
+            <div class="lumi-bundle-items" style="--bundle-count: @bundle.Length">
+                @foreach (var entry in bundle)
+                {
+                    var isCurrent = entry.ReasonCode == "current";
+                    var product = entry.Product;
+                    var selected = isCurrent ? initial : entry.DefaultVariant;
+                    var variants = isCurrent ? product.Variants : entry.AvailableVariants.ToArray();
+                    var inStock = selected.IsActive && selected.Stock > 0;
+                    <article class="lumi-bundle-item @(inStock ? null : "is-unselected")" data-bundle-item
+                             data-current="@(isCurrent ? "true" : "false")" data-product-id="@product.Id"
+                             data-sku="@product.Sku" data-name="@product.Name">
+                        <div class="lumi-bundle-image">
+                            <a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
+                                <img src="@Url.Content(selected.ImagePath ?? product.ImagePath)" width="240" height="240"
+                                     alt="@product.Name" loading="lazy" decoding="async" data-bundle-image />
+                            </a>
+                            <input type="checkbox" class="lumi-bundle-checkbox" data-bundle-check
+                                   aria-label="Chọn @product.Name vào bộ sản phẩm" checked="@inStock" disabled="@(!inStock)" />
+                            @if (isCurrent)
+                            {
+                                <span class="lumi-bundle-current">Đang xem</span>
+                            }
+                        </div>
+                        <h3><a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">@product.Name</a></h3>
+                        <select class="lumi-bundle-variant" aria-label="Chọn phân loại @product.Name" data-bundle-variant>
+                            @foreach (var variant in variants)
+                            {
+                                <option value="@variant.Id" selected="@(variant == selected)" disabled="@(!variant.IsActive || variant.Stock == 0)"
+                                        data-price="@variant.Price.ToString("0", CultureInfo.InvariantCulture)"
+                                        data-original-price="@variant.OriginalPrice.ToString("0", CultureInfo.InvariantCulture)"
+                                        data-stock="@variant.Stock" data-image="@Url.Content(variant.ImagePath ?? product.ImagePath)">
+                                    @variant.Name@(variant.Stock == 0 ? " · Hết hàng" : "")
+                                </option>
+                            }
+                        </select>
+                        <p class="lumi-bundle-price">
+                            <strong data-bundle-price>@CustomerCatalog.FormatPrice(selected.Price)</strong>
+                            <del data-bundle-original hidden="@(selected.Price == selected.OriginalPrice)">@CustomerCatalog.FormatPrice(selected.OriginalPrice)</del>
+                        </p>
+                    </article>
+                }
+            </div>
+            <div class="lumi-bundle-summary">
+                <p data-bundle-count>Tổng cho @count sản phẩm đã chọn</p>
+                <strong class="lumi-bundle-total" data-bundle-total aria-live="polite">@CustomerCatalog.FormatPrice(total)</strong>
+                <button type="button" class="customer-button lumi-bundle-add" data-bundle-add disabled>
+                    <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+                    <span>Thêm @count sản phẩm vào giỏ</span>
+                </button>
+                <p class="lumi-recommendation-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                    Bỏ tick để bỏ chọn. Chọn phân loại để xem giá và hình ảnh tương ứng.</p>
+                <div class="lumi-bundle-feedback" role="status" aria-live="polite">
+                    <span data-bundle-feedback></span>
+                    <a asp-controller="Home" asp-action="Cart" data-bundle-cart-link hidden>Xem giỏ hàng →</a>
+                </div>
+            </div>
+        </div>
+    </section>
+}

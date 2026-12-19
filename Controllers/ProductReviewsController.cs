@@ -2,6 +2,7 @@ using System.Security.Claims;
 using LUMI_Candle.Models;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Services;
+using LUMI_Candle.Services.Catalog;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -11,7 +12,8 @@ namespace LUMI_Candle.Controllers;
 [Authorize(Policy = CustomerAccountDefaults.Policy)]
 [AutoValidateAntiforgeryToken]
 public sealed class ProductReviewsController(
-    ICustomerCatalogService catalog, ProductReviewService reviews, IConfiguration configuration) : Controller
+    ICustomerCatalogService catalog, ProductReviewService reviews, RecommendationService recommendations,
+    IConfiguration configuration) : Controller
 {
     private const int ReviewRequestSize = 16 * 1024 * 1024;
     private string? CustomerId => User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -82,6 +84,10 @@ public sealed class ProductReviewsController(
         var filter = ProductReviewFilter.Read(Request.Query);
         var page = await reviews.GetPublicAsync(product.Id, customerId, filter.Rating, filter.WithImages, filter.Sort, filter.Page, cancellationToken);
         Response.StatusCode = StatusCodes.Status400BadRequest;
-        return View("~/Views/Home/ProductDetail.cshtml", new ProductDetailPageModel(product, page, filter, input, error));
+        var suggested = await recommendations.GetProductRecommendationsAsync(product.Id, cancellationToken);
+        return View("~/Views/Home/ProductDetail.cshtml", new ProductDetailPageModel(product, page, filter, input, error)
+        {
+            Recommendations = suggested
+        });
     }
 }

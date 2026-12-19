@@ -1,5 +1,13 @@
+@using LUMI_Candle.Services
+@using LUMI_Candle.Models.Database
 @{
     ViewData["Title"] = "Quản lý đơn hàng";
+    var variantId = ViewData["OrdersVariantId"] as int?;
+    var variant = ViewData["OrdersVariant"] as AdminOrderVariantFilter;
+    var fromAnalytics = ViewData["OrdersFromAnalytics"] is true;
+    var requestedStatus = Context.Request.Query["status"].ToString();
+    var status = requestedStatus == "open" || OrderStatuses.All.Contains(requestedStatus) ? requestedStatus : "";
+    var statusName = status == "open" ? "Chưa giao xong" : OrderStatuses.Label(status);
     var workflow = new (string Status, string Label, string Icon)[]
     {
         ("pending", "Chờ xác nhận", "fa-clock"),
@@ -15,6 +23,10 @@
 
 <div class="orders-page" data-orders-base="@Url.Action("Orders", "Admin")" data-orders-list="@Url.Action("OrderList", "Admin")"
      data-customer-id="@(ViewData["OrdersCustomerId"])">
+    <a id="order-analytics-back" class="orders-back-link" asp-controller="Admin" asp-action="Analytics"
+       asp-route-days="@(ViewData["OrdersAnalyticsDays"])" hidden="@(!fromAnalytics)">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Quay lại Thống kê
+    </a>
     <header class="orders-heading">
         <h1>Quản lý đơn hàng</h1>
         <div class="orders-refresh">
@@ -50,12 +62,56 @@
 
     <section id="orders-board" class="orders-board" aria-label="Danh sách đơn hàng">
         <div class="orders-tabs" role="group" aria-label="Trạng thái đơn hàng">
-            <button type="button" data-order-filter="" aria-pressed="true">Tất cả đơn</button>
+            <button type="button" data-order-filter="" aria-pressed="@(string.IsNullOrEmpty(status) ? "true" : "false")">Tất cả đơn</button>
+            <button type="button" data-order-filter="open" aria-pressed="@(status == "open" ? "true" : "false")">Chưa giao xong</button>
             @foreach (var step in workflow)
             {
                 <button type="button" data-order-filter="@step.Status" aria-pressed="false">@step.Label</button>
             }
             <button type="button" data-order-filter="cancelled" aria-pressed="false">Đã hủy</button>
+        </div>
+
+        <div id="order-filter-bar" class="orders-filter-bar" role="region" aria-label="Bộ lọc đang áp dụng"
+             hidden="@(!variantId.HasValue && string.IsNullOrEmpty(status))">
+            <div class="orders-filter-heading">
+                <span class="orders-filter-label">Đang lọc</span>
+                <div class="orders-filter-chips">
+                    <span id="order-filter-variant" class="orders-filter-chip" data-variant-id="@variantId" hidden="@(!variantId.HasValue)">
+                        <img id="order-filter-image" src="@(variant?.Image is string image ? Url.Content("~" + image) : null)"
+                             width="25" height="25" alt="" hidden="@(variant?.Image is null)" />
+                        <span id="order-filter-image-fallback" class="orders-filter-thumbnail" aria-hidden="true" hidden="@(variant?.Image is not null)">
+                            <i class="fa-solid fa-box-open"></i>
+                        </span>
+                        <span class="orders-filter-variant-name">
+                            <strong id="order-filter-product-name">@(variant?.ProductName ?? "Sản phẩm không tồn tại")</strong>
+                            <span id="order-filter-variant-name" hidden="@(variant is null)">@variant?.VariantName</span>
+                        </span>
+                        <button type="button" data-remove-order-filter="variant" aria-label="Bỏ lọc sản phẩm">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </span>
+                    <span id="order-filter-status" class="orders-filter-chip" hidden="@(string.IsNullOrEmpty(status))">
+                        <span id="order-filter-status-name">@statusName</span>
+                        <button type="button" data-remove-order-filter="status" aria-label="Bỏ lọc trạng thái">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </span>
+                    <span id="order-filter-keyword" class="orders-filter-chip" hidden>
+                        <span id="order-filter-keyword-name"></span>
+                        <button type="button" data-remove-order-filter="keyword" aria-label="Bỏ từ khóa tìm kiếm">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </span>
+                    <span id="order-filter-period" class="orders-filter-chip" hidden>
+                        <span id="order-filter-period-name"></span>
+                        <button type="button" data-remove-order-filter="period" aria-label="Bỏ lọc thời gian">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </span>
+                </div>
+                <button id="order-filter-clear" class="orders-filter-clear" type="button">Bỏ tất cả bộ lọc</button>
+            </div>
+            <p id="order-filter-summary" class="orders-filter-summary" role="status">Đang tải thống kê…</p>
         </div>
 
         <div class="orders-controls" role="group" aria-label="Tìm và lọc đơn hàng">
@@ -234,7 +290,10 @@
                 <span data-order-customer></span>
             </div>
         </td>
-        <td role="cell" class="orders-quantity"><span data-order-quantity></span><span class="orders-mobile-quantity"> sản phẩm</span></td>
+        <td role="cell" class="orders-quantity">
+            <span data-order-quantity></span><span class="orders-mobile-quantity"> sản phẩm</span>
+            <span class="orders-variant-quantity" data-order-variant-quantity hidden></span>
+        </td>
         <td role="cell" class="orders-amount"><strong data-order-total></strong><span data-order-amount-label></span></td>
         <td role="cell" class="orders-row-status"><span class="orders-status" data-order-state></span></td>
         <td role="cell" class="orders-row-open" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></td>

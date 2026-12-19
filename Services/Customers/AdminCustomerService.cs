@@ -141,7 +141,7 @@ public sealed class AdminCustomerService(
         if (locked && (reason is null || reason.Length is < 5 or > 300))
             return AdminCustomerLockResult.InvalidReason;
 
-        var user = await CustomerAccounts().SingleOrDefaultAsync(account => account.Id == id, cancellationToken);
+        var user = await CustomerAccounts(db).SingleOrDefaultAsync(account => account.Id == id, cancellationToken);
         if (user is null)
             return AdminCustomerLockResult.Missing;
 
@@ -177,7 +177,7 @@ public sealed class AdminCustomerService(
         return AdminCustomerLockResult.Updated;
     }
 
-    private IQueryable<CustomerUser> CustomerAccounts()
+    internal static IQueryable<CustomerUser> CustomerAccounts(ApplicationDbContext db)
     {
         var customerRole = CustomerAccountDefaults.Role.ToUpperInvariant();
         var adminRole = AdminAccessOptions.Role.ToUpperInvariant();
@@ -205,7 +205,7 @@ public sealed class AdminCustomerService(
                 LastOrderDate = group.Max(order => (DateTime?)order.OrderDate)
             });
 
-        return from user in CustomerAccounts().AsNoTracking()
+        return from user in CustomerAccounts(db).AsNoTracking()
                join profile in db.CustomerProfiles.AsNoTracking() on user.Id equals profile.UserId into profiles
                from profile in profiles.DefaultIfEmpty()
                join total in totals on user.Id equals total.UserId into orderTotals

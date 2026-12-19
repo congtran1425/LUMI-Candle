@@ -1,0 +1,23 @@
+@model ProductListingViewModel
+@{
+    var pageUrl = Url.Action(Model.IsSearch ? "Search" : "Products", "Home")!;
+}
+<div class="catalog-listing" data-product-listing data-page-url="@pageUrl"
+     data-data-url="@Url.Action("ProductsData", "Home")" data-root="@Url.Content("~/")"
+     data-search="@(Model.IsSearch ? "1" : "0")" data-initial-query="@(Model.Result!.QueryString)" data-initial-total="@(Model.Result.Total)">
+    <div class="catalog-filter-home" data-filter-home>
+        <partial name="_ProductFilters" model="Model" />
+    </div>
+    <partial name="_ProductGrid" model="Model" />
+
+    <dialog class="catalog-sheet catalog-filter-sheet" data-filter-dialog aria-label="Bộ lọc">
+        <div data-filter-slot></div>
+    </dialog>
+    <dialog class="catalog-sheet catalog-sort-sheet" data-sort-dialog aria-labelledby="catalog-sort-dialog-title">
+        <div class="sort-sheet-header">
+            <h2 id="catalog-sort-dialog-title">Sắp xếp</h2>
+            <button type="button" class="catalog-icon-close" data-sort-close aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <partial name="_ProductSortOptions" model="Model" />
+    </dialog>
+</div>

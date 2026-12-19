@@ -1,0 +1,14 @@
+@model ProductListingViewModel
+@{
+    var result = Model.Result!;
+}
+<div class="catalog-sort-options" data-sort-options>
+    @foreach (var option in ProductQuery.SortOptions.Where(option => result.SupportsDiscounts || option.Key != "discount"))
+    {
+        <button type="button" class="catalog-sort-option @(result.Query.Sort == option.Key ? "is-selected" : "")"
+                data-sort-option="@option.Key" aria-pressed="@(result.Query.Sort == option.Key ? "true" : "false")">
+            <span>@option.Value</span>
+            <i class="fa-solid fa-check" aria-hidden="true" hidden="@(result.Query.Sort != option.Key)"></i>
+        </button>
+    }
+</div>
