@@ -132,10 +132,12 @@ public sealed class CustomerOrderQueryService(ApplicationDbContext db, ProductIm
         new(order.OrderCode, order.OrderDate, order.Status, order.Subtotal, order.ShippingFee, order.TotalAmount,
             order.Items.OrderBy(item => item.OrderItemId).Select(item => new CustomerOrderLine(item.ProductNameSnapshot,
                 item.VariantNameSnapshot, item.Quantity, item.LineTotal,
-                images.ResolveVariant(item.Variant.Product.SKU, item.Variant) ?? images.Resolve(item.Variant.Product.ImagePath)))
+                images.ResolveVariant(item.Variant.Product.SKU, item.Variant) ?? images.Resolve(item.Variant.Product.ImagePath),
+                item.OriginalUnitPrice, item.PromotionNameSnapshot))
                 .ToArray(),
             order.StatusHistories.OrderByDescending(entry => entry.ChangedAt).ThenByDescending(entry => entry.HistoryId)
-                .Select(entry => new CustomerOrderEvent(entry.NewStatus, entry.ChangedAt, EventMessage(entry))).ToArray());
+                .Select(entry => new CustomerOrderEvent(entry.NewStatus, entry.ChangedAt, EventMessage(entry))).ToArray(),
+            order.VoucherCode, order.DiscountAmount);
 
     private static string EventMessage(OrderStatusHistory entry) => entry.NewStatus switch
     {

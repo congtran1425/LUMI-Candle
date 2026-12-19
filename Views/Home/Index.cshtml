@@ -1,4 +1,4 @@
-﻿@model HomePageModel
+@model HomePageModel
 @{
     ViewData["Title"] = "Trang chủ";
     ViewData["IsHomePage"] = true;
@@ -55,6 +55,10 @@
     </div>
 </section>
 
+<div id="home-promotions" data-refresh-url="@Url.Action("FeaturedPromotions", "Home")">
+    <partial name="_PromotionShowcase" model="Model.Campaigns" />
+</div>
+
 <section class="lumi-featured pt-3 pb-4" id="products" aria-labelledby="lumi-products-title">
     <div class="container-fluid lumi-wide px-3 px-lg-4">
         <div class="text-center mb-4">
@@ -71,6 +75,7 @@
                     <article class="carousel-item card lumi-product-card bg-transparent border-0 text-center @(index == 0 ? "active" : "")"
                              data-position="@position" inert="@(index != 0)">
                         <div class="ratio lumi-product-cover rounded-3 overflow-hidden">
+                            <partial name="_ProductSaleTag" model="product.StartingVariant" />
                             @if (product.ImagePath.Length > 0)
                             {
                                 <img class="object-fit-cover" src="@Url.Content(product.ImagePath)"
@@ -84,7 +89,7 @@
                         </button>
                         <div class="card-body px-0 pt-3 pb-0">
                             <h3 class="h6 mb-1">@product.Name</h3>
-                            <p class="lumi-product-price small mb-2">Từ @CustomerCatalog.FormatPrice(product.BasePrice)</p>
+                            <p class="lumi-product-price small mb-2"><partial name="_ProductPrice" model="(product.BasePrice, product.StartingVariant.OriginalPrice, true)" /></p>
                             <a class="btn btn-sm lumi-btn-outline rounded-pill px-3"
                                asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">
                                 <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>
@@ -164,5 +169,6 @@
 </section>
 
 @section Scripts {
+    <script type="module" src="~/js/customer/promotion-showcase.js" asp-append-version="true"></script>
     <script type="module" src="~/js/home.js" asp-append-version="true"></script>
 }

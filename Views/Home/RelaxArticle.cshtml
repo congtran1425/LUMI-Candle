@@ -151,7 +151,7 @@
                                             <h3><a asp-controller="Home" asp-action="ProductDetail" asp-route-id="@product.Id">@product.Name</a></h3>
                                             <p>@string.Join(" · ", new[] { product.Notes.Top, product.Notes.Heart, product.Notes.Base }.Where(note => !string.IsNullOrWhiteSpace(note)))</p>
                                             <div class="reading-suggested-actions">
-                                                <strong>Từ @CustomerCatalog.FormatPrice(product.BasePrice)</strong>
+                                                <partial name="_ProductPrice" model="(product.BasePrice, product.StartingVariant.OriginalPrice, true)" />
                                                 @if (cheapest is not null && !Model.Preview)
                                                 {
                                                     <button type="button" class="reading-add" aria-label="Thêm @product.Name vào giỏ hàng"

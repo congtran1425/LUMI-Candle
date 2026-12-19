@@ -1,0 +1,92 @@
+.lumi-voucher { margin: .65rem 0 .8rem; }
+.lumi-voucher-trigger {
+    display: grid; grid-template-columns: auto 1fr auto auto; align-items: center;
+    gap: .5rem; width: 100%; min-height: 2.65rem; padding: .4rem .65rem; text-align: left;
+    color: #5b3628; background: #fffaf3; border: 1px solid #e7d8c8; border-radius: .7rem;
+    font: inherit; font-size: .8rem;
+}
+.lumi-voucher-trigger:hover:enabled { border-color: #a06c4e; }
+.lumi-voucher-trigger:disabled { opacity: .55; }
+.lumi-voucher-trigger-value { font-size: .75rem; color: #745849; }
+.lumi-voucher-trigger[data-applied="true"] .lumi-voucher-trigger-value {
+    background: #f4e7d9; border: 1px dashed #bd9478; border-radius: .28rem;
+    padding: .13rem .28rem; color: #633f2d; overflow-wrap: anywhere;
+}
+.lumi-voucher-feedback, .lumi-voucher-error {
+    font-size: .78rem; color: #984135; margin: .4rem 0 0;
+}
+.lumi-voucher-discount { color: #2b6244; }
+.lumi-voucher-discount dd { font-weight: 600; }
+.lumi-voucher-saved { color: #2b6244; text-align: right; font-size: .8rem; margin: .45rem 0 .6rem; }
+.lumi-voucher-dialog {
+    border: 1px solid #e4d4c5; border-radius: 1.2rem; color: #553324; background: #fff8ee;
+    width: min(30rem, calc(100vw - 2rem)); max-width: none; padding: 0; max-height: min(82dvh, 44rem);
+    box-shadow: 0 14px 50px #38211638;
+}
+.lumi-voucher-dialog::backdrop { background: #34241875; }
+body:has(.lumi-voucher-dialog[open]) { overflow: hidden; }
+.lumi-voucher-dialog[open] { animation: lumi-voucher-appear .23s ease-out both; }
+@keyframes lumi-voucher-appear { from { opacity: .3; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.lumi-voucher-dialog-panel { display: flex; flex-direction: column; max-height: min(82dvh, 44rem); }
+.lumi-voucher-dialog header, .lumi-voucher-dialog footer {
+    display: flex; align-items: center; justify-content: space-between; padding: .75rem 1rem; gap: .5rem;
+}
+.lumi-voucher-dialog header h2 { margin: 0; }
+.lumi-voucher-close {
+    display: grid; place-content: center; color: #67412c; background: #f4e5d5;
+    width: 2rem; height: 2rem; border: 0; border-radius: 50%; flex-shrink: 0;
+}
+.lumi-voucher-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; padding: 0 1rem .5rem; }
+.lumi-voucher-form input { min-width: 0; background: #fffdfa; min-height: 2.55rem; }
+.lumi-voucher-form input[aria-invalid="true"] { border-color: #b7463b; }
+.lumi-voucher-form .customer-button, .lumi-voucher-dialog footer .customer-button { min-height: 2.5rem; padding: .4rem .8rem; font-size: .8rem; }
+.lumi-voucher-error { grid-column: 1 / -1; margin: 0; }
+.lumi-voucher-error:empty { display: none; }
+.lumi-voucher-results {
+    background: #fffdf8; border-block: 1px solid #eee1d3; padding: .65rem 1rem; overflow: auto;
+    overscroll-behavior: contain; min-height: 6rem;
+}
+.lumi-voucher-results section + section { margin-top: .8rem; }
+.lumi-voucher-results h3 { font: 600 .7rem/1.25 "Be Vietnam Pro", sans-serif; letter-spacing: .045em; color: #805f4d; margin: 0 0 .45rem; }
+.lumi-voucher-results > p { font-size: .83rem; margin: .4rem 0; }
+.lumi-voucher-ticket {
+    display: grid; grid-template-columns: 4.25rem minmax(0, 1fr) auto; align-items: center; position: relative;
+    background: #fffefa; border: 1px solid #e7d8cb; border-radius: .55rem; overflow: hidden; min-height: 4.5rem;
+}
+.lumi-voucher-ticket + .lumi-voucher-ticket { margin-top: .4rem; }
+.lumi-voucher-ticket[data-selected="true"] { border-color: #936747; }
+.lumi-voucher-stub {
+    align-self: stretch; color: #fff9f2; background: #865638; border-right: 1px dashed #e7c3a5;
+    display: grid; place-items: center; text-align: center; padding: .25rem; font-size: .88rem; font-weight: 700;
+    overflow-wrap: anywhere;
+}
+.lumi-voucher-ticket[data-state="ineligible"] .lumi-voucher-stub,
+.lumi-voucher-ticket[data-state="loginRequired"] .lumi-voucher-stub { color: #694e39; background: #eadcce; }
+.lumi-voucher-ticket-copy { display: grid; padding: .48rem .55rem; gap: .12rem; font-size: .76rem; overflow-wrap: anywhere; }
+.lumi-voucher-ticket-copy :is(span, small) { color: #6c5548; }
+.lumi-voucher-ticket-copy .lumi-voucher-ticket-missing { color: #99483b; }
+.lumi-voucher-ticket progress { width: 100%; height: .35rem; accent-color: #a76e43; }
+.lumi-voucher-select {
+    width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 1px solid #cdb8a5;
+    background: #fff; margin: 0 .55rem; padding: 0;
+}
+.lumi-voucher-select:not(:disabled)::after { content: ""; position: absolute; inset: 0; }
+.lumi-voucher-select[aria-pressed="true"] { border: .26rem solid #85553a; }
+.lumi-voucher-select:disabled { opacity: .45; }
+.lumi-voucher-ticket:has(:focus-visible) { outline: 2px solid #8a5537; outline-offset: 1px; }
+.lumi-voucher-login { margin-right: .45rem; font-size: .74rem; font-weight: 600; color: #6e402a; }
+.lumi-voucher-dialog footer p { display: grid; margin: 0; font-size: .76rem; color: #6c5548; }
+.lumi-voucher-dialog footer strong { color: #346044; }
+.lumi-voucher [hidden], .lumi-voucher-discount[hidden], .lumi-voucher-saved[hidden] { display: none !important; }
+
+@media (max-width: 700px) {
+    .lumi-voucher-dialog { inset: auto 0 0; margin: 0; width: 100%; border-radius: 1.15rem 1.15rem 0 0; max-height: 78dvh; border-bottom: 0; }
+    .lumi-voucher-dialog-panel { max-height: 78dvh; }
+    .lumi-voucher-dialog header { position: relative; padding-top: 1.05rem; }
+    .lumi-voucher-dialog header::before {
+        content: ""; position: absolute; top: .35rem; left: calc(50% - 1.15rem); width: 2.3rem; height: .17rem;
+        border-radius: 1rem; background: #cbb5a2;
+    }
+    .lumi-voucher-dialog footer { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .lumi-voucher-dialog[open] { animation: none; } }

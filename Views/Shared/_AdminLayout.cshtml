@@ -7,11 +7,17 @@
     var isCatalog = action is "Products" or "ProductDetail";
     var isAnalytics = controller == "Admin" && action == "Analytics";
     var isOrders = controller == "Admin" && action == "Orders";
+    var isCatalogTaxonomy = controller == "AdminCatalog";
+    var isVouchers = controller == "AdminVoucher";
+    var isPromotions = controller == "AdminPromotion";
+    var isCustomers = controller == "AdminCustomer";
+    var showAdminSession = AdminAccess.RequireAuthentication || User.IsInRole(AdminAccessOptions.Role);
     var navigation = new (string Controller, string Action, string Label, string Icon)[]
     {
         ("Admin", "Analytics", "Thống kê", "fa-chart-line"),
         ("Admin", "Products", "Sản phẩm", "fa-box-open"),
         ("Admin", "Orders", "Đơn hàng", "fa-bag-shopping"),
+        ("AdminCustomer", "Index", "Khách hàng", "fa-users"),
         ("Admin", "Support", "Liên hệ và bản tin", "fa-envelope")
     };
 }
@@ -53,6 +59,19 @@
                     {
                         @if (item.Action == "Support")
                         {
+                            <details class="admin-blog-nav" open="@(isVouchers || isPromotions ? "open" : null)">
+                                <summary class="admin-nav-link @(isVouchers || isPromotions ? "active" : "")">
+                                    <i class="fa-solid fa-ticket fa-fw" aria-hidden="true"></i>
+                                    <span>Khuyến mãi</span>
+                                    <i class="fa-solid fa-chevron-down admin-blog-caret" aria-hidden="true"></i>
+                                </summary>
+                                <div class="admin-blog-subnav">
+                                    <a class="admin-nav-link @(isVouchers ? "active" : "")" aria-current="@(isVouchers ? "page" : null)"
+                                       asp-controller="AdminVoucher" asp-action="Index">Mã giảm giá</a>
+                                    <a class="admin-nav-link @(isPromotions ? "active" : "")" aria-current="@(isPromotions ? "page" : null)"
+                                       asp-controller="AdminPromotion" asp-action="Index">Chương trình giảm giá</a>
+                                </div>
+                            </details>
                             @await Component.InvokeAsync("BlogNavigation")
                         }
                         var isActive = controller == item.Controller &&
@@ -62,9 +81,16 @@
                             <i class="fa-solid @item.Icon fa-fw" aria-hidden="true"></i>
                             <span>@item.Label</span>
                         </a>
+                        @if (item.Action == "Products")
+                        {
+                            <div class="admin-blog-subnav">
+                                <a class="admin-nav-link @(isCatalogTaxonomy ? "active" : "")" aria-current="@(isCatalogTaxonomy ? "page" : null)"
+                                   asp-controller="AdminCatalog" asp-action="Index">Danh mục &amp; Nhóm hương</a>
+                            </div>
+                        }
                     }
                 </nav>
-                @if (AdminAccess.RequireAuthentication)
+                @if (showAdminSession)
                 {
                     <form class="admin-sidebar-action" asp-controller="Admin" asp-action="Logout" method="post">
                         <button class="admin-nav-link w-100" type="submit">
@@ -83,14 +109,14 @@
             </aside>
 
             <main class="admin-content px-3 px-md-4 px-xl-5 py-4 py-xl-5">
-                @if (!isCatalog && !isAnalytics && !isOrders && !isBlog)
+                @if (!isCatalog && !isAnalytics && !isOrders && !isBlog && !isCatalogTaxonomy && !isVouchers && !isPromotions && !isCustomers)
                 {
                     <header class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-4">
                         <div>
                             <h1 class="admin-title mb-1">@ViewData["Title"]</h1>
                             <p class="small text-body-secondary mb-0">Quản trị nội dung và đơn hàng LUMI Candle.</p>
                         </div>
-                        @if (AdminAccess.RequireAuthentication)
+                        @if (showAdminSession)
                         {
                             <p class="admin-user d-none d-sm-flex align-items-center gap-2 rounded-pill small px-3 py-2 mb-0">
                                 <i class="fa-regular fa-circle-user" aria-hidden="true"></i>

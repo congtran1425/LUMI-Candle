@@ -47,7 +47,7 @@ export function resolveCart(cart, catalog) {
             existing.line.quantity += line.quantity;
             existing.line.previousPrice ??= line.previousPrice;
         } else {
-            const row = { line, stock: variant.stock };
+            const row = { line, stock: variant.stock, promotion: variant.promotionKind };
             resolved.set(variant.id, row);
             rows.push(row);
         }

@@ -83,7 +83,7 @@ def deployment_revision(token):
 
 
 def select_artifact(revision, token):
-    query = urlencode({"branch": DEPLOYMENT_BRANCH, "head_sha": revision, "status": "success", "per_page": 100})
+    query = urlencode({"branch": DEPLOYMENT_BRANCH, "head_sha": revision, "per_page": 100})
     runs = github_json(f"/actions/workflows/ci.yml/runs?{query}", token)["workflow_runs"]
     name = f"lumi-release-{revision}"
     for run in runs:

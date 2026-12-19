@@ -13,7 +13,8 @@
     <link rel="stylesheet" href="~/css/admin-orders.css" asp-append-version="true" />
 }
 
-<div class="orders-page" data-orders-base="@Url.Action("Orders", "Admin")" data-orders-list="@Url.Action("OrderList", "Admin")">
+<div class="orders-page" data-orders-base="@Url.Action("Orders", "Admin")" data-orders-list="@Url.Action("OrderList", "Admin")"
+     data-customer-id="@(ViewData["OrdersCustomerId"])">
     <header class="orders-heading">
         <h1>Quản lý đơn hàng</h1>
         <div class="orders-refresh">
@@ -23,6 +24,12 @@
             </button>
         </div>
     </header>
+    @if (ViewData["OrdersCustomerId"] is string customerId && customerId.Length > 0)
+    {
+        <p class="small text-body-secondary mb-3">
+            Đơn của khách hàng đã chọn · <a asp-controller="Admin" asp-action="Orders">Bỏ lọc khách hàng</a>
+        </p>
+    }
 
     <div class="orders-workflow" role="group" aria-label="Xem nhanh đơn hàng theo trạng thái">
         @foreach (var step in workflow)
@@ -163,6 +170,7 @@
                         <div><dt>Thanh toán</dt><dd id="order-detail-payment"></dd></div>
                         <div><dt>Tiền hàng</dt><dd id="order-detail-subtotal"></dd></div>
                         <div><dt>Phí giao hàng</dt><dd id="order-detail-shipping"></dd></div>
+                        <div id="order-detail-discount" hidden><dt id="order-detail-voucher"></dt><dd id="order-detail-discount-value"></dd></div>
                         <div class="order-total">
                             <dt id="order-detail-total-label">Tổng COD</dt>
                             <dd id="order-detail-total"></dd>

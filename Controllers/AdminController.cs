@@ -5,7 +5,6 @@ using LUMI_Candle.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +15,6 @@ namespace LUMI_Candle.Controllers;
 [Authorize(Policy = AccessPolicy)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AdminController(
-    IWebHostEnvironment environment,
     AdminAccessOptions adminAccess,
     IConfiguration configuration,
     IAdminOrderQueryService orderQueries,
@@ -32,24 +30,15 @@ public sealed class AdminController(
 {
     public const string AccessPolicy = AdminAccessOptions.Policy;
 
-    public override void OnActionExecuting(ActionExecutingContext context)
-    {
-        var action = context.ActionDescriptor.RouteValues["action"];
-        if (environment.IsDevelopment() && !adminAccess.RequireAuthentication &&
-            action is (nameof(Login) or nameof(Logout)))
-        {
-            context.Result = RedirectToAction(nameof(Analytics));
-        }
-    }
-
     [AllowAnonymous]
     [HttpGet("Login")]
     public IActionResult Login(string? returnUrl)
     {
-        return View(new AdminLoginModel
-        {
-            ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null
-        });
+        var localReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        if (!adminAccess.RequireAuthentication && localReturnUrl is null)
+            return RedirectToAction(nameof(Analytics));
+
+        return View(new AdminLoginModel { ReturnUrl = localReturnUrl });
     }
 
     [AllowAnonymous]
@@ -310,8 +299,12 @@ public sealed class AdminController(
     }
 
     [HttpGet("Orders")]
-    public IActionResult Orders()
+    public IActionResult Orders(string? customerUserId)
     {
+        if (!string.IsNullOrEmpty(customerUserId) && !User.IsInRole(AdminAccessOptions.Role))
+            return Forbid();
+
+        ViewData["OrdersCustomerId"] = customerUserId;
         ViewData["UseDatabaseOrders"] = configuration.GetValue("Database:UseAdminOrders", false);
         return View();
     }
@@ -326,11 +319,14 @@ public sealed class AdminController(
 
     [HttpGet("Orders/List")]
     public async Task<IActionResult> OrderList(string? q, string? status, int days = 0, string? sort = null,
-        int page = 1, CancellationToken cancellationToken = default)
+        int page = 1, string? customerUserId = null, CancellationToken cancellationToken = default)
     {
         if (!configuration.GetValue("Database:UseAdminOrders", false))
             return NotFound();
-        return Json(await orderQueries.GetPageAsync(q, status, days, sort == "oldest", page, cancellationToken));
+        if (!string.IsNullOrEmpty(customerUserId) && !User.IsInRole(AdminAccessOptions.Role))
+            return Forbid();
+
+        return Json(await orderQueries.GetPageAsync(q, status, days, sort == "oldest", page, cancellationToken, customerUserId));
     }
 
     [HttpGet("Orders/{orderId:int}")]
@@ -380,6 +376,11 @@ public sealed class AdminController(
             await orderService.TransitionAsync(orderId, OrderStatuses.Cancelled, "Đã hủy bởi Admin.", cancellationToken);
             return NoContent();
         }
+        catch (CheckoutBusyException)
+        {
+            Response.Headers.RetryAfter = "1";
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Hệ thống đang xử lý đơn hàng. Vui lòng thử lại." });
+        }
         catch (KeyNotFoundException)
         {
             return NotFound();
@@ -402,6 +403,11 @@ public sealed class AdminController(
         {
             await orderService.TransitionAsync(orderId, request.NewStatus, request.Note, cancellationToken);
             return NoContent();
+        }
+        catch (CheckoutBusyException)
+        {
+            Response.Headers.RetryAfter = "1";
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Hệ thống đang xử lý đơn hàng. Vui lòng thử lại." });
         }
         catch (KeyNotFoundException)
         {

@@ -379,6 +379,14 @@ namespace LUMI_Candle.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("CategoryId");
 
                     b.HasIndex("Name")
@@ -393,7 +401,8 @@ namespace LUMI_Candle.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Nến thơm LUMI Candle",
                             IsActive = true,
-                            Name = "Nến thơm"
+                            Name = "Nến thơm",
+                            SortOrder = 0
                         },
                         new
                         {
@@ -401,7 +410,8 @@ namespace LUMI_Candle.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Bộ sản phẩm quà tặng",
                             IsActive = true,
-                            Name = "Bộ quà tặng"
+                            Name = "Bộ quà tặng",
+                            SortOrder = 1
                         });
                 });
 
@@ -453,6 +463,10 @@ namespace LUMI_Candle.Migrations
 
                     b.Property<string>("CustomerUserId")
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
@@ -522,6 +536,10 @@ namespace LUMI_Candle.Migrations
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
 
+                    b.Property<string>("VoucherCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.HasKey("OrderId");
 
                     b.HasIndex("CheckoutRequestId")
@@ -529,6 +547,8 @@ namespace LUMI_Candle.Migrations
 
                     b.HasIndex("OrderCode")
                         .IsUnique();
+
+                    b.HasIndex("CustomerUserId", "OrderDate");
 
                     b.HasIndex("CustomerUserId", "Status");
 
@@ -548,7 +568,9 @@ namespace LUMI_Candle.Migrations
 
                             t.HasCheckConstraint("CK_Orders_Subtotal_NonNegative", "[Subtotal] >= 0");
 
-                            t.HasCheckConstraint("CK_Orders_TotalAmount_Matches", "[TotalAmount] IS NULL OR ([ShippingFee] >= 0 AND [TotalAmount] = [Subtotal] + [ShippingFee])");
+                            t.HasCheckConstraint("CK_Orders_TotalAmount_Matches", "[TotalAmount] IS NULL OR ([ShippingFee] >= 0 AND [TotalAmount] = [Subtotal] + [ShippingFee] - [DiscountAmount])");
+
+                            t.HasCheckConstraint("CK_Orders_VoucherDiscount", "[DiscountAmount] >= 0 AND [DiscountAmount] <= [Subtotal] + ISNULL([ShippingFee], 0) AND ([VoucherCode] IS NOT NULL OR [DiscountAmount] = 0)");
                         });
                 });
 
@@ -567,6 +589,10 @@ namespace LUMI_Candle.Migrations
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("OriginalUnitPrice")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<string>("ProductNameSnapshot")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -576,6 +602,13 @@ namespace LUMI_Candle.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("PromotionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PromotionNameSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
@@ -596,7 +629,9 @@ namespace LUMI_Candle.Migrations
 
                     b.HasIndex("VariantId");
 
-                    b.HasIndex("OrderId", "VariantId")
+                    b.HasIndex("PromotionId", "VariantId");
+
+                    b.HasIndex("OrderId", "VariantId", "PromotionId")
                         .IsUnique();
 
                     b.ToTable("OrderItems", null, t =>
@@ -1037,6 +1072,111 @@ namespace LUMI_Candle.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Promotion", b =>
+                {
+                    b.Property<int>("PromotionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PromotionId"));
+
+                    b.Property<int?>("AllProductsPerCustomerLimit")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("AllProductsPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<int?>("AllProductsQuantityLimit")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EndsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("PromotionId");
+
+                    b.HasIndex("IsActive", "StartsAt", "EndsAt");
+
+                    b.ToTable("Promotions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Promotions_Interval", "([EndsAt] IS NOT NULL AND [EndsAt] > [StartsAt]) OR ([EndsAt] IS NULL AND [Kind] = 'normal')");
+
+                            t.HasCheckConstraint("CK_Promotions_Kind", "[Kind] IN ('normal', 'seasonal', 'flash')");
+
+                            t.HasCheckConstraint("CK_Promotions_Scope", "([Scope] = 'selected' AND [AllProductsPercent] IS NULL AND [AllProductsQuantityLimit] IS NULL AND [AllProductsPerCustomerLimit] IS NULL) OR ([Scope] = 'all_products' AND [AllProductsPercent] IS NOT NULL AND [AllProductsPercent] BETWEEN 1 AND 90 AND (([Kind] = 'flash' AND [AllProductsQuantityLimit] IS NOT NULL AND [AllProductsQuantityLimit] >= 1) OR ([Kind] <> 'flash' AND [AllProductsQuantityLimit] IS NULL)) AND ([AllProductsPerCustomerLimit] IS NULL OR [AllProductsPerCustomerLimit] >= 1))");
+                        });
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.PromotionItem", b =>
+                {
+                    b.Property<int>("PromotionItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PromotionItemId"));
+
+                    b.Property<int?>("PerCustomerLimit")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PromotionId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("QuantityLimit")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SalePrice")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<int>("VariantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PromotionItemId");
+
+                    b.HasIndex("VariantId");
+
+                    b.HasIndex("PromotionId", "VariantId")
+                        .IsUnique();
+
+                    b.ToTable("PromotionItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PromotionItems_Amounts", "[SalePrice] > 0 AND ([QuantityLimit] IS NULL OR [QuantityLimit] >= 1) AND ([PerCustomerLimit] IS NULL OR [PerCustomerLimit] >= 1)");
+                        });
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.RelaxArticleEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -1180,6 +1320,10 @@ namespace LUMI_Candle.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ScentGroupId"));
 
+                    b.Property<string>("ColorHex")
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -1199,48 +1343,222 @@ namespace LUMI_Candle.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("ScentGroupId");
 
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("ScentGroups", (string)null);
+                    b.ToTable("ScentGroups", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ScentGroups_ColorHex", "[ColorHex] IS NULL OR (DATALENGTH([ColorHex]) = 14 AND [ColorHex] COLLATE Latin1_General_100_BIN2 LIKE N'#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]')");
+                        });
 
                     b.HasData(
                         new
                         {
                             ScentGroupId = 1,
+                            ColorHex = "#b9c4a7",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            Name = "Thảo mộc & thư giãn"
+                            Name = "Thảo mộc & thư giãn",
+                            Notes = "Lavender, bạc hà, khuynh diệp",
+                            SortOrder = 0
                         },
                         new
                         {
                             ScentGroupId = 2,
+                            ColorHex = "#e2b98f",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            Name = "Ngọt ngào & ấm áp"
+                            Name = "Ngọt ngào & ấm áp",
+                            Notes = "Vanilla, quế, caramel",
+                            SortOrder = 1
                         },
                         new
                         {
                             ScentGroupId = 3,
+                            ColorHex = "#e8b9bd",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            Name = "Hương hoa"
+                            Name = "Hương hoa",
+                            Notes = "Hoa hồng, nhài, mẫu đơn",
+                            SortOrder = 2
                         },
                         new
                         {
                             ScentGroupId = 4,
+                            ColorHex = "#f0d58c",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            Name = "Tươi mát & năng lượng"
+                            Name = "Tươi mát & năng lượng",
+                            Notes = "Cam, chanh, trà xanh",
+                            SortOrder = 3
                         },
                         new
                         {
                             ScentGroupId = 5,
+                            ColorHex = "#a98b74",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
-                            Name = "Hương gỗ"
+                            Name = "Hương gỗ",
+                            Notes = "Đàn hương, tuyết tùng, trầm",
+                            SortOrder = 4
+                        });
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Voucher", b =>
+                {
+                    b.Property<int>("VoucherId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("VoucherId"));
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DiscountType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<decimal>("DiscountValue")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("MaxDiscountAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal>("MinOrderSubtotal")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("PerCustomerLimit")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("RequiresLogin")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UsageLimit")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsedCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("VoucherId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "EndsAt");
+
+                    b.ToTable("Vouchers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Vouchers_Dates", "[EndsAt] > [StartsAt]");
+
+                            t.HasCheckConstraint("CK_Vouchers_Discount", "[DiscountType] IN ('percent', 'fixed', 'free_shipping') AND [DiscountValue] >= 0 AND ([DiscountType] <> 'percent' OR [DiscountValue] BETWEEN 1 AND 100) AND ([MaxDiscountAmount] IS NULL OR ([DiscountType] = 'percent' AND [MaxDiscountAmount] >= 0))");
+
+                            t.HasCheckConstraint("CK_Vouchers_LoginForAudience", "[Audience] IN ('all', 'new_customer', 'loyal') AND ([Audience] = 'all' OR [RequiresLogin] = 1)");
+
+                            t.HasCheckConstraint("CK_Vouchers_Usage", "[MinOrderSubtotal] >= 0 AND [PerCustomerLimit] >= 1 AND [UsedCount] >= 0 AND ([UsageLimit] IS NULL OR [UsageLimit] >= 1)");
+                        });
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.VoucherRedemption", b =>
+                {
+                    b.Property<int>("VoucherRedemptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("VoucherRedemptionId"));
+
+                    b.Property<string>("CustomerUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<bool>("IsSandbox")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PhoneNormalized")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("RedeemedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("VoucherId")
+                        .HasColumnType("int");
+
+                    b.HasKey("VoucherRedemptionId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("VoucherId", "IsSandbox", "CustomerUserId")
+                        .HasFilter("[ReleasedAt] IS NULL");
+
+                    b.HasIndex("VoucherId", "IsSandbox", "PhoneNormalized")
+                        .HasFilter("[ReleasedAt] IS NULL");
+
+                    b.ToTable("VoucherRedemptions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_VoucherRedemptions_Discount", "[DiscountAmount] >= 0");
                         });
                 });
 
@@ -1309,6 +1627,11 @@ namespace LUMI_Candle.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1320,6 +1643,20 @@ namespace LUMI_Candle.Migrations
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastSignInAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LockReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("LockedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LockedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");
@@ -1651,6 +1988,11 @@ namespace LUMI_Candle.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("LUMI_Candle.Models.Database.Promotion", null)
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LUMI_Candle.Models.Database.ProductVariant", "Variant")
                         .WithMany("OrderItems")
                         .HasForeignKey("VariantId")
@@ -1741,6 +2083,25 @@ namespace LUMI_Candle.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("LUMI_Candle.Models.Database.PromotionItem", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.Promotion", "Promotion")
+                        .WithMany("Items")
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Database.ProductVariant", "Variant")
+                        .WithMany()
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Promotion");
+
+                    b.Navigation("Variant");
+                });
+
             modelBuilder.Entity("LUMI_Candle.Models.Database.RelaxArticleEntry", b =>
                 {
                     b.HasOne("LUMI_Candle.Models.Identity.CustomerUser", null)
@@ -1754,6 +2115,25 @@ namespace LUMI_Candle.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("BlogCategory");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.VoucherRedemption", b =>
+                {
+                    b.HasOne("LUMI_Candle.Models.Database.Order", "Order")
+                        .WithOne("VoucherRedemption")
+                        .HasForeignKey("LUMI_Candle.Models.Database.VoucherRedemption", "OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LUMI_Candle.Models.Database.Voucher", "Voucher")
+                        .WithMany()
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Voucher");
                 });
 
             modelBuilder.Entity("LUMI_Candle.Models.Database.ZaloPayPayment", b =>
@@ -1829,6 +2209,8 @@ namespace LUMI_Candle.Migrations
 
                     b.Navigation("StatusHistories");
 
+                    b.Navigation("VoucherRedemption");
+
                     b.Navigation("ZaloPayPayment");
                 });
 
@@ -1845,6 +2227,11 @@ namespace LUMI_Candle.Migrations
             modelBuilder.Entity("LUMI_Candle.Models.Database.ProductVariant", b =>
                 {
                     b.Navigation("OrderItems");
+                });
+
+            modelBuilder.Entity("LUMI_Candle.Models.Database.Promotion", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("LUMI_Candle.Models.Database.RelaxArticleEntry", b =>

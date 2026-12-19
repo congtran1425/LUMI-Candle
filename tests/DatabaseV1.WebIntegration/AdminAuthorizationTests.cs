@@ -219,6 +219,53 @@ public sealed partial class AdminAuthorizationTests
     }
 
     [Fact]
+    public async Task Development_admin_login_returns_to_the_protected_customer_directory()
+    {
+        using var factory = CreateFactory("Development", requireAuthentication: false);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+        const string directory = "/Admin/Customers";
+        const string password = "AdminDirectoryTest123";
+        var email = $"admin-directory-login-{Guid.NewGuid():N}@example.test";
+        await using var scope = factory.Services.CreateAsyncScope();
+        var provisioner = scope.ServiceProvider.GetRequiredService<AdminAccountProvisioner>();
+        await provisioner.ProvisionAsync(email, password);
+
+        using var challenge = await client.GetAsync(directory);
+        Assert.Equal(HttpStatusCode.Redirect, challenge.StatusCode);
+        var loginPath = challenge.Headers.Location!.ToString();
+        Assert.StartsWith("/Admin/Login?returnUrl=", loginPath, StringComparison.Ordinal);
+        using var login = await client.GetAsync(loginPath);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var loginHtml = await login.Content.ReadAsStringAsync();
+        Assert.Matches("name=\"ReturnUrl\"[^>]*value=\"/Admin/Customers\"", loginHtml);
+
+        using var signedIn = await PostWithToken(client, "/Admin/Login", ReadAntiforgeryToken(loginHtml),
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Email"] = email,
+                ["Password"] = password,
+                ["ReturnUrl"] = directory
+            }));
+        Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
+        Assert.Equal(directory, signedIn.Headers.Location!.ToString());
+        var directoryHtml = await client.GetStringAsync(directory);
+        Assert.Contains("id=\"customer-list\"", directoryHtml, StringComparison.Ordinal);
+        Assert.Contains("/Admin/Logout", directoryHtml, StringComparison.Ordinal);
+        using var data = await client.GetAsync(directory + "/Data");
+        Assert.Equal(HttpStatusCode.OK, data.StatusCode);
+
+        using var signedOut = await PostWithToken(client, "/Admin/Logout", ReadAntiforgeryToken(directoryHtml));
+        Assert.Equal(HttpStatusCode.Redirect, signedOut.StatusCode);
+        using var dataAfterSignOut = await client.GetAsync(directory + "/Data");
+        Assert.Equal(HttpStatusCode.Redirect, dataAfterSignOut.StatusCode);
+        Assert.StartsWith("/Admin/Login?returnUrl=", dataAfterSignOut.Headers.Location!.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Relax_article_routes_respect_publication_and_encode_article_text()
     {
         using var factory = CreateFactory("Production", requireAuthentication: true);

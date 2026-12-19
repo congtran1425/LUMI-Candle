@@ -1,5 +1,5 @@
 import { bindProductGallery } from '../product-gallery.js';
-import { cartItemKey, cartTotals, updateCart, watchCart } from './storage.js';
+import { cartItemKey, cartTotals, formatPrice, updateCart, watchCart } from './storage.js';
 
 const detail = document.getElementById('catalog-detail');
 const options = document.getElementById('catalog-options');
@@ -9,6 +9,52 @@ const plus = document.getElementById('detail-plus');
 const add = document.getElementById('detail-add');
 const notice = document.getElementById('detail-notice');
 const cartCount = document.querySelector('[data-cart-count]');
+
+const flash = document.getElementById('detail-flash');
+const originalPrice = document.getElementById('detail-original-price');
+const discount = document.getElementById('detail-discount');
+const imageDiscount = document.getElementById('detail-image-discount');
+const saving = document.getElementById('detail-saving');
+const promotionLimit = document.getElementById('detail-promotion-limit');
+let promotionTimer;
+
+function updatePromotion(option) {
+    clearInterval(promotionTimer);
+    if (!option || !originalPrice) return;
+    const information = option.dataset;
+    const original = BigInt(information.originalPrice || information.price);
+    const price = BigInt(information.price);
+    const discounted = price < original;
+    const isFlash = discounted && information.promotionKind === 'flash';
+    originalPrice.textContent = formatPrice(original);
+    discount.textContent = imageDiscount.textContent = '−' + information.discount + '%';
+    saving.textContent = 'Tiết kiệm ' + formatPrice(original - price) + ' so với giá gốc.';
+    for (const node of [originalPrice, discount, imageDiscount, saving]) node.hidden = !discounted;
+    promotionLimit.hidden = !discounted || !information.customerLimit;
+    if (!promotionLimit.hidden) {
+        promotionLimit.textContent = 'Mỗi khách mua tối đa ' + information.customerLimit +
+            ' sản phẩm theo mức giá ưu đãi này. Giá phần còn lại sẽ được tính ở giỏ hàng.';
+    }
+    flash.hidden = !isFlash;
+    if (!isFlash) return;
+
+    flash.querySelector('[data-flash-title]').textContent = information.promotionName;
+    flash.querySelector('[data-flash-quota]').textContent = information.quota ?
+        'Còn ' + information.remaining + '/' + information.quota + ' suất' : '';
+    const deadline = Date.parse(information.promotionEnds);
+    const output = flash.querySelector('[data-flash-time]');
+    const countdown = () => {
+        const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+        output.textContent = time.map(value => String(value).padStart(2, '0')).join(' : ');
+        if (!seconds) {
+            clearInterval(promotionTimer);
+            output.textContent = 'Đã kết thúc · tải lại để xem giá mới';
+        }
+    };
+    promotionTimer = setInterval(countdown, 1000);
+    countdown();
+}
 
 const maxQuantity = 50;
 let quantity = 1;
@@ -36,6 +82,7 @@ function showMessage(message) {
 
 let selected = bindProductGallery(variant => {
     selected = variant;
+    updatePromotion(variant);
     quantity = 1;
     showQuantity();
 });
@@ -89,5 +136,6 @@ add.addEventListener('click', async () => {
 });
 
 showQuantity();
+updatePromotion(selected);
 watchCart(showCartCount);
 options.disabled = selected === null;

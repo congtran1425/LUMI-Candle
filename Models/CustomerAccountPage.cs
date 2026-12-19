@@ -19,13 +19,14 @@ public sealed record CustomerOrderReceipt(CustomerOrderCard Order, string Recipi
 
 public sealed record CustomerOrderCard(string OrderCode, DateTime OrderDate, string Status, decimal Subtotal,
     decimal? ShippingFee, decimal? TotalAmount, IReadOnlyList<CustomerOrderLine> Items,
-    IReadOnlyList<CustomerOrderEvent> History)
+    IReadOnlyList<CustomerOrderEvent> History, string? VoucherCode = null, decimal DiscountAmount = 0)
 {
     public bool CanCancel => Status == OrderStatuses.Pending;
     public DateTime LastUpdated => History.FirstOrDefault()?.ChangedAt ?? OrderDate;
 }
 
-public sealed record CustomerOrderLine(string ProductName, string VariantName, int Quantity, decimal LineTotal, string? Image);
+public sealed record CustomerOrderLine(string ProductName, string VariantName, int Quantity, decimal LineTotal, string? Image,
+    decimal? OriginalUnitPrice = null, string? PromotionName = null);
 
 public sealed record CustomerOrderEvent(string Status, DateTime ChangedAt, string Message);
 

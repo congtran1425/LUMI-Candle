@@ -2,6 +2,8 @@ using LUMI_Candle.Models;
 using LUMI_Candle.Services;
 using LUMI_Candle.Services.Blog;
 using LUMI_Candle.Services.Checkout;
+using LUMI_Candle.Services.Vouchers;
+using LUMI_Candle.Services.Promotions;
 using LUMI_Candle.Models.Identity;
 using LUMI_Candle.Models.Database;
 using LUMI_Candle.Data;
@@ -20,6 +22,8 @@ namespace LUMI_Candle.Controllers
     public class HomeController(
         ICustomerCatalogService customerCatalog,
         IOrderService orderService,
+        IPricingService pricing,
+        PromotionShowcase showcase,
         DeliveryCatalog deliveryCatalog,
         ZaloPayCheckout zaloPay,
         CheckoutPaymentAccess paymentAccess,
@@ -37,6 +41,7 @@ namespace LUMI_Candle.Controllers
         ILogger<HomeController> logger) : Controller
     {
         private const string SignUpFailedMessage = "Không thể tạo tài khoản lúc này. Vui lòng thử lại.";
+        private const string AccountLockedMessage = "Tài khoản đã bị tạm khóa. Vui lòng liên hệ LUMI để được hỗ trợ.";
 
         private static readonly string[] FeaturedSkus =
             ["CANDLE-COF-005", "CANDLE-SAN-006", "CANDLE-BLD-009", "CANDLE-BLD-008", "CANDLE-BLD-007"];
@@ -49,7 +54,8 @@ namespace LUMI_Candle.Controllers
                 var rank = Array.IndexOf(FeaturedSkus, product.Sku);
                 return rank < 0 ? int.MaxValue : rank;
             }).Take(FeaturedSkus.Length).ToArray();
-            return View(new HomePageModel(featured, environment.IsDevelopment()));
+            var campaigns = UseDatabaseCatalog ? await showcase.LoadAsync(products, cancellationToken) : [];
+            return View(new HomePageModel(featured, environment.IsDevelopment()) { Campaigns = campaigns });
         }
 
         public IActionResult Privacy()
@@ -336,9 +342,65 @@ namespace LUMI_Candle.Controllers
                     variant.Name,
                     Image = Url.Content(variant.ImagePath ?? product.ImagePath),
                     Price = variant.Price.ToString("0", CultureInfo.InvariantCulture),
-                    variant.Stock
+                    variant.Stock,
+                    OriginalPrice = variant.OriginalPrice.ToString("0", CultureInfo.InvariantCulture),
+                    DiscountPercent = variant.PromotionPrice?.DiscountPercent,
+                    PromotionKind = variant.PromotionPrice?.PromotionKind,
+                    PerCustomerLimit = variant.PromotionPrice?.PerCustomerLimit,
+                    RemainingQuantity = variant.PromotionPrice?.RemainingQuantity,
+                    FallbackPrice = variant.PromotionPrice?.FallbackPrice.ToString("0", CultureInfo.InvariantCulture)
                 })
             }));
+        }
+
+        [HttpGet]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public async Task<IActionResult> FeaturedPromotions(CancellationToken cancellationToken)
+        {
+            var products = UseDatabaseCatalog ? await GetCatalogAsync(cancellationToken) : [];
+            var campaigns = UseDatabaseCatalog ? await showcase.LoadAsync(products, cancellationToken) : [];
+            return PartialView("_PromotionShowcase", campaigns);
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(32_768)]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("customer-checkout")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public async Task<IActionResult> CheckoutPromotionQuote([FromBody] CustomerPromotionQuoteInput? input,
+            CancellationToken cancellationToken)
+        {
+            if (!UseDatabaseCheckout)
+                return NotFound();
+            if (input is null || !ModelState.IsValid || input.Items.Any(item => item is null) ||
+                input.Items.GroupBy(item => item.VariantId).Any(group => group.Sum(item => (long)item.Quantity) > int.MaxValue))
+                return ValidationProblem(ModelState);
+
+            var userId = User.IsInRole(CustomerAccountDefaults.Role) ? userManager.GetUserId(User) : null;
+            try
+            {
+                var quote = await pricing.GetCheckoutQuoteAsync(input.Items.Select(item =>
+                    new PromotionQuoteRequestLine(item.VariantId, item.Quantity)), userId,
+                    PhoneNumber.Normalize(input.Phone), clock.GetUtcNow().UtcDateTime, cancellationToken);
+                return Ok(new
+                {
+                    Subtotal = quote.Subtotal.ToString("0", CultureInfo.InvariantCulture),
+                    Lines = quote.Lines.Select(line => new
+                    {
+                        line.VariantId, line.Quantity, line.PromotionId, line.PromotionName, line.PromotionKind,
+                        UnitPrice = line.UnitPrice.ToString("0", CultureInfo.InvariantCulture),
+                        OriginalPrice = line.OriginalPrice.ToString("0", CultureInfo.InvariantCulture)
+                    })
+                });
+            }
+            catch (InsufficientStockException)
+            {
+                return Conflict(new { Message = "Giá hoặc tồn kho đã thay đổi. Vui lòng tải lại giỏ hàng." });
+            }
+            catch (ArgumentException error)
+            {
+                return BadRequest(new { error.Message });
+            }
         }
 
         private bool UseDatabaseCheckout => configuration.GetValue("Database:UseCustomerCheckout", false);
@@ -367,7 +429,8 @@ namespace LUMI_Candle.Controllers
                     submission.Note,
                     submission.ReplayOnly,
                     User.IsInRole(CustomerAccountDefaults.Role) ? userManager.GetUserId(User) : null,
-                    delivery), cancellationToken);
+                    delivery, submission.ExpectedMerchandiseSubtotal, submission.VoucherCode,
+                    submission.ExpectedVoucherDiscount), cancellationToken);
 
                 string? paymentUrl = null;
                 if (order.PaymentMethod == OrderPaymentMethods.ZaloPay)
@@ -398,6 +461,8 @@ namespace LUMI_Candle.Controllers
                     order.Subtotal,
                     subtotalText = order.Subtotal.ToString("0", CultureInfo.InvariantCulture),
                     order.ShippingFee,
+                    order.VoucherCode,
+                    discountAmount = order.DiscountAmount.ToString("0", CultureInfo.InvariantCulture),
                     order.TotalAmount,
                     totalAmountText = order.TotalAmount?.ToString("0", CultureInfo.InvariantCulture),
                     order.PaymentMethod,
@@ -406,9 +471,18 @@ namespace LUMI_Candle.Controllers
                     successUrl
                 });
             }
+            catch (CustomerCheckoutLockedException)
+            {
+                await signInManager.SignOutAsync();
+                return StatusCode(StatusCodes.Status403Forbidden, new { code = "customer_locked", message = AccountLockedMessage });
+            }
             catch (InsufficientStockException)
             {
                 return Conflict(new { code = "insufficient_stock", message = "Giá hoặc tồn kho của một sản phẩm đã thay đổi. Vui lòng kiểm tra lại giỏ hàng." });
+            }
+            catch (VoucherRejectedException exception)
+            {
+                return Conflict(new { code = exception.Code, message = exception.Message });
             }
             catch (CheckoutPriceChangedException)
             {
@@ -478,11 +552,33 @@ namespace LUMI_Candle.Controllers
                 return View(input);
             }
 
-            var result = await signInManager.PasswordSignInAsync(
-                input.Email.Trim(), input.Password, input.RememberMe, lockoutOnFailure: true);
+            var user = await userManager.FindByNameAsync(input.Email.Trim());
+            var result = user switch
+            {
+                null => Microsoft.AspNetCore.Identity.SignInResult.Failed,
+                { LockedAt: not null } => Microsoft.AspNetCore.Identity.SignInResult.LockedOut,
+                _ => await signInManager.PasswordSignInAsync(user, input.Password, input.RememberMe, lockoutOnFailure: true)
+            };
+
+            if (result.Succeeded && user is not null)
+            {
+                var now = clock.GetUtcNow().UtcDateTime;
+                var cancellationToken = HttpContext.RequestAborted;
+                var updated = await dbContext.Users
+                    .Where(account => account.Id == user.Id && account.LockedAt == null && account.SecurityStamp == user.SecurityStamp)
+                    .ExecuteUpdateAsync(update => update.SetProperty(account => account.LastSignInAt, now), cancellationToken);
+                if (updated == 0)
+                {
+                    await signInManager.SignOutAsync();
+                    var locked = await dbContext.Users.AnyAsync(
+                        account => account.Id == user.Id && account.LockedAt != null, cancellationToken);
+                    result = locked ? Microsoft.AspNetCore.Identity.SignInResult.LockedOut : Microsoft.AspNetCore.Identity.SignInResult.Failed;
+                }
+            }
+
             if (!result.Succeeded)
             {
-                ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không đúng.");
+                ModelState.AddModelError(string.Empty, result.IsLockedOut ? AccountLockedMessage : "Email hoặc mật khẩu không đúng.");
                 ClearPostedPassword(nameof(CustomerSignInInput.Password));
                 return View(input);
             }
@@ -632,11 +728,14 @@ namespace LUMI_Candle.Controllers
             }
 
             var email = input.Email.Trim();
+            var now = clock.GetUtcNow().UtcDateTime;
             var user = new CustomerUser
             {
                 UserName = email,
                 Email = email,
-                DisplayName = input.Name.Trim()
+                DisplayName = input.Name.Trim(),
+                CreatedAt = now,
+                LastSignInAt = now
             };
             await using (var registration = await dbContext.Database.BeginTransactionAsync(cancellationToken))
             {

@@ -1,0 +1,25 @@
+@using LUMI_Candle.Services.Promotions
+@model (PromotionDisplayProduct Card, bool ShowQuota)
+@{
+    var card = Model.Card;
+    var price = card.SalePrice;
+    var original = card.Variant.OriginalPrice;
+}
+<a class="lumi-offer-card" asp-controller="Home" asp-action="ProductDetail" asp-route-id="@card.Product.Id">
+    <div class="lumi-offer-photo">
+        <img src="@Url.Content(card.Variant.ImagePath ?? card.Product.ImagePath)" alt="" loading="lazy" width="430" height="430" />
+        <span class="lumi-sale-tag">−@((int)decimal.Round((original - price) / original * 100, MidpointRounding.AwayFromZero))%</span>
+    </div>
+    <div class="lumi-offer-card-copy">
+        <small class="lumi-offer-scent">@card.Product.ScentGroup</small>
+        <strong>@card.Product.Name</strong>
+        <small>@card.Variant.Name</small>
+        <partial name="_ProductPrice" model="(price, original, false)" />
+        @if (Model.ShowQuota && card.QuantityLimit is int limit)
+        {
+            var busy = card.Sold >= limit * .8m;
+            <progress class="lumi-offer-progress" value="@card.Sold" max="@limit" aria-label="Đã bán @card.Sold trên @limit suất"></progress>
+            <small>@(busy ? "Sắp cháy hàng" : $"Đã bán {card.Sold}/{limit}")</small>
+        }
+    </div>
+</a>
