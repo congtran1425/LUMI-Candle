@@ -73,7 +73,7 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
             throw new CheckoutReplayNotFoundException();
 
         var variants = await db.ProductVariants.AsNoTracking()
-            .Where(x => quantities.Keys.Contains(x.VariantId) && x.IsActive && x.Product.IsActive)
+            .Where(x => quantities.Keys.Contains(x.VariantId) && x.IsActive && x.Product.IsActive && x.Product.Category.IsActive)
             .Select(x => new
             {
                 x.VariantId,
@@ -183,7 +183,7 @@ public sealed class OrderService(ApplicationDbContext db, VoucherService? vouche
             {
                 var price = variants[variantId].Price;
                 var affected = await db.ProductVariants
-                    .Where(x => x.VariantId == variantId && x.IsActive && x.Product.IsActive &&
+                    .Where(x => x.VariantId == variantId && x.IsActive && x.Product.IsActive && x.Product.Category.IsActive &&
                                 x.Stock >= quantity && x.Price == price)
                     .ExecuteUpdateAsync(update => update.SetProperty(x => x.Stock, x => x.Stock - quantity), cancellationToken);
                 if (affected != 1)

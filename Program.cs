@@ -3,6 +3,7 @@ using LUMI_Candle.Models;
 using LUMI_Candle.Data;
 using LUMI_Candle.Services;
 using LUMI_Candle.Services.Blog;
+using LUMI_Candle.Services.Catalog;
 using System.Security.Claims;
 using LUMI_Candle.Models.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -138,6 +139,7 @@ builder.Services.AddSingleton(services =>
 });
 builder.Services.AddScoped<BlogAudienceService>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
+builder.Services.AddScoped<CatalogTaxonomyService>();
 builder.Services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
 builder.Services.AddScoped<IAdminOrderQueryService, AdminOrderQueryService>();
 builder.Services.AddScoped<CustomerOrderQueryService>();

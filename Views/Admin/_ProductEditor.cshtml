@@ -46,9 +46,9 @@
                                 <label class="form-label small fw-semibold mb-1" for="product-category">Danh mục</label>
                                 <select class="form-select" id="product-category" name="categoryId" required>
                                     <option value="">Chọn danh mục</option>
-                                    @foreach (var category in Model.Catalog.Categories)
+                                    @foreach (var category in Model.Catalog.Categories.Where(option => option.IsActive || option.Id == Model.Product?.CategoryId))
                                     {
-                                        <option value="@category.Id">@category.Name</option>
+                                        <option value="@category.Id">@category.Name@(category.IsActive ? "" : " (đã ẩn)")</option>
                                     }
                                 </select>
                             </div>
@@ -56,9 +56,9 @@
                                 <label class="form-label small fw-semibold mb-1" for="product-scent">Nhóm hương</label>
                                 <select class="form-select" id="product-scent" name="scentGroupId" required>
                                     <option value="">Chọn nhóm hương</option>
-                                    @foreach (var scent in Model.Catalog.ScentGroups)
+                                    @foreach (var scent in Model.Catalog.ScentGroups.Where(option => option.IsActive || option.Id == Model.Product?.ScentGroupId))
                                     {
-                                        <option value="@scent.Id">@scent.Name</option>
+                                        <option value="@scent.Id">@scent.Name@(scent.IsActive ? "" : " (đã ẩn)")</option>
                                     }
                                 </select>
                             </div>

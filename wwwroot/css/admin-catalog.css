@@ -1,0 +1,431 @@
+.catalog-admin {
+    --tax-ink: var(--lumi-brown-dark);
+    --tax-muted: #745a4a;
+    --tax-border: var(--admin-border);
+    color: var(--tax-ink);
+}
+
+.catalog-admin :focus-visible {
+    outline: 2px solid var(--lumi-brown);
+    outline-offset: 3px;
+}
+
+.catalog-admin-heading,
+.catalog-admin-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.catalog-admin-heading {
+    align-items: start;
+    margin-bottom: 1.375rem;
+}
+
+.catalog-admin-heading h1,
+.catalog-admin-heading p,
+.catalog-admin-card-heading h2 {
+    margin: 0;
+}
+
+.catalog-admin-heading p {
+    margin-top: .35rem;
+    color: var(--tax-muted);
+    font-size: .9rem;
+}
+
+.catalog-admin-user {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .5rem .9rem;
+    border-radius: 999px;
+    color: var(--tax-ink);
+    font-size: .8rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.catalog-admin-tabs {
+    display: flex;
+    gap: .35rem;
+    border-bottom: 1px solid var(--tax-border);
+    margin-bottom: 1rem;
+}
+
+.catalog-admin-tabs a {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .7rem .9rem;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    color: var(--tax-muted);
+    font-size: .85rem;
+    text-decoration: none;
+}
+
+.catalog-admin-tabs a[aria-current] {
+    border-color: var(--lumi-brown);
+    color: var(--tax-ink);
+    font-weight: 700;
+}
+
+.catalog-admin-tabs a:hover {
+    color: var(--tax-ink);
+}
+
+.catalog-admin-tabs span {
+    padding: 0 .4rem;
+    border-radius: 999px;
+    background: #f2e5d8;
+    font-size: .7rem;
+}
+
+.catalog-admin-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 21.25rem);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.catalog-admin-card {
+    min-width: 0;
+    padding: clamp(.875rem, 1.65vw, 1.5rem);
+    border: 1px solid var(--tax-border);
+    border-radius: .6rem;
+    background: var(--admin-surface);
+}
+
+.catalog-admin-card-heading {
+    margin-bottom: 1rem;
+}
+
+.catalog-admin-search {
+    max-width: 15rem;
+}
+
+.catalog-admin-table {
+    min-width: 0;
+    font-size: .8rem;
+    margin-bottom: .875rem;
+}
+
+.catalog-admin-table thead th {
+    padding-inline: .4rem;
+}
+
+.catalog-admin-table :is(td, th):first-child {
+    width: 2rem;
+}
+
+.catalog-admin-table :is(td, th):last-child {
+    width: 7rem;
+}
+
+.catalog-admin-label strong,
+.catalog-admin-description,
+.catalog-admin-row-error {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.catalog-admin-description,
+.catalog-admin-note {
+    color: var(--tax-muted);
+    font-size: .75rem;
+}
+
+.catalog-admin-note {
+    margin: 0;
+}
+
+.catalog-admin-row strong {
+    color: var(--tax-ink);
+}
+
+.catalog-admin-label:has(.catalog-admin-color) {
+    position: relative;
+    padding-left: 2.2rem;
+}
+
+.catalog-admin-color,
+.catalog-admin-swatch > span[aria-hidden] {
+    width: 1.375rem;
+    height: 1.375rem;
+    border: 1px solid rgb(64 40 29 / 20%);
+    border-radius: .4rem;
+    background: var(--catalog-swatch, #fffdfa);
+}
+
+.catalog-admin-color {
+    position: absolute;
+    inset-inline-start: .42rem;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+}
+
+.catalog-admin-state {
+    display: inline-flex;
+    padding: .25rem .55rem;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-weight: 700;
+    font-size: .65rem;
+}
+
+.catalog-admin-state.is-active {
+    color: #305c39;
+    background: #e3efe2;
+}
+
+.catalog-admin-row.has-error {
+    --bs-table-bg: #fdf1ed;
+}
+
+.catalog-admin-row-error,
+.catalog-admin-form-error {
+    color: #a12d21;
+}
+
+.catalog-admin-row-error {
+    margin-top: .3rem;
+}
+
+.catalog-admin-icon,
+.catalog-admin-grip {
+    display: inline-grid;
+    place-items: center;
+    border: 1px solid var(--tax-border);
+    border-radius: .55rem;
+    width: 1.95rem;
+    height: 1.95rem;
+    padding: 0;
+    color: var(--lumi-brown);
+    background: #fffdfa;
+}
+
+.catalog-admin-actions {
+    white-space: nowrap;
+}
+
+.catalog-admin-actions .catalog-admin-icon + .catalog-admin-icon {
+    margin-left: .22rem;
+}
+
+.catalog-admin-icon:hover:not(:disabled) {
+    background: #f6e9db;
+}
+
+.catalog-admin-icon:disabled,
+.catalog-admin-grip:disabled {
+    opacity: .45;
+}
+
+.catalog-admin-grip {
+    border-color: transparent;
+    background: transparent;
+    width: 1.4rem;
+    color: #8f6a55;
+    cursor: grab;
+}
+
+.catalog-admin-grip:active {
+    cursor: grabbing;
+}
+
+.catalog-admin-touch-order {
+    display: none;
+}
+
+.catalog-admin-form {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.1rem;
+}
+
+.catalog-admin-form label,
+.catalog-admin-colors legend {
+    display: block;
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.catalog-admin-form label > :is(input, textarea):not(.form-check-input) {
+    margin-top: .3rem;
+    font-size: .875rem;
+}
+
+.catalog-admin-colors legend {
+    margin-bottom: .35rem;
+}
+
+.catalog-admin-palette {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .3rem;
+}
+
+.catalog-admin-swatch > span[aria-hidden] {
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.catalog-admin-swatch input:is(:checked, :focus-visible) + span {
+    outline: 2px solid var(--lumi-brown);
+    outline-offset: 2px;
+}
+
+.catalog-admin-form .catalog-admin-switch {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding-left: 0;
+    font-weight: 400;
+}
+
+.catalog-admin-switch .form-check-input {
+    margin: 0;
+    cursor: pointer;
+    width: 2.2rem;
+    height: 1.2rem;
+}
+
+.catalog-admin-switch .form-check-input:checked {
+    border-color: var(--lumi-brown);
+    background-color: var(--lumi-brown);
+}
+
+.catalog-admin-form-actions {
+    display: flex;
+    justify-content: end;
+    gap: .6rem;
+}
+
+.catalog-admin-form-actions .btn {
+    font-size: .8rem;
+}
+
+.catalog-admin-form-error {
+    margin: 0;
+    font-size: .8rem;
+}
+
+.catalog-admin-feedback {
+    padding: .55rem .8rem;
+    margin: 0 0 .85rem;
+    border-radius: .45rem;
+    background: #e3efe2;
+    color: #305c39;
+    font-size: .85rem;
+}
+
+.catalog-admin-feedback.is-error {
+    background: #fdf1ed;
+    color: #a12d21;
+}
+
+.catalog-admin-delete {
+    width: min(25rem, calc(100vw - 2rem));
+    border: 1px solid var(--tax-border);
+    border-radius: .75rem;
+    background: var(--admin-surface);
+    color: var(--tax-ink);
+    padding: 1.5rem;
+}
+
+.catalog-admin-delete::backdrop {
+    background: rgb(55 33 22 / 55%);
+}
+
+@media (max-width: 1199px) {
+    .catalog-admin-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(15rem, 17rem);
+    }
+}
+
+@media (max-width: 1099px) {
+    .catalog-admin-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 575px) {
+    .catalog-admin-user {
+        display: none;
+    }
+
+    .catalog-admin-search {
+        max-width: 100%;
+    }
+
+    .catalog-admin-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .catalog-admin-table,
+    .catalog-admin-table tbody {
+        display: block;
+    }
+
+    .catalog-admin-row {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
+        align-items: center;
+        padding: .4rem 0;
+        border-bottom: 1px solid var(--tax-border);
+    }
+
+    .catalog-admin-row td {
+        width: auto !important;
+        min-width: 0;
+        border: 0;
+        padding: .35rem .2rem;
+        box-shadow: none;
+    }
+
+    .catalog-admin-label {
+        grid-column: 2 / 4;
+    }
+
+    .catalog-admin-order {
+        grid-row: span 2;
+    }
+
+    .catalog-admin-actions {
+        grid-column: 3;
+    }
+
+    .catalog-admin-row .catalog-admin-status {
+        grid-row: 3;
+        grid-column: 2;
+    }
+
+    .catalog-admin-row .catalog-admin-products {
+        grid-column: 2;
+    }
+
+    .catalog-admin-grip {
+        display: none;
+    }
+
+    .catalog-admin-touch-order {
+        display: grid;
+        gap: .22rem;
+    }
+
+    .catalog-admin-icon {
+        width: 2rem;
+        height: 2rem;
+    }
+}

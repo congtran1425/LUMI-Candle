@@ -94,18 +94,25 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         entity.Property(x => x.Description).HasMaxLength(500);
         entity.Property(x => x.IsActive).HasDefaultValue(true);
         entity.Property(x => x.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.Property(x => x.SortOrder).HasDefaultValue(0);
+        entity.Property(x => x.UpdatedAt).HasColumnType("datetime2");
     }
 
     private static void ConfigureScentGroups(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<ScentGroup>();
-        entity.ToTable("ScentGroups");
+        entity.ToTable("ScentGroups", table => table.HasCheckConstraint("CK_ScentGroups_ColorHex",
+            "[ColorHex] IS NULL OR (DATALENGTH([ColorHex]) = 14 AND [ColorHex] COLLATE Latin1_General_100_BIN2 LIKE N'#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]')"));
         entity.HasKey(x => x.ScentGroupId);
         entity.Property(x => x.Name).HasMaxLength(100).IsRequired();
         entity.HasIndex(x => x.Name).IsUnique();
         entity.Property(x => x.Description).HasMaxLength(500);
         entity.Property(x => x.IsActive).HasDefaultValue(true);
         entity.Property(x => x.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.Property(x => x.SortOrder).HasDefaultValue(0);
+        entity.Property(x => x.UpdatedAt).HasColumnType("datetime2");
+        entity.Property(x => x.Notes).HasMaxLength(200);
+        entity.Property(x => x.ColorHex).HasMaxLength(7);
     }
 
     private static void ConfigureProducts(ModelBuilder modelBuilder)
@@ -266,13 +273,13 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
         var timestamp = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         modelBuilder.Entity<Category>().HasData(
             new Category { CategoryId = 1, Name = "Nến thơm", Description = "Nến thơm LUMI Candle", IsActive = true, CreatedAt = timestamp },
-            new Category { CategoryId = 2, Name = "Bộ quà tặng", Description = "Bộ sản phẩm quà tặng", IsActive = true, CreatedAt = timestamp });
+            new Category { CategoryId = 2, SortOrder = 1, Name = "Bộ quà tặng", Description = "Bộ sản phẩm quà tặng", IsActive = true, CreatedAt = timestamp });
         modelBuilder.Entity<ScentGroup>().HasData(
-            new ScentGroup { ScentGroupId = 1, Name = "Thảo mộc & thư giãn", IsActive = true, CreatedAt = timestamp },
-            new ScentGroup { ScentGroupId = 2, Name = "Ngọt ngào & ấm áp", IsActive = true, CreatedAt = timestamp },
-            new ScentGroup { ScentGroupId = 3, Name = "Hương hoa", IsActive = true, CreatedAt = timestamp },
-            new ScentGroup { ScentGroupId = 4, Name = "Tươi mát & năng lượng", IsActive = true, CreatedAt = timestamp },
-            new ScentGroup { ScentGroupId = 5, Name = "Hương gỗ", IsActive = true, CreatedAt = timestamp });
+            new ScentGroup { ScentGroupId = 1, SortOrder = 0, Notes = "Lavender, bạc hà, khuynh diệp", ColorHex = "#b9c4a7", Name = "Thảo mộc & thư giãn", IsActive = true, CreatedAt = timestamp },
+            new ScentGroup { ScentGroupId = 2, SortOrder = 1, Notes = "Vanilla, quế, caramel", ColorHex = "#e2b98f", Name = "Ngọt ngào & ấm áp", IsActive = true, CreatedAt = timestamp },
+            new ScentGroup { ScentGroupId = 3, SortOrder = 2, Notes = "Hoa hồng, nhài, mẫu đơn", ColorHex = "#e8b9bd", Name = "Hương hoa", IsActive = true, CreatedAt = timestamp },
+            new ScentGroup { ScentGroupId = 4, SortOrder = 3, Notes = "Cam, chanh, trà xanh", ColorHex = "#f0d58c", Name = "Tươi mát & năng lượng", IsActive = true, CreatedAt = timestamp },
+            new ScentGroup { ScentGroupId = 5, SortOrder = 4, Notes = "Đàn hương, tuyết tùng, trầm", ColorHex = "#a98b74", Name = "Hương gỗ", IsActive = true, CreatedAt = timestamp });
         modelBuilder.Entity<Product>().HasData(
             new Product { ProductId = 1, CategoryId = 1, ScentGroupId = 1, SKU = "CANDLE-LAV-001", Name = "Midnight Lavender", Description = "Nến thơm hoa oải hương", TopNotes = "Cam Bergamot", HeartNotes = "Oải hương, cúc La Mã", BaseNotes = "Xạ hương trắng", ImagePath = "/images/products/defaults/CANDLE-LAV-001.png", IsActive = true, CreatedAt = timestamp },
             new Product { ProductId = 2, CategoryId = 1, ScentGroupId = 2, SKU = "CANDLE-VAN-002", Name = "Warm Vanilla Bean", Description = "Nến thơm vani ấm áp", TopNotes = "Hạnh nhân", HeartNotes = "Vani Madagascar", BaseNotes = "Đậu Tonka", ImagePath = "/images/products/defaults/CANDLE-VAN-002.png", IsActive = true, CreatedAt = timestamp },

@@ -34,7 +34,7 @@ public sealed class CustomerCatalogService(ApplicationDbContext db, ProductImage
     }
 
     private IQueryable<Product> ActiveProducts() => db.Products.AsNoTracking()
-        .Where(x => x.IsActive && x.Variants.Any(variant => variant.IsActive))
+        .Where(x => x.IsActive && x.Category.IsActive && x.Variants.Any(variant => variant.IsActive))
         .Include(x => x.ScentGroup)
         .Include(x => x.Variants.Where(variant => variant.IsActive));
 
