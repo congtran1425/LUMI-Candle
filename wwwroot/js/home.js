@@ -17,8 +17,8 @@ const sideMeasure = carousel.querySelector('.lumi-carousel-measure-side');
 const centerMeasure = carousel.querySelector('.lumi-carousel-measure-center');
 let measurements = { sideWidth: 0, centerWidth: 0, gap: 0 };
 let index = productCount > 1 ? productCount : 0;
-let lastInfoIndex = -1;
-let pendingFocus = null;
+let lastInfoIndex = 0;
+let restoreFavorite = false;
 let pointerStart = null;
 let resizeTimer = 0;
 
@@ -130,28 +130,26 @@ function normalizeIndex() {
 }
 
 function restoreFocus() {
-    if (!pendingFocus || index < productCount || index >= productCount * 2) return;
-    const selector = pendingFocus;
-    pendingFocus = null;
-    realCards[index - productCount].querySelector(selector)?.focus({ preventScroll: true });
+    if (!restoreFavorite || document.activeElement !== carousel || index < productCount || index >= productCount * 2) return;
+    restoreFavorite = false;
+    realCards[productAt(index)].querySelector('[data-favorite-sku]')?.focus({ preventScroll: true });
 }
 
 function go(step) {
     if (productCount < 2 || step === 0) return;
+    const focused = document.activeElement;
+    if (track.contains(focused)) {
+        // Keep focus in the carousel while the outgoing card becomes inert.
+        restoreFavorite = focused.matches('[data-favorite-sku]');
+        carousel.focus({ preventScroll: true });
+    }
     if (index < productCount - 2 || index > productCount * 2 + 1
         || index + step < 0 || index + step >= cards.length) normalizeIndex();
-    const focusedCard = realCards.find(card => card.contains(document.activeElement));
-    if (focusedCard) {
-        pendingFocus = document.activeElement.matches('[data-favorite-sku]')
-            ? '[data-favorite-sku]'
-            : '.card-body a';
-    }
     index += step;
     place(true);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        if (index < productCount || index >= productCount * 2) normalizeIndex();
-        restoreFocus();
-    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches && (index < productCount || index >= productCount * 2))
+        normalizeIndex();
+    restoreFocus();
 }
 
 function finishTransition(event) {
@@ -161,6 +159,7 @@ function finishTransition(event) {
 }
 
 track.addEventListener('transitionend', finishTransition);
+carousel.addEventListener('blur', () => { restoreFavorite = false; });
 previousButton?.addEventListener('click', () => go(-1));
 nextButton?.addEventListener('click', () => go(1));
 indicators.forEach(indicator => indicator.addEventListener('click', () => {
@@ -195,10 +194,12 @@ window.addEventListener('resize', () => {
         measureLayout();
         if (productCount > 1 && (index < productCount || index >= productCount * 2)) normalizeIndex();
         else place(false);
+        restoreFocus();
     }, 100);
 });
 
 if (productCount > 0) {
+    carousel.classList.add('is-ready');
     measureLayout();
     place(false);
 }

@@ -81,7 +81,7 @@
                 @for (var index = 0; index < products.Count; index++)
                 {
                     var product = products[index];
-                    <article class="card lumi-product-card bg-transparent border-0 text-center"
+                    <article class="card lumi-product-card bg-transparent border-0 text-center @(index == 0 ? "is-center" : "")"
                              data-index="@index" inert="@(index != 0)">
                         <div class="ratio lumi-product-cover rounded-3 overflow-hidden">
                             <partial name="_ProductSaleTag" model="product.StartingVariant" />
@@ -121,12 +121,18 @@
                 </div>
             }
             <div class="lumi-carousel-info">
-                <h3 class="lumi-carousel-info-name h5 mb-1"></h3>
-                <p class="lumi-carousel-info-price lumi-product-price small mb-2"></p>
-                <a class="lumi-carousel-info-link btn btn-sm lumi-btn-outline rounded-pill px-3" href="#">
-                    <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>
-                    Chọn biến thể
-                </a>
+                @if (products.FirstOrDefault() is { } firstProduct)
+                {
+                    <h3 class="lumi-carousel-info-name h5 mb-1">@firstProduct.Name</h3>
+                    <p class="lumi-carousel-info-price lumi-product-price small mb-2">
+                        <partial name="_ProductPrice" model="(firstProduct.BasePrice, firstProduct.StartingVariant.OriginalPrice, true)" />
+                    </p>
+                    <a class="lumi-carousel-info-link btn btn-sm lumi-btn-outline rounded-pill px-3"
+                       asp-controller="Home" asp-action="ProductDetail" asp-route-id="@firstProduct.Id">
+                        <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>
+                        @(firstProduct.Variants.Any(variant => variant.Stock > 0) ? "Chọn biến thể" : "Xem sản phẩm")
+                    </a>
+                }
             </div>
             <p class="visually-hidden mb-0" id="lumi-carousel-status" role="status"></p>
         </div>

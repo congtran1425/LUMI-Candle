@@ -229,4 +229,25 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         Assert.DoesNotContain("Đã bán", section.Value, StringComparison.Ordinal);
         Assert.Contains("/Home/Products?sort=bestseller", section.Value, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Home_renders_a_working_link_for_the_first_featured_product_in_the_initial_html()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        var html = await client.GetStringAsync("/");
+        var carousel = Regex.Match(html, """id="lumi-products-carousel".*?</section>""", RegexOptions.Singleline);
+        Assert.True(carousel.Success);
+
+        var firstCard = Regex.Match(carousel.Value, """<article[^>]*data-index="0".*?</article>""", RegexOptions.Singleline);
+        var info = Regex.Match(carousel.Value, """<div class="lumi-carousel-info">.*?</div>""", RegexOptions.Singleline);
+        Assert.True(firstCard.Success && info.Success);
+        var detailPath = Regex.Match(firstCard.Value, "href=\"(/Home/ProductDetail/[0-9]+)\"").Groups[1].Value;
+        var name = Regex.Match(firstCard.Value, """<h3[^>]*>([^<]+)</h3>""").Groups[1].Value;
+        Assert.NotEmpty(detailPath);
+        Assert.NotEmpty(name);
+        Assert.Contains($"href=\"{detailPath}\"", info.Value, StringComparison.Ordinal);
+        Assert.Contains($">{name}</h3>", info.Value, StringComparison.Ordinal);
+        Assert.Matches("""<strong>[^<]+</strong>""", info.Value);
+    }
 }
