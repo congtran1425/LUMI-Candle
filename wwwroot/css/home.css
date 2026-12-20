@@ -160,6 +160,10 @@
     will-change: transform;
 }
 
+.lumi-carousel:not(.is-ready) .lumi-carousel-track { width: 100%; justify-content: center; }
+.lumi-carousel:not(.is-ready) .lumi-product-card:not(.is-center) { display: none; }
+.lumi-carousel:not(.is-ready) :is(.lumi-carousel-control, .lumi-carousel-dots) { visibility: hidden; }
+
 .lumi-product-card {
     position: relative;
     flex: none;
