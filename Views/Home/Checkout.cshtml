@@ -4,27 +4,12 @@
     ViewData["Title"] = "Thanh toán";
     var useDatabase = ViewData["UseDatabaseCheckout"] is true;
     string Versioned(string path) => FileVersions.AddFileVersionToPath(Context.Request.PathBase, path);
-    var dependencies = new[]
-    {
-        "~/js/store-api.js",
-        "~/js/customer/storage.js",
-        "~/js/customer/cart-catalog.js",
-        "~/js/customer/checkout-address.js",
-        "~/js/customer/promotion-quote.js",
-        "~/js/customer/voucher-picker.js"
-    };
-    var imports = dependencies.Select(path => Url.Content(path)).ToDictionary(path => path, Versioned);
-    var importMap = new Microsoft.AspNetCore.Components.ImportMapDefinition(imports, null, null);
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/checkout.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/voucher.css" asp-append-version="true" />
-}
-
-@section HeadScripts {
-    <script type="importmap" asp-importmap="@importMap"></script>
 }
 
 <div class="lumi-customer-page lumi-checkout" id="checkout"

@@ -19,23 +19,23 @@ internal static class PromotionDemoData
         var woody = variants.FirstOrDefault(variant => variant.Name == "Hương gỗ") ?? variants.FirstOrDefault()
             ?? throw new InvalidOperationException("A sellable variant is required to create demo promotions.");
         var seasonal = variants.FirstOrDefault(variant => variant.VariantId != woody.VariantId);
+        var festive = seasonal ?? woody;
         var now = clock.GetUtcNow();
         var woodyLimit = Math.Min(woody.Stock, 12);
         var examples = new List<PromotionInput>
         {
-            Sample("Giảm giá dòng hương gỗ", PromotionKinds.Normal, now.AddDays(-1), null,
+            Sample("Giảm giá dòng hương gỗ", PromotionKinds.Normal, now, seasonal is null ? now.AddDays(6) : null,
                 new PromotionItemInput(woody.VariantId, PricingService.PriceAtPercent(woody.Price, 10m), null, null)),
-            Sample("Flash Sale 20h", PromotionKinds.Flash, now.AddMinutes(-15), now.AddHours(4),
+            Sample("Flash Sale 20h", PromotionKinds.Flash, now, now.AddHours(4),
                 new PromotionItemInput(woody.VariantId, PricingService.PriceAtPercent(woody.Price, 25m), woodyLimit, 1)),
             Sample("Flash Sale trưa mai", PromotionKinds.Flash, now.AddDays(1), now.AddDays(1).AddHours(2),
                 new PromotionItemInput(woody.VariantId, PricingService.PriceAtPercent(woody.Price, 20m), woodyLimit, 1)),
-            Sample("Black Friday", PromotionKinds.Seasonal, now.AddDays(-15), now.AddDays(-12),
-                new PromotionItemInput(woody.VariantId, PricingService.PriceAtPercent(woody.Price, 18m), null, null))
+            Sample("Black Friday", PromotionKinds.Seasonal, now.AddDays(7), now.AddDays(10),
+                new PromotionItemInput(festive.VariantId, PricingService.PriceAtPercent(festive.Price, 18m), null, null))
         };
-        var festive = seasonal ?? woody;
         examples.Add(Sample("Giáng sinh ấm áp", PromotionKinds.Seasonal,
-            seasonal is null ? now.AddDays(-7) : now.AddDays(-2),
-            seasonal is null ? now.AddDays(-5) : now.AddDays(6),
+            seasonal is null ? now.AddDays(10) : now,
+            seasonal is null ? now.AddDays(16) : now.AddDays(6),
             new PromotionItemInput(festive.VariantId, PricingService.PriceAtPercent(festive.Price, 15m), null, null)));
 
         var names = examples.Select(example => example.Name).ToArray();

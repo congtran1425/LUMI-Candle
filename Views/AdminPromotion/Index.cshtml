@@ -73,10 +73,12 @@
                 <h2 id="promotion-drawer-title"></h2>
                 <button type="button" class="promotion-close" data-close="editor" aria-label="Đóng">×</button>
             </header>
-            <div class="promotion-dialog-body">
+            <fieldset class="promotion-dialog-body" id="promotion-editor-fields">
+                <p id="promotion-ended-note" class="promotion-help" hidden>Chương trình đã kết thúc. Hãy nhân bản để chạy lại.</p>
                 <label class="promotion-field" for="promotion-name">
                     <span>Tên chương trình <span aria-hidden="true">*</span></span>
-                    <input class="form-control" id="promotion-name" name="name" maxlength="120" required />
+                    <input class="form-control" id="promotion-name" name="name" maxlength="120" required aria-describedby="promotion-name-error" />
+                    <small data-error-for="name" id="promotion-name-error"></small>
                 </label>
                 <fieldset class="promotion-kind">
                     <legend>Loại chương trình</legend>
@@ -86,17 +88,22 @@
                         <label><input type="radio" name="kind" value="flash" /> <i class="fa-solid fa-bolt" aria-hidden="true"></i> Flash Sale</label>
                     </div>
                     <p id="promotion-kind-note" class="promotion-help"></p>
+                    <p id="promotion-order-note" class="promotion-help" hidden>Chương trình đã có đơn hàng. Loại chương trình và phạm vi sản phẩm đã được khóa.</p>
+                    <small data-error-for="kind"></small>
                 </fieldset>
                 <fieldset class="promotion-fields-group">
                     <legend>Thời gian <small>(giờ Việt Nam)</small></legend>
                     <div class="promotion-two">
                         <label class="promotion-field" for="promotion-start">
                             <span>Bắt đầu</span>
-                            <input class="form-control" type="datetime-local" id="promotion-start" name="startsAt" required />
+                            <input class="form-control" type="datetime-local" id="promotion-start" name="startsAt" required aria-describedby="promotion-start-note promotion-start-error" />
+                            <small class="promotion-help" id="promotion-start-note" hidden>Chương trình đang chạy, không đổi được thời gian bắt đầu.</small>
+                            <small data-error-for="startsAt" id="promotion-start-error"></small>
                         </label>
                         <label class="promotion-field" for="promotion-end">
                             <span>Kết thúc <span id="promotion-end-note" class="promotion-help"></span></span>
-                            <input class="form-control" type="datetime-local" id="promotion-end" name="endsAt" />
+                            <input class="form-control" type="datetime-local" id="promotion-end" name="endsAt" aria-describedby="promotion-end-error" />
+                            <small data-error-for="endsAt" id="promotion-end-error"></small>
                         </label>
                     </div>
                 </fieldset>
@@ -106,24 +113,29 @@
                         <label><input type="radio" name="scope" value="selected" checked /> Chọn sản phẩm</label>
                         <label><input type="radio" name="scope" value="all_products" /> Tất cả sản phẩm</label>
                     </div>
+                    <small data-error-for="scope"></small>
                     <div id="promotion-scope-all" hidden>
                         <div class="promotion-three">
                             <label class="promotion-field" for="promotion-all-percent">
                                 <span>Giảm cho tất cả (%)</span>
-                                <input class="form-control" type="number" id="promotion-all-percent" name="allProductsPercent" min="1" max="90" step=".01" />
+                                <input class="form-control" type="number" id="promotion-all-percent" name="allProductsPercent" min="1" max="90" step="1" aria-describedby="promotion-all-percent-error" />
+                                <small data-error-for="allProductsPercent" id="promotion-all-percent-error"></small>
                             </label>
                             <label class="promotion-field" id="promotion-all-quota-field" for="promotion-all-quota" hidden>
                                 <span>Số suất mỗi biến thể</span>
-                                <input class="form-control" type="number" id="promotion-all-quota" name="allProductsQuantityLimit" min="1" step="1" />
+                                <input class="form-control" type="number" id="promotion-all-quota" name="allProductsQuantityLimit" min="1" step="1" placeholder="Không giới hạn" aria-describedby="promotion-all-quota-error" />
+                                <small data-error-for="allProductsQuantityLimit" id="promotion-all-quota-error"></small>
                             </label>
                             <label class="promotion-field" for="promotion-all-customer">
                                 <span>Tối đa mỗi khách</span>
-                                <input class="form-control" type="number" id="promotion-all-customer" name="allProductsPerCustomerLimit" min="1" step="1" placeholder="Không giới hạn" />
+                                <input class="form-control" type="number" id="promotion-all-customer" name="allProductsPerCustomerLimit" min="1" step="1" placeholder="Không giới hạn" aria-describedby="promotion-all-customer-error" />
+                                <small data-error-for="allProductsPerCustomerLimit" id="promotion-all-customer-error"></small>
                             </label>
                         </div>
                         <p class="promotion-help" id="promotion-catalog-note"></p>
                     </div>
                     <div id="promotion-scope-selected">
+                        <small data-error-for="items"></small>
                         <div class="promotion-selection-tools">
                             <button class="btn lumi-btn-outline" type="button" id="promotion-open-picker">+ Thêm sản phẩm</button>
                             <label for="promotion-bulk-percent">Giảm nhanh (%)
@@ -153,9 +165,9 @@
                     <input type="checkbox" name="isActive" checked /> Bật chương trình
                 </label>
                 <ul id="promotion-editor-errors" class="promotion-errors" aria-live="polite"></ul>
-            </div>
+            </fieldset>
             <footer class="promotion-dialog-foot">
-                <button class="btn lumi-btn-outline" type="button" data-close="editor">Hủy</button>
+                <button class="btn lumi-btn-outline" type="button" data-close="editor" id="promotion-cancel">Hủy</button>
                 <button class="btn lumi-btn-primary" type="submit" id="promotion-save">Lưu chương trình</button>
             </footer>
         </form>

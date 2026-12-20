@@ -33,12 +33,12 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         try
         {
             var background = new PromotionInput("Ưu đãi nền QA", PromotionKinds.Normal, PromotionScopes.Selected,
-                null, null, null, now.AddDays(-1), null, true, null,
+                null, null, null, now.AddMinutes(-1), null, true, null,
                 [new PromotionItemInput(variant.VariantId, fallback, null, 1)]);
             ids.Add(await admin.SaveAsync(null, background, default));
 
             var flash = new PromotionInput("Flash QA", PromotionKinds.Flash, PromotionScopes.Selected,
-                null, null, null, now.AddMinutes(-5), now.AddMinutes(30), true, null,
+                null, null, null, now.AddMinutes(-1), now.AddMinutes(30), true, null,
                 [new PromotionItemInput(variant.VariantId, salePrice, 2, 2)]);
             var conflict = await Assert.ThrowsAsync<PromotionValidationException>(() => admin.SaveAsync(null,
                 flash with { Items = [new PromotionItemInput(variant.VariantId, fallback, 2, 2)] }, default));
@@ -95,7 +95,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var variant = await TestCheckoutVariantAsync(db);
         var now = DateTimeOffset.UtcNow;
         var id = await admin.SaveAsync(null, new PromotionInput("Flash toàn bộ QA", PromotionKinds.Flash,
-            PromotionScopes.AllProducts, 15m, 1, null, now.AddMinutes(-5), now.AddHours(1), true, null, null), default);
+            PromotionScopes.AllProducts, 15m, 1, null, now.AddMinutes(-1), now.AddHours(1), true, null, null), default);
         var sandboxKey = Guid.NewGuid();
         var firstKey = Guid.NewGuid();
         var secondKey = Guid.NewGuid();

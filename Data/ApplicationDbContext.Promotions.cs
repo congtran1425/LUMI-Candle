@@ -19,8 +19,7 @@ public sealed partial class ApplicationDbContext
             table.HasCheckConstraint("CK_Promotions_Scope",
                 "([Scope] = 'selected' AND [AllProductsPercent] IS NULL AND [AllProductsQuantityLimit] IS NULL AND [AllProductsPerCustomerLimit] IS NULL) OR " +
                 "([Scope] = 'all_products' AND [AllProductsPercent] IS NOT NULL AND [AllProductsPercent] BETWEEN 1 AND 90 " +
-                "AND (([Kind] = 'flash' AND [AllProductsQuantityLimit] IS NOT NULL AND [AllProductsQuantityLimit] >= 1) OR " +
-                "([Kind] <> 'flash' AND [AllProductsQuantityLimit] IS NULL)) " +
+                "AND ([AllProductsQuantityLimit] IS NULL OR ([Kind] = 'flash' AND [AllProductsQuantityLimit] >= 1)) " +
                 "AND ([AllProductsPerCustomerLimit] IS NULL OR [AllProductsPerCustomerLimit] >= 1))");
         });
         promotion.Property(x => x.Name).HasMaxLength(120).IsRequired();

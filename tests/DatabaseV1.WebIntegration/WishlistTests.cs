@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models;
 using LUMI_Candle.Models.Database;
@@ -16,6 +18,26 @@ namespace LUMI_Candle.WebIntegrationTests;
 
 public sealed partial class CustomerAdminDatabaseFlowTests
 {
+    [Fact]
+    public async Task Storefront_pages_resolve_shared_cart_and_wishlist_modules_to_versioned_urls()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await using var scope = factory.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<CustomerUser>>();
+        await SignInWishlistTestCustomerAsync(users, client, "Kiểm thử tài nguyên");
+
+        foreach (var path in new[] { "/", "/Home/Products", "/Home/Search?q=nen", "/Home/Wishlist", "/Home/Orders", "/Home/Cart", "/Home/Checkout" })
+        {
+            var html = await client.GetStringAsync(path);
+            var map = Assert.Single(Regex.Matches(html, "<script type=\"importmap\">(.*?)</script>", RegexOptions.Singleline));
+            using var parsed = JsonDocument.Parse(map.Groups[1].Value);
+            var imports = parsed.RootElement.GetProperty("imports");
+            foreach (var module in new[] { "/js/customer/storage.js", "/js/store-api.js" })
+                Assert.StartsWith(module + "?v=", imports.GetProperty(module).GetString());
+        }
+    }
+
     [Fact]
     public async Task Wishlist_is_private_merges_guest_skus_and_retains_products_taken_off_sale()
     {
@@ -90,7 +112,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var expectedVariant = second.Variants.Single(variant => variant.Stock > 0);
         var promotions = scope.ServiceProvider.GetRequiredService<AdminPromotionService>();
         var promotionId = await promotions.SaveAsync(null, new PromotionInput("Ưu đãi wishlist QA", PromotionKinds.Normal,
-            PromotionScopes.Selected, null, null, null, DateTimeOffset.UtcNow.AddDays(-1), null, true, null,
+            PromotionScopes.Selected, null, null, null, DateTimeOffset.UtcNow.AddMinutes(-1), null, true, null,
             [new PromotionItemInput(expectedVariant.VariantId, 90_000m, null, null)]), default);
         try
         {
