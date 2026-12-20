@@ -1,12 +1,8 @@
 @model ProductDetailPageModel
-@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
 @inject LUMI_Candle.Services.Customers.WishlistService WishlistService
 @{
     var product = Model.Product;
     ViewData["Title"] = product.Name;
-    var imports = new[] { "~/js/store-api.js", "~/js/product-gallery.js", "~/js/customer/storage.js" }
-        .Select(path => Url.Content(path)).ToDictionary(path => path, path => FileVersions.AddFileVersionToPath(Context.Request.PathBase, path));
-    var importMap = new Microsoft.AspNetCore.Components.ImportMapDefinition(imports, null, null);
     var selected = product.Variants.FirstOrDefault(v => v.IsCover) ?? product.Variants[0];
     var gallery = new ProductGallery(product.Name, product.ImagePath,
         product.Variants.Select(v => new VariantPhoto(v.Name, v.ImagePath, v == selected)).ToArray());
@@ -22,9 +18,6 @@
     }
 }
 
-@section HeadScripts {
-    <script type="importmap" asp-importmap="@importMap"></script>
-}
 <div class="lumi-customer-page">
     <div class="customer-width customer-content">
         <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">

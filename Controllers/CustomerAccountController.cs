@@ -120,6 +120,11 @@ public sealed class CustomerAccountController(CustomerOrderQueryService orders, 
     public async Task<IActionResult> Reorder(string orderCode, CancellationToken ct)
     {
         if (UserId is not { } userId) return Challenge();
+        if (Request.HasFormContentType)
+        {
+            TempData["CustomerOrderMessage"] = "Chưa thêm sản phẩm vào giỏ. Hãy bật JavaScript hoặc tải lại trang rồi bấm Mua lại.";
+            return RedirectToAction(nameof(Orders));
+        }
         if (!await IsActiveCustomerAsync(userId, ct)) return LockedAccount();
 
         try

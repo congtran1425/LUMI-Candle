@@ -1,6 +1,7 @@
 import { createPromotionQuote, displayPromotionLine, promotionLineTotal } from './promotion-quote.js';
 import { loadJson } from '../store-api.js';
 import { createCartSuggestions } from './cart-suggestions.js';
+import { showReorderNotice } from './reorder-notice.js';
 import { createVoucherPicker, renderVoucherTotals } from './voucher-picker.js';
 import { cartLineForVariant, resolveCart, showLineStatus } from './cart-catalog.js';
 import { canRetryCheckout, cartItemKey, cartTotals, formatPrice, lineTotal, readCart, updateCart, watchCart } from './storage.js';
@@ -13,6 +14,7 @@ const count = document.getElementById('cart-count');
 const subtotal = document.getElementById('cart-subtotal');
 const total = document.getElementById('cart-total');
 const checkoutButton = document.getElementById('cart-checkout');
+showReorderNotice(document.getElementById('cart-reorder-notice'));
 const notice = document.getElementById('cart-notice');
 const availability = document.getElementById('cart-availability');
 const catalogUrl = items.dataset.catalogUrl;

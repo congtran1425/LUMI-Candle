@@ -28,9 +28,5 @@
             <p class="catalog-price"><partial name="_ProductPrice" model="(Model.Price, Model.OriginalPrice, true)" /></p>
         </div>
     </a>
-    <button type="button" class="catalog-listing-favorite"
-            data-favorite-product-id="@Model.Id" data-favorite-sku="@Model.Sku" data-favorite-name="@Model.Name"
-            aria-pressed="false" aria-label="Lưu @Model.Name vào yêu thích">
-        <i class="fa-regular fa-heart" aria-hidden="true"></i>
-    </button>
+    <partial name="_WishlistButton" model='new WishlistButtonModel(Model.Id, Model.Sku, Model.Name, "catalog-listing-favorite")' />
 </article>

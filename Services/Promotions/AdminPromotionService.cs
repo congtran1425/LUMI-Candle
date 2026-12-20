@@ -6,10 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Services.Promotions;
 
-public sealed record PromotionItemInput(int VariantId, [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] decimal SalePrice, int? QuantityLimit, int? PerCustomerLimit);
+public sealed record PromotionItemInput(int VariantId, [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] decimal SalePrice, decimal? QuantityLimit, decimal? PerCustomerLimit);
 
 public sealed record PromotionInput(string? Name, string? Kind, string? Scope, decimal? AllProductsPercent,
-    int? AllProductsQuantityLimit, int? AllProductsPerCustomerLimit, DateTimeOffset StartsAt, DateTimeOffset? EndsAt,
+    decimal? AllProductsQuantityLimit, decimal? AllProductsPerCustomerLimit, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt,
     bool IsActive, string? RowVersion, IReadOnlyList<PromotionItemInput>? Items);
 
 public sealed record PromotionToggle(bool IsActive, string? RowVersion);
@@ -22,6 +22,9 @@ public sealed class PromotionValidationException(IReadOnlyDictionary<string, str
 
 public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageStore images, TimeProvider clock)
 {
+    private static readonly TimeSpan MinimumDuration = TimeSpan.FromMinutes(15);
+    private const string EndedMessage = "Chương trình đã kết thúc. Hãy nhân bản để chạy lại.";
+
     public async Task<object> ListAsync(string? status, string? kind, string? query, CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
@@ -59,8 +62,7 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
                 MinimumDiscount = discounts.Length > 0 ? discounts.Min() : 0,
                 MaximumDiscount = discounts.Length > 0 ? discounts.Max() : 0,
                 SoldQuantity = recorded?.Units ?? 0,
-                QuantityLimit = campaign.Kind == PromotionKinds.Flash
-                    ? offers.Sum(pair => (long)(pair.offer!.QuantityLimit ?? 0)) : (long?)null
+                QuantityLimit = TotalQuota(campaign, offers.Length)
             };
         }).ToArray();
 
@@ -95,7 +97,10 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
         {
             campaign.PromotionId, campaign.Name, campaign.Kind, campaign.Scope, campaign.IsActive, campaign.RowVersion,
             campaign.AllProductsPercent, campaign.AllProductsQuantityLimit, campaign.AllProductsPerCustomerLimit,
-            campaign.StartsAt, campaign.EndsAt,
+            StartsAt = DateTime.SpecifyKind(campaign.StartsAt, DateTimeKind.Utc),
+            EndsAt = campaign.EndsAt is DateTime end ? DateTime.SpecifyKind(end, DateTimeKind.Utc) : (DateTime?)null,
+            Status = Status(campaign, clock.GetUtcNow().UtcDateTime),
+            HasOrders = await db.OrderItems.AnyAsync(line => line.PromotionId == id, ct),
             Items = campaign.Items.Where(item => byId.ContainsKey(item.VariantId)).Select(item => new
             {
                 item.VariantId, SalePrice = item.SalePrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture), item.QuantityLimit, item.PerCustomerLimit,
@@ -133,12 +138,12 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
             ? await db.Promotions.AsNoTracking().Include(promotion => promotion.Items)
                 .SingleOrDefaultAsync(promotion => promotion.PromotionId == id, ct) ?? throw new KeyNotFoundException()
             : null;
-        await ValidateCandidateAsync(Build(input), campaign, ct);
+        var candidate = Build(input, campaign, clock.GetUtcNow().UtcDateTime);
+        await ValidateCandidateAsync(candidate, campaign, ct);
     }
 
     public async Task<int> SaveAsync(int? id, PromotionInput input, CancellationToken ct)
     {
-        var candidate = Build(input);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await PricingService.LockAsync(db, ct);
         var campaign = id.HasValue
@@ -149,8 +154,9 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
         if (campaign is not null)
             EnsureVersion(campaign, input.RowVersion);
 
-        await ValidateCandidateAsync(candidate, campaign, ct);
         var now = clock.GetUtcNow().UtcDateTime;
+        var candidate = Build(input, campaign, now);
+        await ValidateCandidateAsync(candidate, campaign, ct);
         if (campaign is null)
         {
             campaign = candidate;
@@ -183,6 +189,8 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
             }
             foreach (var item in incoming.Values)
                 campaign.Items.Add(item);
+            // An item-only edit must also invalidate the campaign's concurrency token.
+            db.Entry(campaign).Property(row => row.UpdatedAt).IsModified = true;
         }
         campaign.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
@@ -197,15 +205,22 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
         var campaign = await db.Promotions.Include(promotion => promotion.Items)
             .SingleOrDefaultAsync(promotion => promotion.PromotionId == id, ct) ?? throw new KeyNotFoundException();
         EnsureVersion(campaign, input.RowVersion);
+        var now = clock.GetUtcNow().UtcDateTime;
         if (input.IsActive)
         {
-            campaign.IsActive = true;
-            await ValidateCandidateAsync(campaign, campaign, ct);
+            var current = new PromotionInput(campaign.Name, campaign.Kind, campaign.Scope, campaign.AllProductsPercent,
+                campaign.AllProductsQuantityLimit, campaign.AllProductsPerCustomerLimit,
+                DateTime.SpecifyKind(campaign.StartsAt, DateTimeKind.Utc),
+                campaign.EndsAt is DateTime end ? DateTime.SpecifyKind(end, DateTimeKind.Utc) : (DateTimeOffset?)null,
+                true, input.RowVersion, campaign.Items.Select(item =>
+                    new PromotionItemInput(item.VariantId, item.SalePrice, item.QuantityLimit, item.PerCustomerLimit)).ToArray());
+            await ValidateCandidateAsync(Build(current, campaign, now), campaign, ct);
         }
         else
-            campaign.IsActive = false;
+            EnsureEditable(campaign, now);
 
-        campaign.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        campaign.IsActive = input.IsActive;
+        campaign.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return id;
@@ -220,10 +235,18 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
         const string suffix = " (bản sao)";
         var name = existing.Name[..Math.Min(existing.Name.Length, 120 - suffix.Length)] + suffix;
         var now = clock.GetUtcNow().UtcDateTime;
+        var startsAt = now.Date.AddDays(1).AddHours(now.Hour).AddMinutes(now.Minute);
+        DateTime? endsAt = null;
+        if (existing.EndsAt is DateTime end)
+        {
+            var duration = end - existing.StartsAt;
+            var ticks = Math.Clamp(duration.Ticks, MinimumDuration.Ticks, (DateTime.MaxValue - startsAt).Ticks);
+            endsAt = startsAt.AddTicks(ticks);
+        }
         var copy = new Promotion
         {
             Name = name, Kind = existing.Kind, Scope = existing.Scope,
-            StartsAt = existing.StartsAt, EndsAt = existing.EndsAt,
+            StartsAt = startsAt, EndsAt = endsAt, IsActive = false,
             AllProductsPercent = existing.AllProductsPercent, AllProductsQuantityLimit = existing.AllProductsQuantityLimit,
             AllProductsPerCustomerLimit = existing.AllProductsPerCustomerLimit,
             CreatedAt = now, UpdatedAt = now,
@@ -239,61 +262,103 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
         return copy.PromotionId;
     }
 
-    private static Promotion Build(PromotionInput input)
+    private static Promotion Build(PromotionInput input, Promotion? previous, DateTime now)
     {
+        EnsureEditable(previous, now);
         var errors = new Dictionary<string, string>();
-        if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 120)
+        var name = input.Name?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > 120)
             errors["name"] = "Nhập tên chương trình, tối đa 120 ký tự.";
         if (input.Kind is not (PromotionKinds.Normal or PromotionKinds.Seasonal or PromotionKinds.Flash))
             errors["kind"] = "Chọn loại chương trình.";
         if (input.Scope is not (PromotionScopes.Selected or PromotionScopes.AllProducts))
             errors["scope"] = "Chọn phạm vi sản phẩm.";
-        if (input.StartsAt == default)
-            errors["startsAt"] = "Chọn thời điểm bắt đầu.";
-        if (input.EndsAt <= input.StartsAt || input.EndsAt is null && input.Kind != PromotionKinds.Normal)
-            errors["endsAt"] = "Chọn thời điểm kết thúc sau thời điểm bắt đầu.";
+        ValidateSchedule(input.StartsAt?.UtcDateTime, input.EndsAt?.UtcDateTime, input.Kind, previous, now, errors);
 
         var allProducts = input.Scope == PromotionScopes.AllProducts;
         var flash = input.Kind == PromotionKinds.Flash;
         if (allProducts)
         {
-            if (input.AllProductsPercent is not (>= 1 and <= 90) || input.AllProductsPercent != decimal.Round(input.AllProductsPercent ?? 0, 2))
-                errors["allProductsPercent"] = "Nhập mức giảm từ 1 đến 90%, tối đa 2 chữ số thập phân.";
-            if (flash && input.AllProductsQuantityLimit is not > 0)
-                errors["allProductsQuantityLimit"] = "Nhập số suất từ 1 trở lên cho mỗi biến thể.";
-            if (input.AllProductsPerCustomerLimit is <= 0)
-                errors["allProductsPerCustomerLimit"] = "Nhập giới hạn từ 1 trở lên.";
+            ValidatePercent(input.AllProductsPercent, errors);
+            ValidateLimits(flash ? input.AllProductsQuantityLimit : null, input.AllProductsPerCustomerLimit,
+                "allProductsQuantityLimit", "allProductsPerCustomerLimit", errors);
         }
         else
         {
-            if (input.Items is not { Count: > 0 and <= 1000 } || input.Items.Any(item => item is null))
-                errors["items"] = "Chọn ít nhất một và tối đa 1.000 biến thể.";
+            if (input.Items is null or { Count: 0 })
+                errors["items"] = "Hãy thêm ít nhất 1 sản phẩm.";
+            else if (input.Items.Count > 1000 || input.Items.Any(item => item is null))
+                errors["items"] = "Chọn tối đa 1.000 biến thể hợp lệ.";
             else if (input.Items.Select(item => item.VariantId).Distinct().Count() != input.Items.Count)
                 errors["items"] = "Một biến thể chỉ được chọn một lần.";
             else
                 foreach (var item in input.Items)
                 {
                     if (item.VariantId <= 0 || item.SalePrice <= 0 || !DatabaseMoney.IsWholeVnd(item.SalePrice))
-                        errors[$"variant.{item.VariantId}"] = "Nhập giá sau giảm là số đồng nguyên lớn hơn 0.";
-                    else if (flash && item.QuantityLimit is not > 0 || item.PerCustomerLimit is <= 0)
-                        errors[$"variant.{item.VariantId}"] = "Nhập số suất và giới hạn từ 1 trở lên.";
+                        errors[$"variant.{item.VariantId}.salePrice"] = "Nhập giá sau giảm là số đồng nguyên lớn hơn 0.";
+                    ValidateLimits(flash ? item.QuantityLimit : null, item.PerCustomerLimit,
+                        $"variant.{item.VariantId}.quantityLimit", $"variant.{item.VariantId}.perCustomerLimit", errors);
                 }
         }
         if (errors.Count != 0)
             throw new PromotionValidationException(errors);
         return new Promotion
         {
-            Name = input.Name!.Trim(), Kind = input.Kind!, Scope = input.Scope!,
-            StartsAt = input.StartsAt.UtcDateTime, EndsAt = input.EndsAt?.UtcDateTime, IsActive = input.IsActive,
+            Name = name!, Kind = input.Kind!, Scope = input.Scope!,
+            StartsAt = input.StartsAt!.Value.UtcDateTime, EndsAt = input.EndsAt?.UtcDateTime, IsActive = input.IsActive,
             AllProductsPercent = allProducts ? input.AllProductsPercent : null,
-            AllProductsQuantityLimit = allProducts && flash ? input.AllProductsQuantityLimit : null,
-            AllProductsPerCustomerLimit = allProducts ? input.AllProductsPerCustomerLimit : null,
+            AllProductsQuantityLimit = allProducts && flash ? (int?)input.AllProductsQuantityLimit : null,
+            AllProductsPerCustomerLimit = allProducts ? (int?)input.AllProductsPerCustomerLimit : null,
             Items = allProducts ? [] : input.Items!.Select(item => new PromotionItem
             {
                 VariantId = item.VariantId, SalePrice = item.SalePrice,
-                QuantityLimit = flash ? item.QuantityLimit : null, PerCustomerLimit = item.PerCustomerLimit
+                QuantityLimit = flash ? (int?)item.QuantityLimit : null, PerCustomerLimit = (int?)item.PerCustomerLimit
             }).ToList()
         };
+    }
+
+    private static void EnsureEditable(Promotion? previous, DateTime now)
+    {
+        if (previous?.EndsAt <= now)
+            throw new PromotionValidationException(new Dictionary<string, string> { ["endsAt"] = EndedMessage });
+    }
+
+    private static void ValidateSchedule(DateTime? start, DateTime? end, string? kind, Promotion? previous,
+        DateTime now, Dictionary<string, string> errors)
+    {
+        if (start is null)
+            errors["startsAt"] = "Chọn thời điểm bắt đầu.";
+        else if (previous is { IsActive: true } && previous.StartsAt <= now && start != previous.StartsAt)
+            errors["startsAt"] = "Chương trình đang chạy, không đổi được thời gian bắt đầu.";
+        else if (start != previous?.StartsAt && start < now.AddMinutes(-5))
+            errors["startsAt"] = "Thời gian bắt đầu phải từ bây giờ trở đi.";
+
+        if (end is null && kind != PromotionKinds.Normal)
+            errors["endsAt"] = "Chọn thời điểm kết thúc.";
+        else if (end <= now || end <= start)
+            errors["endsAt"] = "Thời gian kết thúc phải sau thời gian bắt đầu và sau thời điểm hiện tại.";
+        else if (end - start < MinimumDuration)
+            errors["endsAt"] = "Chương trình phải kéo dài ít nhất 15 phút.";
+    }
+
+    private static void ValidatePercent(decimal? percent, Dictionary<string, string> errors)
+    {
+        if (percent is not (>= 1 and <= 90) || percent != decimal.Truncate(percent.Value))
+            errors["allProductsPercent"] = "Mức giảm phải là số nguyên từ 1 đến 90%.";
+    }
+
+    private static void ValidateLimits(decimal? quota, decimal? customer, string quotaKey, string customerKey,
+        Dictionary<string, string> errors)
+    {
+        static bool IsValid(decimal? limit) =>
+            limit is null || limit is >= 1 and <= int.MaxValue && limit == decimal.Truncate(limit.Value);
+
+        if (!IsValid(quota))
+            errors[quotaKey] = "Số suất phải từ 1 trở lên, hoặc để trống nếu không giới hạn.";
+        if (!IsValid(customer))
+            errors[customerKey] = "Mỗi khách tối đa phải là số nguyên từ 1 trở lên, hoặc để trống nếu không giới hạn.";
+        else if (IsValid(quota) && customer > quota)
+            errors[customerKey] = $"Mỗi khách tối đa ({customer:0}) không được lớn hơn số suất ({quota:0}).";
     }
 
     private async Task ValidateCandidateAsync(Promotion candidate, Promotion? previous, CancellationToken ct)
@@ -308,14 +373,16 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
                 (!previousItems.ContainsKey(item.VariantId) && (!variant.IsActive || variant.Stock == 0)))
                 errors[$"variant.{item.VariantId}"] = "Biến thể không còn khả dụng.";
             else if (item.SalePrice >= variant.Price)
-                errors[$"variant.{item.VariantId}"] = "Giá sau giảm phải thấp hơn giá gốc.";
+                errors[$"variant.{item.VariantId}.salePrice"] = "Giá sau giảm phải thấp hơn giá gốc.";
         }
         if (previous is not null)
         {
             var recorded = await db.OrderItems.AsNoTracking().Where(line => line.PromotionId == previous.PromotionId)
                 .Select(line => line.VariantId).Distinct().ToListAsync(ct);
-            if (recorded.Count > 0 && (previous.Kind != candidate.Kind || previous.Scope != candidate.Scope))
-                errors["kind"] = "Chương trình đã có đơn hàng. Không thể đổi loại hoặc phạm vi.";
+            if (recorded.Count > 0 && previous.Kind != candidate.Kind)
+                errors["kind"] = "Chương trình đã có đơn hàng. Không thể đổi loại chương trình.";
+            if (recorded.Count > 0 && previous.Scope != candidate.Scope)
+                errors["scope"] = "Chương trình đã có đơn hàng. Không thể đổi phạm vi.";
             if (candidate.Scope == PromotionScopes.Selected)
                 foreach (var variant in recorded.Where(id => !candidate.Items.Any(item => item.VariantId == id)))
                     errors[$"variant.{variant}"] = "Không thể gỡ biến thể đã có đơn hàng.";
@@ -328,7 +395,7 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
                 if (candidate.Scope == PromotionScopes.AllProducts && sold.Values.Any(quantity => quantity > candidate.AllProductsQuantityLimit))
                     errors["allProductsQuantityLimit"] = "Số suất của mỗi biến thể phải bằng hoặc lớn hơn số đã bán.";
                 foreach (var item in candidate.Items.Where(item => sold.GetValueOrDefault(item.VariantId) > item.QuantityLimit))
-                    errors[$"variant.{item.VariantId}"] = "Số suất phải bằng hoặc lớn hơn số đã bán.";
+                    errors[$"variant.{item.VariantId}.quantityLimit"] = "Số suất phải bằng hoặc lớn hơn số đã bán.";
             }
         }
 
@@ -377,8 +444,19 @@ public sealed class AdminPromotionService(ApplicationDbContext db, ProductImageS
             throw new DbUpdateConcurrencyException();
     }
 
-    private static string Status(Promotion campaign, DateTime now) => !campaign.IsActive ? "disabled" :
-        campaign.EndsAt <= now ? "ended" : campaign.StartsAt > now ? "upcoming" : "running";
+    private static string Status(Promotion campaign, DateTime now) => campaign.EndsAt <= now ? "ended" :
+        !campaign.IsActive ? "disabled" : campaign.StartsAt > now ? "upcoming" : "running";
+
+    private static long? TotalQuota(Promotion campaign, int offers)
+    {
+        if (campaign.Kind != PromotionKinds.Flash)
+            return null;
+        if (campaign.Scope == PromotionScopes.AllProducts)
+            return (long?)campaign.AllProductsQuantityLimit * offers;
+        if (campaign.Items.Any(item => item.QuantityLimit is null))
+            return null;
+        return campaign.Items.Sum(item => (long)item.QuantityLimit!.Value);
+    }
 
     private static bool Covers(Promotion campaign, int variantId) => campaign.Scope == PromotionScopes.AllProducts ||
         campaign.Items.Any(item => item.VariantId == variantId);
