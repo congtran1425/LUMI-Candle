@@ -65,21 +65,30 @@
             <p class="lumi-eyebrow lumi-featured-eyebrow d-flex justify-content-center align-items-center gap-3 mb-2">Sản phẩm nổi bật</p>
             <h2 class="lumi-section-title mb-0" id="lumi-products-title">Chạm vào những dịu dàng</h2>
         </div>
-        <div class="carousel lumi-carousel mx-auto" id="lumi-products-carousel" hidden="@(products.Count == 0)"
-             role="group" aria-roledescription="băng chuyền" aria-label="Bộ sưu tập nến nổi bật">
-            <div class="carousel-inner pt-2 pb-3">
+        <div class="lumi-carousel mx-auto" id="lumi-products-carousel" hidden="@(products.Count == 0)"
+             role="group" aria-roledescription="băng chuyền" aria-label="Bộ sưu tập nến nổi bật" tabindex="0">
+            <span class="lumi-carousel-measure lumi-carousel-measure-side" aria-hidden="true"></span>
+            <span class="lumi-carousel-measure lumi-carousel-measure-center" aria-hidden="true"></span>
+            @if (products.Count > 1)
+            {
+                <button class="lumi-carousel-control lumi-carousel-prev rounded-circle" type="button"
+                        aria-label="Sản phẩm trước">
+                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                </button>
+            }
+            <div class="lumi-carousel-viewport">
+                <div class="lumi-carousel-track">
                 @for (var index = 0; index < products.Count; index++)
                 {
                     var product = products[index];
-                    var position = index > products.Count / 2 ? index - products.Count : index;
-                    <article class="carousel-item card lumi-product-card bg-transparent border-0 text-center @(index == 0 ? "active" : "")"
-                             data-position="@position" inert="@(index != 0)">
+                    <article class="card lumi-product-card bg-transparent border-0 text-center"
+                             data-index="@index" inert="@(index != 0)">
                         <div class="ratio lumi-product-cover rounded-3 overflow-hidden">
                             <partial name="_ProductSaleTag" model="product.StartingVariant" />
                             @if (product.ImagePath.Length > 0)
                             {
                                 <img class="object-fit-cover" src="@Url.Content(product.ImagePath)"
-                                     width="576" height="576" alt="@product.Name" loading="lazy" decoding="async" />
+                                     width="576" height="720" alt="@product.Name" loading="eager" decoding="async" />
                             }
                         </div>
                         <partial name="_WishlistButton" model='new WishlistButtonModel(product.Id, product.Sku, product.Name, "lumi-wishlist position-absolute rounded-circle")' />
@@ -94,28 +103,31 @@
                         </div>
                     </article>
                 }
+                </div>
             </div>
             @if (products.Count > 1)
             {
-                <button class="carousel-control-prev lumi-carousel-control rounded-circle" type="button"
-                        data-bs-target="#lumi-products-carousel" data-bs-slide="prev">
-                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
-                    <span class="visually-hidden">Sản phẩm trước</span>
-                </button>
-                <button class="carousel-control-next lumi-carousel-control rounded-circle" type="button"
-                        data-bs-target="#lumi-products-carousel" data-bs-slide="next">
+                <button class="lumi-carousel-control lumi-carousel-next rounded-circle" type="button"
+                        aria-label="Sản phẩm tiếp theo">
                     <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                    <span class="visually-hidden">Sản phẩm tiếp theo</span>
                 </button>
-                <div class="carousel-indicators position-static m-0">
+                <div class="lumi-carousel-dots">
                     @for (var index = 0; index < products.Count; index++)
                     {
-                        <button type="button" data-bs-target="#lumi-products-carousel" data-bs-slide-to="@index"
+                        <button type="button" data-index="@index"
                                 class="@(index == 0 ? "active" : "")" aria-current="@(index == 0 ? "true" : null)"
                                 aria-label="Xem @products[index].Name"></button>
                     }
                 </div>
             }
+            <div class="lumi-carousel-info">
+                <h3 class="lumi-carousel-info-name h5 mb-1"></h3>
+                <p class="lumi-carousel-info-price lumi-product-price small mb-2"></p>
+                <a class="lumi-carousel-info-link btn btn-sm lumi-btn-outline rounded-pill px-3" href="#">
+                    <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>
+                    Chọn biến thể
+                </a>
+            </div>
             <p class="visually-hidden mb-0" id="lumi-carousel-status" role="status"></p>
         </div>
         @if (products.Count == 0)

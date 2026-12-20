@@ -110,66 +110,179 @@
     line-height: 1.07;
 }
 
+.lumi-featured { overflow-x: clip; }
+
 .lumi-carousel {
-    --lumi-card-width: clamp(8.75rem, 43vw, 16.25rem);
-    --lumi-side-offset: 56%;
-    --lumi-side-scale: .675;
-    --lumi-side-angle: 14deg;
-    max-width: 65.625rem;
-}
-
-.lumi-carousel .carousel-inner {
+    --lumi-gap: 1.5rem;
+    --lumi-side-width: min(12.5rem, calc((100vw - 10rem - 4 * var(--lumi-gap)) / 5.3));
+    --lumi-center-width: calc(var(--lumi-side-width) * 1.3);
+    --lumi-track-width: calc(var(--lumi-center-width) + 4 * var(--lumi-side-width) + 4 * var(--lumi-gap));
     display: grid;
-    place-items: start center;
-    perspective: 62.5rem;
-    perspective-origin: 50% 45%;
-    isolation: isolate;
+    grid-template-columns: auto var(--lumi-track-width) auto;
+    justify-content: center;
+    align-items: start;
+    column-gap: 1rem;
+    width: 100%;
+    position: relative;
 }
 
-/* Keep each product in the same grid cell as it travels between positions. */
-.lumi-carousel .carousel-item {
-    display: block;
-    grid-area: 1 / 1;
+.lumi-carousel-measure {
+    position: absolute;
+    visibility: hidden;
+    height: 0;
+    pointer-events: none;
+}
+
+.lumi-carousel-measure-side { width: var(--lumi-side-width); }
+.lumi-carousel-measure-center { width: var(--lumi-center-width); }
+
+.lumi-carousel-viewport {
+    grid-column: 2;
+    grid-row: 1;
+    width: var(--lumi-track-width);
+    overflow-x: clip;
+    overflow-y: visible;
+    padding-inline: 0;
+    padding-block: 1.125rem 1.625rem;
+    touch-action: pan-y;
+}
+
+.lumi-carousel-track {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    height: calc(var(--lumi-center-width) * 1.25);
+    gap: var(--lumi-gap);
+    width: max-content;
     margin: 0;
-    width: var(--lumi-card-width);
-    transform: translateX(calc(var(--side, 1) * var(--offset, 0%)))
-        scale(var(--scale, 1)) rotateY(calc(-1 * var(--side, 1) * var(--angle, 0deg)));
+    padding: 0;
+    transition: none;
+    will-change: transform;
+}
+
+.lumi-product-card {
+    position: relative;
+    flex: none;
+    width: var(--lumi-side-width);
+    margin: 0;
+    transform: translateX(var(--lumi-shift, 0px)) scale(var(--lumi-scale, 1));
     transition: none;
 }
 
-.lumi-carousel [data-position^="-"] {
-    --side: -1;
-}
-
-.lumi-carousel [data-position="0"] {
-    z-index: 3;
-}
-
-.lumi-carousel :is([data-position="-1"], [data-position="1"]) {
-    --offset: var(--lumi-side-offset);
-    --scale: var(--lumi-side-scale);
-    --angle: var(--lumi-side-angle);
-    z-index: 2;
-    opacity: .5;
-}
-
-.lumi-carousel :is([data-position="-2"], [data-position="2"]) {
-    --offset: 131.25%;
-    --scale: .6;
-    --angle: 23deg;
+.lumi-product-card.is-center {
+    --lumi-scale: 1.3;
     z-index: 1;
-    opacity: 0;
 }
-
-.lumi-carousel [inert] :is(.card-body, .lumi-wishlist) {
-    opacity: 0;
-    transform: translateY(.5rem);
-}
+.lumi-product-card .card-body { display: none; }
+.lumi-product-card:not(.is-center) .lumi-wishlist { visibility: hidden; }
 
 .lumi-product-cover {
-    --bs-aspect-ratio: 117.5%;
+    --bs-aspect-ratio: 125%;
+    position: relative;
     background-color: #d2ad8d;
-    box-shadow: 0 1rem 2rem rgb(58 31 17 / 24%);
+    box-shadow: 0 1rem 1.5rem rgb(58 31 17 / 14%);
+    transform: perspective(900px) rotateY(var(--lumi-tilt, 0deg));
+    transform-origin: center;
+    transition: none;
+}
+
+.lumi-product-cover img {
+    object-fit: cover;
+    object-position: center;
+}
+
+.lumi-product-card.is-center .lumi-product-cover {
+    box-shadow: 0 1.125rem 2.125rem rgb(58 31 17 / 24%);
+}
+
+.lumi-carousel-control {
+    position: relative;
+    z-index: 2;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--lumi-button-line);
+    background: var(--lumi-light);
+    color: var(--lumi-ink);
+    opacity: 1;
+    box-shadow: 0 .375rem .875rem rgb(58 31 17 / 14%);
+    margin-top: calc(var(--lumi-center-width) * .625 - .25rem);
+}
+
+.lumi-carousel-prev { grid-column: 1; grid-row: 1; }
+.lumi-carousel-next {
+    grid-column: 3;
+    grid-row: 1;
+    border-color: var(--lumi-brown);
+    background: var(--lumi-brown);
+    color: var(--lumi-cream);
+}
+
+.lumi-carousel-control:is(:hover, :focus-visible) {
+    background: var(--lumi-button-hover);
+    color: var(--lumi-button-text);
+}
+
+.lumi-carousel-control:active {
+    background: var(--lumi-button-active);
+    color: var(--lumi-button-text);
+}
+
+.lumi-carousel-info,
+.lumi-carousel-dots { grid-column: 1 / -1; text-align: center; }
+
+.lumi-carousel-info {
+    grid-row: 2;
+    min-height: 6.75rem;
+}
+
+.lumi-carousel-info.is-changing { opacity: 0; }
+.lumi-carousel-info-name { color: var(--lumi-brown); }
+.lumi-carousel-dots {
+    grid-row: 3;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .75rem;
+}
+
+.lumi-carousel-dots button {
+    flex: 0 0 auto;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0 .25rem;
+    border: 0;
+    background: transparent;
+    display: grid;
+    place-items: center;
+}
+
+.lumi-carousel-dots button::after {
+    content: "";
+    width: .5rem;
+    height: .5rem;
+    border-radius: 1rem;
+    background: var(--lumi-gold);
+    transition: none;
+}
+
+.lumi-carousel-dots button.active::after {
+    width: 1.375rem;
+    background: var(--lumi-brown);
+}
+
+.lumi-product-card::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 12%;
+    right: 12%;
+    bottom: .5rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgb(88 49 32 / 22%), transparent 70%);
+    filter: blur(.25rem);
+    pointer-events: none;
 }
 
 .lumi-wishlist {
@@ -199,52 +312,6 @@
 
 .lumi-product-card .btn-sm {
     --bs-btn-font-size: .75rem;
-}
-
-.lumi-carousel .lumi-carousel-control {
-    top: calc(var(--lumi-card-width) * .75);
-    bottom: auto;
-    transform: translateY(-50%);
-    width: 2.5rem;
-    height: 2.5rem;
-    border: 1px solid var(--lumi-button-line);
-    background: var(--lumi-light);
-    color: var(--lumi-ink);
-    opacity: 1;
-}
-
-.lumi-carousel-control:is(:hover, :focus-visible) {
-    background: var(--lumi-button-hover);
-    color: var(--lumi-button-text);
-}
-
-.lumi-carousel-control:active {
-    background: var(--lumi-button-active);
-    color: var(--lumi-button-text);
-}
-
-.lumi-carousel .carousel-indicators [data-bs-target] {
-    display: grid;
-    place-items: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    margin: 0;
-    border: 0;
-    background: transparent;
-    opacity: 1;
-}
-
-.lumi-carousel .carousel-indicators [data-bs-target]::after {
-    content: "";
-    width: .5rem;
-    height: .5rem;
-    border-radius: 1rem;
-    background-color: var(--lumi-gold);
-}
-
-.lumi-carousel .carousel-indicators .active::after {
-    width: 1.375rem;
-    background-color: var(--lumi-brown);
 }
 
 .lumi-story {
@@ -296,21 +363,21 @@
         border-top: 0;
         border-left: 1px solid var(--lumi-line);
     }
-
-    .lumi-carousel {
-        --lumi-side-offset: 72.5%;
-        --lumi-side-scale: .625;
-        --lumi-side-angle: 16deg;
-    }
-}
-
-@media (min-width: 992px) {
-    .lumi-carousel :is([data-position="-2"], [data-position="2"]) {
-        opacity: .35;
-    }
 }
 
 @media (max-width: 767.98px) {
+    .lumi-carousel {
+        --lumi-side-width: 42vw;
+        --lumi-center-width: 58vw;
+        --lumi-gap: .875rem;
+        --lumi-track-width: calc(var(--lumi-center-width) + 4 * var(--lumi-side-width) + 4 * var(--lumi-gap));
+        display: block;
+    }
+
+    .lumi-carousel-control { display: none; }
+    .lumi-carousel-viewport { width: 100%; }
+    .lumi-carousel-info { margin-top: .25rem; }
+
     .lumi-hero {
         min-height: 37rem;
     }
@@ -337,15 +404,23 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .lumi-carousel .carousel-item {
-        transition: transform .65s cubic-bezier(.22, .61, .36, 1), opacity .5s ease;
+    .lumi-carousel-track {
+        transition: transform .6s cubic-bezier(.22, .61, .36, 1);
     }
 
-    .lumi-product-card :is(.card-body, .lumi-wishlist) {
-        transition: transform .4s ease, opacity .4s ease;
+    .lumi-product-card {
+        transition: transform .6s cubic-bezier(.22, .61, .36, 1);
     }
 
-    .lumi-carousel .carousel-indicators [data-bs-target]::after {
+    .lumi-product-cover {
+        transition: transform .6s cubic-bezier(.22, .61, .36, 1), box-shadow .4s ease;
+    }
+
+    .lumi-carousel-info {
+        transition: opacity .2s ease;
+    }
+
+    .lumi-carousel-dots button::after {
         transition: width .3s ease, background-color .3s ease;
     }
 
