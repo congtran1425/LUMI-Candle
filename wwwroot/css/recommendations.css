@@ -206,23 +206,27 @@
 .lumi-suggestion-track { gap: .7rem; align-items: stretch; }
 .lumi-suggestion-card {
     flex: 0 0 calc((100% - 2.1rem) / 4); min-width: 0; padding: .55rem;
+    display: flex; flex-direction: column;
     background: #fffdfb; border: 1px solid var(--lumi-line); border-radius: 13px;
     scroll-snap-align: start;
 }
 .lumi-suggestion-image {
-    display: block; aspect-ratio: 1; position: relative; overflow: hidden; border-radius: 9px;
+    display: block; flex-shrink: 0; aspect-ratio: 1; position: relative; overflow: hidden; border-radius: 9px;
     background: var(--bg-cream-soft);
 }
 .lumi-suggestion-image a, .lumi-suggestion-image img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .lumi-suggestion-reason { color: var(--text-muted); font-size: .68rem; line-height: 1.4; margin-top: .45rem; overflow-wrap: anywhere; }
 .lumi-suggestion-card h3 { font-size: 1.02rem; margin-block: .25rem .4rem; }
-.lumi-suggestion-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .3rem; }
-.lumi-suggestion-price { font-size: .83rem; font-weight: 600; color: var(--lumi-ink); overflow-wrap: anywhere; }
+.lumi-suggestion-actions, .lumi-suggestion-card > [data-suggestion-picker] { margin-block-start: auto; }
+.lumi-suggestion-actions { display: grid; gap: .45rem; }
+.lumi-suggestion-price { margin: 0; font-size: .83rem; font-weight: 600; line-height: 1.35; color: var(--lumi-ink); overflow-wrap: anywhere; }
+.lumi-suggestion-track:has(.lumi-suggestion-price del:not([hidden])) .lumi-suggestion-price { min-block-size: 2lh; }
 .lumi-suggestion-price del { display: block; color: var(--text-muted); font-size: .69rem; font-weight: 400; }
 .lumi-suggestion-price:has(del:not([hidden])) strong { color: var(--lumi-danger); }
 .lumi-suggestion-add, .lumi-suggestion-confirm {
-    padding: .28rem .68rem; border: 1px solid var(--lumi-brown); border-radius: 999px; background: transparent;
-    color: var(--lumi-brown-dark); font-size: .76rem; font-weight: 600; white-space: nowrap;
+    min-block-size: 2.5rem; padding: .28rem .5rem;
+    border: 1px solid var(--lumi-brown); border-radius: 999px; background: transparent;
+    color: var(--lumi-brown-dark); font-size: .76rem; font-weight: 600; line-height: 1.3; text-align: center;
 }
 .lumi-suggestion-add:hover:not(:disabled), .lumi-suggestion-confirm { background: var(--lumi-brown); color: var(--lumi-light); }
 .lumi-suggestion-add.is-added { color: #2d6341; background: #e5f2e6; border-color: #acd0b3; }
