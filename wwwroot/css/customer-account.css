@@ -498,8 +498,7 @@
     font: 650 .97rem/1.4 "Be Vietnam Pro", system-ui, sans-serif;
     color: #583120;
 }
-.lumi-reorder-result h2 i { color: #39814c; }
-.lumi-reorder-result h2 i.is-error { color: #97382b; }
+.lumi-reorder-result h2 i { color: #97382b; }
 .lumi-reorder-lines {
     margin: 0 0 .7rem;
     padding-left: 1.15rem;
@@ -509,8 +508,6 @@
     max-height: min(14rem, 40vh);
     overflow-y: auto;
 }
-.lumi-reorder-skipped { color: #97382b; }
-.lumi-reorder-result .customer-note { margin-bottom: .7rem; }
 .lumi-reorder-actions { display: flex; gap: .5rem; }
 .lumi-reorder-actions > * { flex: 1; }
 @keyframes lumi-reorder-appear {

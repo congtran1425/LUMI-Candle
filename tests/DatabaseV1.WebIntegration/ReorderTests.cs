@@ -41,7 +41,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var thirdId = third.Variants.Single().VariantId;
         var now = DateTimeOffset.UtcNow;
         var flashId = await promotions.SaveAsync(null, new PromotionInput("Flash mua lại QA", PromotionKinds.Flash,
-            PromotionScopes.Selected, null, null, null, now.AddMinutes(-10), now.AddMinutes(45), true, null,
+            PromotionScopes.Selected, null, null, null, now.AddMinutes(-1), now.AddMinutes(45), true, null,
             [new PromotionItemInput(firstId, 120_000m, 1, 1)]), default);
         int? currentPromotionId = null;
 
@@ -72,12 +72,18 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             await db.SaveChangesAsync();
 
             currentPromotionId = await promotions.SaveAsync(null, new PromotionInput("Giá hiện tại QA", PromotionKinds.Normal,
-                PromotionScopes.Selected, null, null, null, now.AddMinutes(-5), null, true, null,
+                PromotionScopes.Selected, null, null, null, DateTimeOffset.UtcNow.AddMinutes(-1), null, true, null,
                 [new PromotionItemInput(firstId, 160_000m, null, null)]), default);
 
             var token = ReadAntiforgeryToken(await buyerClient.GetStringAsync("/Home/Orders"));
             var otherToken = ReadAntiforgeryToken(await otherClient.GetStringAsync("/Home/Orders"));
             var url = $"/Home/Reorder/{completed.OrderCode}";
+            using var browserForm = new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token });
+            using var fallback = await buyerClient.PostAsync(url, browserForm);
+            Assert.Equal(HttpStatusCode.Redirect, fallback.StatusCode);
+            Assert.Equal("/Home/Orders", fallback.Headers.Location?.OriginalString);
+            var fallbackPage = WebUtility.HtmlDecode(await buyerClient.GetStringAsync(fallback.Headers.Location));
+            Assert.Contains("Chưa thêm sản phẩm vào giỏ", fallbackPage);
             using var missingToken = await buyerClient.PostAsync(url, null);
             Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
             using var wrongOwner = await PostWithToken(otherClient, url, otherToken);

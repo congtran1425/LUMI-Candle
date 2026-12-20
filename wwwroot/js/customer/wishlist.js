@@ -122,7 +122,6 @@ function showCard(productId, active, animate = false) {
     if (active) {
         card.hidden = false;
         card.classList.remove('is-removing');
-        if (animate) card.parentElement.prepend(card);
     } else if (animate && !card.hidden) {
         card.classList.add('is-removing');
         setTimeout(() => {

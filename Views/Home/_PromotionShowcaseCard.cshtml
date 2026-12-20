@@ -22,6 +22,10 @@
             <progress class="lumi-offer-progress" value="@card.Sold" max="@limit" aria-label="Đã bán @card.Sold trên @limit suất"></progress>
             <small>@(busy ? "Sắp cháy hàng" : $"Đã bán {card.Sold}/{limit}")</small>
         }
+        else if (Model.ShowQuota)
+        {
+            <small>Đã bán @card.Sold</small>
+        }
     </div>
 </a>
 <partial name="_WishlistButton" model='new WishlistButtonModel(card.Product.Id, card.Product.Sku, card.Product.Name, "lumi-offer-favorite")' />

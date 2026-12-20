@@ -1,7 +1,17 @@
 @using LUMI_Candle.Models.Identity
 @inject CustomerChatLinks CustomerChat
 @inject Microsoft.Extensions.Configuration.IConfiguration WishlistConfiguration
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider FileVersions
 @{
+    var modulePaths = new[]
+    {
+        "~/js/store-api.js", "~/js/product-gallery.js", "~/js/customer/storage.js",
+        "~/js/customer/cart-catalog.js", "~/js/customer/cart-suggestions.js", "~/js/customer/checkout-address.js",
+        "~/js/customer/promotion-quote.js", "~/js/customer/voucher-picker.js", "~/js/customer/reorder-notice.js"
+    };
+    var imports = modulePaths.Select(path => Url.Content(path))
+        .ToDictionary(path => path, path => FileVersions.AddFileVersionToPath(Context.Request.PathBase, path));
+    var importMap = new Microsoft.AspNetCore.Components.ImportMapDefinition(imports, null, null);
     var isHomePage = ViewData["IsHomePage"] is true;
     var isProductsPage = ViewData["IsProductsPage"] is true;
     var isAboutPage = ViewData["IsAboutPage"] is true;
@@ -32,7 +42,7 @@
         <link rel="stylesheet" href="~/css/customer-chat.css" asp-append-version="true" />
     }
     @await RenderSectionAsync("Styles", required: false)
-    @await RenderSectionAsync("HeadScripts", required: false)
+    <script type="importmap" asp-importmap="@importMap"></script>
 </head>
 <body class="d-flex flex-column min-vh-100">
     <header class="lumi-header position-relative">

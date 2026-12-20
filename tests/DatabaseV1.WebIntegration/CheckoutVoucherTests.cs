@@ -258,7 +258,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var promotions = services.GetRequiredService<AdminPromotionService>();
         var now = DateTimeOffset.UtcNow;
         var promotionId = await promotions.SaveAsync(null, new PromotionInput("Flash + voucher QA", PromotionKinds.Flash,
-            PromotionScopes.Selected, null, null, null, now.AddMinutes(-5), now.AddHours(1), true, null,
+            PromotionScopes.Selected, null, null, null, now.AddMinutes(-1), now.AddHours(1), true, null,
             [new PromotionItemInput(variant.VariantId, sale, 1, null)]), default);
 
         var token = ReadAntiforgeryToken(await client.GetStringAsync("/Home/Checkout"));

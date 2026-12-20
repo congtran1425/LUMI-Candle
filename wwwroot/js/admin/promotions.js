@@ -12,7 +12,7 @@ const selected = new Map();
 let pickerSelected;
 let currentPickerRows = [];
 let currentId;
-let currentVersion;
+let currentDetails;
 let currentStatus = '';
 let scent = '';
 let catalogProducts = 0;
@@ -34,9 +34,10 @@ const inputTime = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
-const formatDate = raw => raw ? dateTime.format(new Date(raw.endsWith('Z') || raw.endsWith('+07:00') ? raw : raw + 'Z')) : '';
-const dateInput = raw => raw ? inputTime.format(new Date(raw.endsWith('Z') ? raw : raw + 'Z')).replace(' ', 'T') : '';
-const readTime = value => value ? value + ':00+07:00' : null;
+const withUtcOffset = raw => /(?:Z|[+-]\d\d:\d\d)$/i.test(raw) ? raw : raw + 'Z';
+const formatDate = raw => raw ? dateTime.format(new Date(withUtcOffset(raw))) : '';
+const vietnamMinute = date => inputTime.format(date).replace(' ', 'T');
+const dateInput = raw => raw ? vietnamMinute(new Date(withUtcOffset(raw))) : '';
 const control = name => form.elements.namedItem(name);
 const isFlash = () => control('kind').value === 'flash';
 const isAll = () => control('scope').value === 'all_products';
@@ -117,16 +118,17 @@ function renderList(data) {
             row.maximumDiscount + '%' : row.minimumDiscount + '–' + row.maximumDiscount + '%';
         const time = element('td', formatDate(row.startsAt));
         time.append(element('small', row.endsAt ? 'Đến ' + formatDate(row.endsAt) : 'Không kết thúc'));
-        const sold = element('td', row.soldQuantity);
-        if (row.quantityLimit != null) sold.append(element('small', '/ ' + row.quantityLimit + ' suất'));
+        const sold = element('td', row.kind !== 'flash' ? row.soldQuantity :
+            row.quantityLimit == null ? row.soldQuantity + ' đã bán · Không giới hạn suất' :
+                row.soldQuantity + ' / ' + row.quantityLimit + ' suất');
         const status = element('td');
         status.append(pill(statusLabel[row.status], row.status));
         const actions = element('td');
         const menu = element('div', undefined, 'promotion-admin-actions');
-        menu.append(button('Sửa', () => edit(row.promotionId)),
-            button('Nhân bản', () => mutate('Data/' + row.promotionId + '/Duplicate', {}, true)),
-            button(row.isActive ? 'Tắt' : 'Bật', () =>
-                mutate('Data/' + row.promotionId + '/Toggle', { isActive: !row.isActive, rowVersion: row.rowVersion })));
+        menu.append(button(row.status === 'ended' ? 'Xem' : 'Sửa', () => edit(row.promotionId)),
+            button('Nhân bản', () => mutate('Data/' + row.promotionId + '/Duplicate', {}, true)));
+        if (row.status !== 'ended') menu.append(button(row.isActive ? 'Tắt' : 'Bật', () =>
+            mutate('Data/' + row.promotionId + '/Toggle', { isActive: !row.isActive, rowVersion: row.rowVersion })));
         actions.append(menu);
         tr.append(name, products, element('td', discount), time, sold, status, actions);
         return tr;
@@ -162,12 +164,31 @@ function toggleEditor() {
     const flash = isFlash(), all = isAll();
     byId('promotion-kind-note').textContent = kindHelp[control('kind').value];
     byId('promotion-end-note').textContent = control('kind').value === 'normal' ? '(có thể bỏ trống)' : '(bắt buộc)';
+    control('endsAt').required = control('kind').value !== 'normal';
+    updateTimeBounds();
     byId('promotion-scope-all').hidden = !all;
     byId('promotion-scope-selected').hidden = all;
     byId('promotion-all-quota-field').hidden = !flash;
     byId('promotion-catalog-note').textContent = 'Áp dụng cho ' + catalogProducts +
         ' sản phẩm đang bán và các biến thể được thêm sau khi tạo chương trình.';
     form.querySelectorAll('[data-quota-column]').forEach(cell => { cell.hidden = !flash; });
+}
+
+function updateTimeBounds() {
+    const start = control('startsAt'), end = control('endsAt');
+    const now = vietnamMinute(Date.now());
+    start.min = start.readOnly ? '' : now;
+    start.max = end.value;
+    end.min = start.value > now ? start.value : now;
+}
+
+function readTime(name) {
+    const value = control(name).value;
+    if (!value) return null;
+    // The editor shows minutes. Preserve the exact stored instant on an unchanged field.
+    const original = currentDetails?.[name];
+    if (original && value === dateInput(original)) return withUtcOffset(original);
+    return value + (value.length === 16 ? ':00' : '') + '+07:00';
 }
 
 function numericField(name, value, min, step, onChange) {
@@ -219,9 +240,17 @@ function renderEditorItems() {
         const product = element('td');
         if (variant.image) product.append(img(variant.image, 'promotion-variant-image'));
         product.append(element('strong', variant.productName), element('div', variant.name));
-        const lineError = element('div', undefined, 'promotion-row-error');
-        lineError.dataset.variantError = variant.id;
-        product.append(lineError);
+        function fieldError(field, input) {
+            const note = element('small');
+            note.dataset.errorFor = 'variant.' + variant.id + (field ? '.' + field : '');
+            note.id = 'promotion-error-' + variant.id + '-' + field;
+            if (input) {
+                input.dataset.errorKey = note.dataset.errorFor;
+                input.setAttribute('aria-describedby', note.id);
+            }
+            return note;
+        }
+        product.append(fieldError(''));
         const percentCell = element('td'), priceCell = element('td');
         const percent = numericField('percent', toPercent(variant.price, entry.salePrice), '0.01', '0.01', value => {
             entry.salePrice = toSale(variant.price, value);
@@ -232,10 +261,12 @@ function renderEditorItems() {
             percent.value = toPercent(variant.price, entry.salePrice);
         });
         percentCell.append(percent);
-        priceCell.append(price);
+        priceCell.append(price, fieldError('salePrice', price));
         const quota = element('td');
         quota.dataset.quotaColumn = '';
-        quota.append(numericField('quota', entry.quantityLimit, 1, 1, value => { entry.quantityLimit = number(value); }));
+        const quotaInput = numericField('quota', entry.quantityLimit, 1, 1, value => { entry.quantityLimit = number(value); });
+        quotaInput.placeholder = 'Không giới hạn';
+        quota.append(quotaInput, fieldError('quantityLimit', quotaInput));
         if (entry.soldQuantity) quota.append(element('small', 'Đã bán ' + entry.soldQuantity));
         const limit = element('td');
         const mode = element('select', undefined, 'form-select form-select-sm');
@@ -252,7 +283,7 @@ function renderEditorItems() {
             limitNumber.value = entry.perCustomerLimit ?? '';
             if (mode.value) limitNumber.focus();
         });
-        limit.append(mode, limitNumber);
+        limit.append(mode, limitNumber, fieldError('perCustomerLimit', limitNumber));
         const remove = element('td');
         const removeButton = button('×', () => { selected.delete(variant.id); renderEditorItems(); });
         removeButton.setAttribute('aria-label', 'Gỡ ' + variant.name);
@@ -264,32 +295,55 @@ function renderEditorItems() {
     updateBulkToggle();
 }
 
-function showErrors(error) {
+function clearErrors() {
     formErrors.replaceChildren();
-    form.querySelectorAll('[data-variant-error]').forEach(node => { node.textContent = ''; });
+    form.querySelectorAll('[data-error-for]').forEach(node => { node.textContent = ''; });
+    form.querySelectorAll('[aria-invalid]').forEach(node => node.removeAttribute('aria-invalid'));
+}
+
+function showErrors(error) {
+    clearErrors();
+    const fields = new Map([...form.querySelectorAll('[data-error-for]')].map(node => [node.dataset.errorFor, node]));
     const details = error.details ?? { general: error.message };
+    let first;
     for (const [key, value] of Object.entries(details)) {
         const message = Array.isArray(value) ? value.join(' ') : value;
-        const row = key.startsWith('variant.') ? form.querySelector('[data-variant-error="' + key.slice(8) + '"]') : null;
-        if (row) row.textContent = message;
-        else formErrors.append(element('li', message));
+        const field = fields.get(key);
+        if (!field) {
+            formErrors.append(element('li', message));
+            continue;
+        }
+        field.textContent = message;
+        const input = field.id && form.querySelector('[aria-describedby~="' + field.id + '"]');
+        if (input) input.setAttribute('aria-invalid', 'true');
+        first ??= input || field;
     }
-    if (formErrors.children.length === 0) formErrors.append(element('li', 'Kiểm tra lại các biến thể được đánh dấu.'));
+    first?.scrollIntoView({ block: 'center' });
+    first?.focus({ preventScroll: true });
 }
 
 async function edit(id) {
     try {
         const data = id ? await request('Data/' + id) : null;
         form.reset();
-        formErrors.replaceChildren();
+        clearErrors();
         selected.clear();
         byId('promotion-bulk-percent').value = '';
         currentId = id;
-        currentVersion = data?.rowVersion;
-        byId('promotion-drawer-title').textContent = id ? 'Chỉnh sửa chương trình' : 'Tạo chương trình';
+        currentDetails = data;
+        const ended = data?.status === 'ended';
+        byId('promotion-drawer-title').textContent = ended ? 'Chi tiết chương trình' : id ? 'Chỉnh sửa chương trình' : 'Tạo chương trình';
+        byId('promotion-editor-fields').disabled = ended;
+        byId('promotion-ended-note').hidden = !ended;
+        byId('promotion-save').hidden = ended;
+        byId('promotion-cancel').textContent = ended ? 'Đóng' : 'Hủy';
+        control('startsAt').readOnly = data?.status === 'running';
+        byId('promotion-start-note').hidden = !control('startsAt').readOnly;
+        byId('promotion-order-note').hidden = !data?.hasOrders;
+        form.querySelectorAll('[name=kind], [name=scope]').forEach(radio => { radio.disabled = !!data?.hasOrders; });
         const defaults = {
             name: data?.name ?? '', kind: data?.kind ?? 'normal', scope: data?.scope ?? 'selected',
-            startsAt: dateInput(data?.startsAt) || inputTime.format(Date.now()).replace(' ', 'T'),
+            startsAt: dateInput(data?.startsAt) || vietnamMinute(Date.now()),
             endsAt: dateInput(data?.endsAt), allProductsPercent: data?.allProductsPercent ?? '',
             allProductsQuantityLimit: data?.allProductsQuantityLimit ?? '',
             allProductsPerCustomerLimit: data?.allProductsPerCustomerLimit ?? ''
@@ -299,7 +353,7 @@ async function edit(id) {
         for (const item of data?.items ?? []) selected.set(item.variantId, { ...item, salePrice: String(item.salePrice), checked: true });
         renderEditorItems();
         editor.showModal();
-        control('name').focus();
+        (ended ? byId('promotion-cancel') : control('name')).focus();
     } catch (error) {
         byId('promotion-list-message').textContent = error.message;
     }
@@ -308,11 +362,11 @@ async function edit(id) {
 function editorPayload() {
     return {
         name: control('name').value, kind: control('kind').value, scope: control('scope').value,
-        startsAt: readTime(control('startsAt').value), endsAt: readTime(control('endsAt').value),
+        startsAt: readTime('startsAt'), endsAt: readTime('endsAt'),
         allProductsPercent: isAll() ? number(control('allProductsPercent').value) : null,
         allProductsQuantityLimit: isAll() && isFlash() ? number(control('allProductsQuantityLimit').value) : null,
         allProductsPerCustomerLimit: isAll() ? number(control('allProductsPerCustomerLimit').value) : null,
-        isActive: control('isActive').checked, rowVersion: currentVersion,
+        isActive: control('isActive').checked, rowVersion: currentDetails?.rowVersion,
         items: isAll() ? [] : [...selected.values()].map(entry => ({
             variantId: entry.variant.id, salePrice: entry.salePrice || '0', quantityLimit: isFlash() ? entry.quantityLimit : null,
             perCustomerLimit: entry.perCustomerLimit
@@ -388,8 +442,9 @@ function renderPicker(data) {
         }
         selectProduct.addEventListener('click', event => event.stopPropagation());
         selectProduct.addEventListener('change', () => {
+            const checked = selectProduct.checked;
             for (const toggle of toggles) {
-                toggle.checked = selectProduct.checked;
+                toggle.checked = checked;
                 toggle.dispatchEvent(new Event('change'));
             }
         });
@@ -406,8 +461,8 @@ async function loadPicker() {
         q: byId('promotion-picker-query').value.trim(), categoryId: byId('promotion-picker-category').value,
         scentGroupId: scent, excludePromotionId: currentId ?? '', kind: control('kind').value
     });
-    const start = readTime(control('startsAt').value);
-    const end = readTime(control('endsAt').value);
+    const start = readTime('startsAt');
+    const end = readTime('endsAt');
     if (start) params.set('startsAt', start);
     if (end) params.set('endsAt', end);
     try {
@@ -470,6 +525,10 @@ root.querySelectorAll('[data-status]').forEach(tab => tab.addEventListener('clic
     void loadList();
 }));
 form.querySelectorAll('[name=scope], [name=kind]').forEach(input => input.addEventListener('change', toggleEditor));
+for (const field of [control('startsAt'), control('endsAt')]) {
+    field.addEventListener('input', updateTimeBounds);
+    field.addEventListener('focus', updateTimeBounds);
+}
 byId('promotion-bulk-select').addEventListener('change', event => {
     for (const entry of selected.values()) entry.checked = event.target.checked;
     renderEditorItems();
@@ -482,9 +541,16 @@ byId('promotion-bulk-apply').addEventListener('click', () => {
 form.addEventListener('submit', async event => {
     event.preventDefault();
     const save = byId('promotion-save');
-    if (save.disabled) return;
+    if (save.disabled || byId('promotion-editor-fields').disabled) return;
+    // Number inputs may report an empty value while the user is typing an invalid number.
+    const invalid = {};
+    for (const field of form.querySelectorAll('input[type=number]')) {
+        const key = field.dataset.errorKey || field.name;
+        if (key && field.validity.badInput && !field.closest('[hidden]')) invalid[key] = 'Vui lòng nhập số hợp lệ.';
+    }
+    if (Object.keys(invalid).length) return showErrors({ details: invalid });
     save.disabled = true;
-    formErrors.replaceChildren();
+    clearErrors();
     try {
         const input = editorPayload();
         await request('Validate' + (currentId ? '?id=' + currentId : ''), input);

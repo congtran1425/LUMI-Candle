@@ -110,8 +110,6 @@
                 <p class="catalog-price"><span class="lumi-sale-price"><span>Từ</span><strong data-card-price></strong><del data-card-original-price hidden></del></span></p>
             </div>
         </a>
-        <button type="button" class="catalog-listing-favorite" aria-pressed="false">
-            <i class="fa-regular fa-heart" aria-hidden="true"></i>
-        </button>
+        <partial name="_WishlistButton" model='new WishlistButtonModel(0, "", "", "catalog-listing-favorite")' />
     </article>
 </template>
