@@ -63,13 +63,16 @@ builder.Services.AddRateLimiter(options =>
     options.OnRejected = (context, cancellationToken) =>
     {
         var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
-        if (policy is not ("review-submit" or "blog-write" or "blog-reaction"))
+        if (policy is not ("review-submit" or "blog-write" or "blog-reaction" or "contact-submit"))
             return ValueTask.CompletedTask;
 
         context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
         return new ValueTask(context.HttpContext.Response.WriteAsync(
             "Bạn thao tác hơi nhanh, thử lại sau ít phút nhé.", cancellationToken));
     };
+    options.AddPolicy("contact-submit", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
     options.AddPolicy("review-submit", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));

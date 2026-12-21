@@ -58,7 +58,7 @@ The storefront catalog, Customer COD checkout, and Admin product/order screens u
 
 The storefront follow-up uses the same catalog for the homepage carousel and the product pages. The Admin dashboard aggregates SQL orders and completed COD amounts. Its monthly chart groups by the order date in Vietnam time.
 
-`dotnet ef database update` also applies `AddCustomerCommunications` to add `ContactMessages` and `NewsletterSubscriptions`. Contact requests are keyed by request ID and subscribers by normalized email. The Liên hệ and newsletter forms accept submissions in Development. The existing Admin access settings govern the inbox at `/Admin/Support`.
+`dotnet ef database update` also applies `AddCustomerCommunications` to add `ContactMessages` and `NewsletterSubscriptions`. Contact requests are keyed by request ID and subscribers by normalized email. The Liên hệ form accepts submissions in Development and Production, with antiforgery validation and a rate limit. The newsletter form accepts submissions in Development. The existing Admin access settings govern the inbox at `/Admin/Support`.
 
 For an existing DB v1 database, `dotnet ef database update` applies `AddProductVariantRowVersion` and preserves existing product, variant, and order rows. A concurrent checkout or cancellation changes the variant version. An Admin edit submitted with an old version receives HTTP 409 and can reload the latest values.
 

@@ -18,16 +18,16 @@ public sealed class ContactRequest
 {
     public Guid RequestId { get; init; }
 
-    [Required(ErrorMessage = "Vui lòng nhập họ và tên."), StringLength(100)]
+    [Required(ErrorMessage = "Vui lòng nhập họ và tên."), StringLength(100, ErrorMessage = "Họ và tên tối đa 100 ký tự.")]
     public string FullName { get; init; } = "";
 
-    [Required, StringLength(254)]
+    [Required(ErrorMessage = "Vui lòng nhập email liên hệ."), StringLength(254, ErrorMessage = "Email quá dài.")]
     public string Email { get; init; } = "";
 
-    [Required(ErrorMessage = "Vui lòng chọn chủ đề."), StringLength(16)]
+    [Required(ErrorMessage = "Vui lòng chọn chủ đề."), StringLength(16, ErrorMessage = "Chủ đề không hợp lệ.")]
     public string Topic { get; init; } = "";
 
-    [Required(ErrorMessage = "Vui lòng nhập nội dung lời nhắn."), StringLength(2000)]
+    [Required(ErrorMessage = "Vui lòng nhập nội dung lời nhắn."), StringLength(2000, ErrorMessage = "Lời nhắn tối đa 2.000 ký tự.")]
     public string Message { get; init; } = "";
 }
 
