@@ -1,0 +1,177 @@
+@using System.Globalization
+@using LUMI_Candle.Services.Checkout
+@{
+    ViewData["Title"] = "Câu hỏi thường gặp";
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    var topics = new (string Id, string Label)[]
+    {
+        ("chon-nen", "Chọn và sử dụng nến"),
+        ("dat-hang", "Đặt hàng và thanh toán"),
+        ("giao-hang", "Vận chuyển"),
+        ("ho-tro", "Đổi trả và hỗ trợ")
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/faq.css" asp-append-version="true" />
+}
+
+<div class="lumi-customer-page">
+    <div class="customer-width customer-content customer-faq">
+        <nav class="customer-breadcrumb" aria-label="Đường dẫn điều hướng">
+            <a asp-controller="Home" asp-action="Index">Trang chủ</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">FAQ</span>
+        </nav>
+
+        <header class="faq-heading">
+            <h1 class="customer-title">Câu hỏi thường gặp</h1>
+            <p class="customer-intro">
+                Từ việc chọn mùi hương đến khi nhận hũ nến của bạn, tìm câu trả lời cho những thắc mắc thường gặp tại Lumi.
+            </p>
+        </header>
+
+        <div class="faq-layout">
+            <aside class="faq-sidebar customer-sticky">
+                <nav class="customer-panel faq-topics" aria-labelledby="faq-topics-title">
+                    <h2 id="faq-topics-title" class="customer-section-title">Chủ đề</h2>
+                    <ul>
+                        @foreach (var topic in topics)
+                        {
+                            <li><a href="#@topic.Id">@topic.Label<span aria-hidden="true">→</span></a></li>
+                        }
+                    </ul>
+                    <a class="customer-text-link faq-contact-link" asp-controller="Home" asp-action="Contact">
+                        Liên hệ Lumi <span aria-hidden="true">→</span>
+                    </a>
+                </nav>
+            </aside>
+
+            <div class="faq-sections">
+                <section class="faq-section" id="chon-nen" aria-labelledby="faq-scent-title">
+                    <h2 id="faq-scent-title" class="customer-section-title">Chọn và sử dụng nến</h2>
+                    <div class="faq-questions">
+                        <details class="faq-question" open>
+                            <summary>Làm sao chọn được mùi nến phù hợp?</summary>
+                            <div class="faq-answer">
+                                <p>Hãy bắt đầu từ nhóm hương yêu thích của bạn. Bạn có thể xem mô tả tầng hương trên trang chi tiết hoặc lọc theo nhóm hương trong bộ sưu tập. Nếu chọn nến làm quà, Lumi có thể tư vấn thêm qua trang Liên hệ.</p>
+                                <a class="customer-text-link" asp-controller="Home" asp-action="Products">Khám phá bộ sưu tập →</a>
+                            </div>
+                        </details>
+                        <details class="faq-question">
+                            <summary>Bấc cotton và bấc gỗ khác nhau như thế nào?</summary>
+                            <div class="faq-answer">
+                                <p>Bấc cotton có dạng sợi, còn bấc gỗ là một miếng gỗ mỏng đặt giữa hũ nến. Một số dòng nến có nhiều lựa chọn bấc và khối lượng. Bạn có thể chọn biến thể để xem hình ảnh, giá và số lượng hiện còn.</p>
+                            </div>
+                        </details>
+                        <details class="faq-question">
+                            <summary>Cần lưu ý gì khi đốt nến?</summary>
+                            <div class="faq-answer">
+                                <p>Đặt nến trên bề mặt chắc chắn, chịu nhiệt, cách vật dễ cháy ít nhất 30,5 cm và ngoài tầm với của trẻ nhỏ, thú cưng. Tránh nơi có gió lùa, luôn trông chừng khi nến đang cháy và tắt nến trước khi rời phòng hoặc đi ngủ.</p>
+                                <p>Hãy để nến nguội hoàn toàn trước khi di chuyển và làm theo hướng dẫn sử dụng trên sản phẩm.</p>
+                                <a class="customer-text-link" href="https://candles.org/candle-safety-tips/" target="_blank" rel="noopener noreferrer">Hướng dẫn an toàn của National Candle Association ↗</a>
+                            </div>
+                        </details>
+                    </div>
+                </section>
+
+                <section class="faq-section" id="dat-hang" aria-labelledby="faq-order-title">
+                    <h2 id="faq-order-title" class="customer-section-title">Đặt hàng và thanh toán</h2>
+                    <div class="faq-questions">
+                        <details class="faq-question">
+                            <summary>Tôi có cần tài khoản để đặt hàng không?</summary>
+                            <div class="faq-answer">
+                                <p>Bạn có thể đặt hàng ngay cả khi chưa đăng ký. Sau khi chọn sản phẩm, hãy nhập thông tin nhận hàng, chọn cách giao và thanh toán rồi xác nhận đơn. Nếu muốn theo dõi đơn đã mua bằng tài khoản, hãy đăng nhập trước khi đặt.</p>
+                                <a class="customer-text-link" asp-controller="Home" asp-action="SignIn">Đăng nhập tài khoản →</a>
+                            </div>
+                        </details>
+                        <details class="faq-question">
+                            <summary>Lumi hỗ trợ phương thức thanh toán nào?</summary>
+                            <div class="faq-answer">
+                                <p>Bạn có thể chọn thanh toán khi nhận hàng (COD). Nếu ZaloPay xuất hiện ở bước thanh toán, hãy xem điều kiện của lựa chọn đó trước khi xác nhận. Giao dịch ZaloPay hiện không trừ tiền và đơn ZaloPay không được giao.</p>
+                            </div>
+                        </details>
+                        <details class="faq-question">
+                            <summary>Tôi nhập mã giảm giá ở đâu?</summary>
+                            <div class="faq-answer">
+                                <p>Trong giỏ hàng, chọn mục Mã giảm giá để xem các mã có thể sử dụng hoặc nhập mã bạn có. Hệ thống kiểm tra điều kiện áp dụng rồi cập nhật số tiền giảm và tổng tiền trước khi bạn đặt hàng.</p>
+                                <a class="customer-text-link" asp-controller="Home" asp-action="Cart">Xem giỏ hàng →</a>
+                            </div>
+                        </details>
+                        <details class="faq-question">
+                            <summary>Tôi xem lại hoặc hủy đơn hàng bằng cách nào?</summary>
+                            <div class="faq-answer">
+                                <p>Đăng nhập và mở mục Đơn mua để xem chi tiết, trạng thái những đơn bạn đã đặt bằng tài khoản. Bạn có thể tự hủy đơn khi đơn còn chờ xác nhận. Với đơn vãng lai, hãy giữ liên kết xác nhận đơn và cung cấp mã đơn khi cần hỗ trợ.</p>
+                                <a class="customer-text-link" asp-controller="CustomerAccount" asp-action="Orders">Xem đơn mua →</a>
+                            </div>
+                        </details>
+                    </div>
+                </section>
+
+                <section class="faq-section" id="giao-hang" aria-labelledby="faq-delivery-title">
+                    <h2 id="faq-delivery-title" class="customer-section-title">Vận chuyển</h2>
+                    <div class="faq-questions">
+                        <details class="faq-question">
+                            <summary>Phí giao hàng được tính như thế nào?</summary>
+                            <div class="faq-answer">
+                                <dl class="faq-shipping-fees">
+                                    @foreach (var option in DeliveryCatalog.ShippingOptions)
+                                    {
+                                        <div>
+                                            <dt>@option.Name</dt>
+                                            <dd>@(option.Fee.ToString("N0", culture))đ</dd>
+                                        </div>
+                                    }
+                                </dl>
+                                <p>Phí được xác định theo phương thức bạn chọn tại bước giao hàng. Mã giảm phí vận chuyển, nếu đủ điều kiện, sẽ được tính vào tổng tiền trước khi xác nhận đơn.</p>
+                            </div>
+                        </details>
+                        <details class="faq-question">
+                            <summary>Tôi có thể thay đổi địa chỉ nhận hàng sau khi đặt không?</summary>
+                            <div class="faq-answer">
+                                <p>Nếu cần thay đổi địa chỉ, hãy gửi lời nhắn kèm mã đơn trước khi đơn được bàn giao cho bên vận chuyển. Lumi sẽ kiểm tra trạng thái và hướng dẫn bạn xử lý.</p>
+                                <a class="customer-text-link" asp-controller="Home" asp-action="Contact" asp-route-topic="shipping">Hỏi về giao hàng →</a>
+                            </div>
+                        </details>
+                        <details class="faq-question">
+                            <summary>Khi nào tôi nhận được nến?</summary>
+                            <div class="faq-answer">
+                                <p>Thời gian giao dự kiến theo chính sách hiện tại là từ 2–5 ngày làm việc kể từ khi xác nhận đơn, tùy khu vực. Bạn có thể kiểm tra tiến độ tại mục Đơn mua hoặc liên hệ Lumi kèm mã đơn.</p>
+                                <a class="customer-text-link" asp-controller="Home" asp-action="Privacy" asp-fragment="giao-hang">Chính sách vận chuyển →</a>
+                            </div>
+                        </details>
+                    </div>
+                </section>
+
+                <section class="faq-section" id="ho-tro" aria-labelledby="faq-support-title">
+                    <h2 id="faq-support-title" class="customer-section-title">Đổi trả và hỗ trợ</h2>
+                    <div class="faq-questions">
+                        <details class="faq-question">
+                            <summary>Nếu nhận nhầm sản phẩm hoặc hũ nến bị vỡ, tôi cần làm gì?</summary>
+                            <div class="faq-answer">
+                                <p>Hãy liên hệ Lumi trong vòng 48 giờ kể từ khi nhận hàng theo chính sách đổi trả. Cung cấp mã đơn, mô tả tình trạng và giữ lại bao bì để cửa hàng đối chiếu. Lumi sẽ hướng dẫn bước xử lý tiếp theo.</p>
+                                <a class="customer-text-link" asp-controller="Home" asp-action="Privacy" asp-fragment="doi-tra">Chính sách đổi trả →</a>
+                            </div>
+                        </details>
+                        <details class="faq-question">
+                            <summary>Tôi gửi lời nhắn hỗ trợ cho Lumi như thế nào?</summary>
+                            <div class="faq-answer">
+                                <p>Vào trang Liên hệ, điền họ tên, email, chọn chủ đề và nội dung cần hỗ trợ rồi gửi lời nhắn. Với vấn đề liên quan đến đơn hàng, bạn nên ghi thêm mã đơn để Lumi dễ tìm thông tin.</p>
+                                <a class="customer-text-link" asp-controller="Home" asp-action="Contact">Gửi lời nhắn →</a>
+                            </div>
+                        </details>
+                    </div>
+                </section>
+
+                <section class="customer-panel customer-panel-soft faq-help" aria-labelledby="faq-more-title">
+                    <div>
+                        <h2 id="faq-more-title" class="customer-section-title">Bạn vẫn cần hỗ trợ?</h2>
+                        <p class="customer-note">Gửi lời nhắn để Lumi hỗ trợ bạn về sản phẩm hoặc đơn hàng.</p>
+                    </div>
+                    <a class="customer-button" asp-controller="Home" asp-action="Contact">Liên hệ Lumi <span aria-hidden="true">→</span></a>
+                </section>
+            </div>
+        </div>
+    </div>
+</div>

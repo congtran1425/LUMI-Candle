@@ -32,6 +32,35 @@
     justify-self: start;
 }
 
+.customer-contact-links {
+    display: grid;
+    justify-items: start;
+    gap: .875rem;
+}
+
+.customer-contact-errors.validation-summary-valid,
+.customer-contact-error.field-validation-valid {
+    display: none;
+}
+
+.customer-contact-errors {
+    margin-bottom: 1rem;
+    font-size: .85rem;
+}
+
+.customer-contact-errors ul {
+    margin-bottom: 0;
+    padding-inline-start: 1.25rem;
+}
+
+.customer-contact-error {
+    font-size: .8rem;
+}
+
+.customer-contact .input-validation-error {
+    border-color: var(--bs-danger);
+}
+
 @media (max-width: 768px) {
     .customer-contact-submit {
         width: 100%;

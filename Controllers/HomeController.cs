@@ -105,15 +105,25 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpGet]
-        public IActionResult Contact() => View(environment.IsDevelopment());
+        public IActionResult Faq() => View();
+
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult Contact(string? topic)
+        {
+            return View(new ContactRequest
+            {
+                Topic = topic is not null && ContactTopics.Labels.ContainsKey(topic) ? topic : ""
+            });
+        }
 
         [HttpPost]
+        [Consumes("application/json")]
         [ValidateAntiForgeryToken]
         [RequestSizeLimit(32768)]
+        [EnableRateLimiting("contact-submit")]
         public async Task<IActionResult> Contact([FromBody] ContactRequest request, CancellationToken cancellationToken)
         {
-            if (!environment.IsDevelopment())
-                return CommunicationsUnavailable();
             if (request is null || !ModelState.IsValid)
                 return ValidationProblem(ModelState);
 
@@ -130,6 +140,39 @@ namespace LUMI_Candle.Controllers
             {
                 return BadRequest(new { message = exception.Message });
             }
+        }
+
+        [HttpPost]
+        [ActionName(nameof(Contact))]
+        [Consumes("application/x-www-form-urlencoded")]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(32768)]
+        [EnableRateLimiting("contact-submit")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> ContactForm([FromForm] ContactRequest request, CancellationToken cancellationToken)
+        {
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    await communications.AddMessageAsync(request, cancellationToken);
+                    TempData["ContactSent"] = true;
+                    return RedirectToAction(nameof(Contact));
+                }
+                catch (ContactRequestConflictException exception)
+                {
+                    ModelState.AddModelError(string.Empty, exception.Message + " Vui lòng gửi lại lời nhắn.");
+                    Response.StatusCode = StatusCodes.Status409Conflict;
+                    return View(nameof(Contact), request);
+                }
+                catch (ArgumentException exception)
+                {
+                    ModelState.AddModelError(string.Empty, exception.Message);
+                }
+            }
+
+            Response.StatusCode = StatusCodes.Status400BadRequest;
+            return View(nameof(Contact), request);
         }
 
         [HttpPost]
