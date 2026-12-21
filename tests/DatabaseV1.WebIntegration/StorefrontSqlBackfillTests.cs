@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models;
 using LUMI_Candle.Models.Database;
@@ -61,24 +62,140 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     }
 
     [Fact]
-    public async Task Communication_forms_reject_public_posts_in_production()
+    public async Task Contact_accepts_public_messages_in_production_and_protects_the_admin_inbox()
     {
         using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var page = await client.GetStringAsync("/Home/Contact");
-        Assert.Contains("data-enabled=\"false\"", page, StringComparison.Ordinal);
+        Assert.Contains("<fieldset class=\"customer-fields\">", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-enabled=\"false\"", page, StringComparison.Ordinal);
         var token = ReadAntiforgeryToken(page);
         var request = new { requestId = Guid.NewGuid(), fullName = "Test Buyer", email = "public@example.test", topic = "order", message = "Production test" };
+
+        using var missingToken = await client.PostAsJsonAsync("/Home/Contact", request with { requestId = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
+        using var invalid = await PostWithToken(client, "/Home/Contact", token, JsonContent.Create(request with { topic = "invalid" }));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
         using var contact = await PostWithToken(client, "/Home/Contact", token, JsonContent.Create(request));
+        Assert.Equal(HttpStatusCode.OK, contact.StatusCode);
+        using var retry = await PostWithToken(client, "/Home/Contact", token, JsonContent.Create(request));
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        using var conflict = await PostWithToken(client, "/Home/Contact", token, JsonContent.Create(request with { message = "Changed" }));
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+
         using var newsletter = await PostWithToken(client, "/Home/SubscribeNewsletter", token, JsonContent.Create(new { request.email }));
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, contact.StatusCode);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, newsletter.StatusCode);
         using var support = await client.GetAsync("/Admin/Support");
         using var dashboard = await client.GetAsync("/Admin/Dashboard/Data");
         Assert.Equal(HttpStatusCode.Redirect, support.StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, dashboard.StatusCode);
+
         await using var scope = factory.Services.CreateAsyncScope();
-        Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().ContactMessages.AnyAsync(x => x.RequestId == request.requestId));
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var saved = await db.ContactMessages.SingleAsync(x => x.RequestId == request.requestId);
+        Assert.Equal(request.message, saved.Message);
+        Assert.Equal(request.email, saved.Email);
+    }
+
+    [Fact]
+    public async Task Contact_form_can_be_submitted_without_javascript_and_preserves_invalid_input()
+    {
+        using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var page = await client.GetStringAsync("/Home/Contact?topic=returns");
+        Assert.Contains("href=\"/Home/Faq\"", page, StringComparison.Ordinal);
+        var topic = Regex.Match(page, "<option[^>]*value=\"returns\"[^>]*>");
+        Assert.Contains("selected", topic.Value, StringComparison.Ordinal);
+
+        static Guid ReadRequestId(string html) =>
+            Guid.Parse(Regex.Match(html, "name=\"requestId\" value=\"([^\"]+)\"").Groups[1].Value);
+
+        var fields = new Dictionary<string, string>
+        {
+            ["requestId"] = ReadRequestId(page).ToString(),
+            ["FullName"] = "",
+            ["Email"] = "html-contact@example.test",
+            ["Topic"] = "returns",
+            ["Message"] = "Đơn hàng cần hỗ trợ <b>đổi trả</b>.",
+            ["__RequestVerificationToken"] = ReadAntiforgeryToken(page)
+        };
+
+        using var missingToken = await client.PostAsync("/Home/Contact",
+            new FormUrlEncodedContent(fields.Where(pair => pair.Key != "__RequestVerificationToken")));
+        Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
+        using var invalid = await client.PostAsync("/Home/Contact", new FormUrlEncodedContent(fields));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var invalidPage = await invalid.Content.ReadAsStringAsync();
+        Assert.Contains("Vui lòng nhập họ và tên.", WebUtility.HtmlDecode(invalidPage), StringComparison.Ordinal);
+        Assert.Contains("html-contact@example.test", invalidPage, StringComparison.Ordinal);
+        Assert.Contains(fields["Message"], WebUtility.HtmlDecode(invalidPage), StringComparison.Ordinal);
+        Assert.DoesNotContain("<b>đổi trả</b>", invalidPage, StringComparison.Ordinal);
+
+        var validId = ReadRequestId(invalidPage);
+        fields["requestId"] = validId.ToString();
+        fields["__RequestVerificationToken"] = ReadAntiforgeryToken(invalidPage);
+        fields["FullName"] = "Test Buyer";
+        using var submitted = await client.PostAsync("/Home/Contact", new FormUrlEncodedContent(fields));
+        Assert.Equal(HttpStatusCode.Redirect, submitted.StatusCode);
+        Assert.Equal("/Home/Contact", submitted.Headers.Location?.OriginalString);
+        var success = WebUtility.HtmlDecode(await client.GetStringAsync("/Home/Contact"));
+        Assert.Contains("Đã gửi lời nhắn.", success, StringComparison.Ordinal);
+        using var retry = await client.PostAsync("/Home/Contact", new FormUrlEncodedContent(fields));
+        Assert.Equal(HttpStatusCode.Redirect, retry.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(fields["Message"], (await db.ContactMessages.SingleAsync(x => x.RequestId == validId)).Message);
+    }
+
+    [Fact]
+    public async Task Contact_public_requests_are_rate_limited_in_production()
+    {
+        using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var client = factory.CreateClient();
+        var token = ReadAntiforgeryToken(await client.GetStringAsync("/Home/Contact"));
+        var request = new { requestId = Guid.NewGuid(), fullName = "Test Buyer", email = "rate@example.test", topic = "order", message = "Message" };
+        for (var i = 0; i < 10; i++)
+        {
+            using var response = await PostWithToken(client, "/Home/Contact", token, JsonContent.Create(request));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        var blockedId = Guid.NewGuid();
+        using var limited = await PostWithToken(client, "/Home/Contact", token, JsonContent.Create(request with { requestId = blockedId }));
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        var htmlRequest = new Dictionary<string, string>
+        {
+            ["requestId"] = blockedId.ToString(),
+            ["FullName"] = request.fullName,
+            ["Email"] = request.email,
+            ["Topic"] = request.topic,
+            ["Message"] = request.message,
+            ["__RequestVerificationToken"] = token
+        };
+        using var limitedHtml = await client.PostAsync("/Home/Contact", new FormUrlEncodedContent(htmlRequest));
+        Assert.Equal(HttpStatusCode.TooManyRequests, limitedHtml.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(1, await db.ContactMessages.CountAsync(x => x.RequestId == request.requestId));
+        Assert.False(await db.ContactMessages.AnyAsync(x => x.RequestId == blockedId));
+    }
+
+    [Fact]
+    public async Task Faq_is_linked_from_the_storefront_and_routes_to_contact_topics()
+    {
+        using var factory = CreateDatabaseFactory();
+        using var client = factory.CreateClient();
+        var page = await client.GetStringAsync("/Home/Contact");
+        Assert.Contains("href=\"/Home/Faq\">FAQ</a>", page, StringComparison.Ordinal);
+        var faq = WebUtility.HtmlDecode(await client.GetStringAsync("/Home/Faq"));
+        Assert.Contains("Câu hỏi thường gặp", faq, StringComparison.Ordinal);
+        Assert.Contains("id=\"chon-nen\"", faq, StringComparison.Ordinal);
+        Assert.Contains("id=\"dat-hang\"", faq, StringComparison.Ordinal);
+        Assert.Contains("id=\"giao-hang\"", faq, StringComparison.Ordinal);
+        Assert.Contains("id=\"ho-tro\"", faq, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Home/Contact?topic=shipping\"", faq, StringComparison.Ordinal);
+        Assert.Contains("href=\"/Home/Orders\"", faq, StringComparison.Ordinal);
     }
 
     [Fact]

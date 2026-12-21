@@ -1,8 +1,9 @@
-@model bool
+@model ContactRequest
 @inject CustomerChatLinks CustomerChat
 @{
     ViewData["Title"] = "Liên hệ";
     ViewData["IsContactPage"] = true;
+    var sent = TempData["ContactSent"] is true;
 }
 
 @section Styles {
@@ -46,50 +47,60 @@
                         <partial name="_CustomerChatChannels" model="CustomerChat" />
                     </section>
                 }
-                <a class="customer-button" asp-controller="Home" asp-action="Privacy" asp-fragment="mua-hang">
-                    Xem chính sách mua hàng <span aria-hidden="true">→</span>
-                </a>
+                <div class="customer-contact-links">
+                    <a class="customer-button" asp-controller="Home" asp-action="Privacy" asp-fragment="mua-hang">
+                        Xem chính sách mua hàng <span aria-hidden="true">→</span>
+                    </a>
+                    <a class="customer-text-link" asp-controller="Home" asp-action="Faq">
+                        Câu hỏi thường gặp <span aria-hidden="true">→</span>
+                    </a>
+                </div>
             </aside>
 
             <section class="customer-panel customer-panel-raised" aria-labelledby="contact-form-title">
                 <h2 id="contact-form-title" class="customer-section-title mb-4">Gửi lời nhắn</h2>
-                <form id="contact-form" method="post" action="@Url.Action("Contact")" aria-labelledby="contact-form-title"
-                      data-enabled="@Model.ToString().ToLowerInvariant()">
+                <form id="contact-form" method="post" action="@Url.Action("Contact")" aria-labelledby="contact-form-title">
                     @Html.AntiForgeryToken()
-                    <fieldset class="customer-fields" disabled>
+                    <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
+                    <div asp-validation-summary="ModelOnly" class="text-danger customer-contact-errors"
+                         role="alert" data-contact-error></div>
+                    <fieldset class="customer-fields">
                         <div class="customer-field">
                             <label for="contact-fullname">Họ và tên</label>
-                            <input class="form-control customer-control" id="contact-fullname" name="fullname" type="text"
+                            <input asp-for="FullName" class="form-control customer-control" id="contact-fullname" type="text"
                                    autocomplete="name" required maxlength="100" />
+                            <span asp-validation-for="FullName" class="text-danger customer-contact-error" data-contact-error></span>
                         </div>
                         <div class="customer-field">
                             <label for="contact-email">Email liên hệ</label>
-                            <input class="form-control customer-control" id="contact-email" name="email" type="email"
+                            <input asp-for="Email" class="form-control customer-control" id="contact-email" type="email"
                                    autocomplete="email" required maxlength="254" />
+                            <span asp-validation-for="Email" class="text-danger customer-contact-error" data-contact-error></span>
                         </div>
                         <div class="customer-field">
                             <label for="contact-topic">Chủ đề</label>
-                            <select class="form-select customer-control" id="contact-topic" name="topic" required>
+                            <select asp-for="Topic" class="form-select customer-control" id="contact-topic" required>
                                 <option value="">Chọn chủ đề</option>
                                 @foreach (var (value, label) in ContactTopics.Labels)
                                 {
                                     <option value="@value">@label</option>
                                 }
                             </select>
+                            <span asp-validation-for="Topic" class="text-danger customer-contact-error" data-contact-error></span>
                         </div>
                         <div class="customer-field">
                             <label for="contact-message">Nội dung</label>
-                            <textarea class="form-control customer-control" id="contact-message" name="message" rows="4"
+                            <textarea asp-for="Message" class="form-control customer-control" id="contact-message" rows="4"
                                       required maxlength="2000" placeholder="Bạn muốn cửa hàng hỗ trợ điều gì?"></textarea>
+                            <span asp-validation-for="Message" class="text-danger customer-contact-error" data-contact-error></span>
                         </div>
-                        <p id="contact-form-note" class="customer-note">@(Model
-                            ? "Dùng thông tin mẫu để thử gửi lời nhắn."
-                            : "Bạn có thể dùng thông tin cửa hàng bên cạnh để liên hệ.")</p>
+                        <p id="contact-form-note" class="customer-note">
+                            Nếu cần hỗ trợ đơn hàng, bạn có thể ghi thêm mã đơn trong nội dung lời nhắn.
+                        </p>
                         <button class="customer-button customer-contact-submit" type="submit"
                                 aria-describedby="contact-form-note">Gửi lời nhắn</button>
                     </fieldset>
-                    <p id="contact-status" class="customer-feedback" role="status"></p>
-                    <noscript><p class="customer-note mt-3">Bật JavaScript để thử biểu mẫu.</p></noscript>
+                    <p id="contact-status" class="customer-feedback" role="status">@(sent ? "Đã gửi lời nhắn. Lumi đã tiếp nhận thông tin của bạn." : "")</p>
                 </form>
             </section>
         </div>

@@ -3,20 +3,23 @@ import { sendJson } from './store-api.js';
 const contactForm = document.getElementById('contact-form');
 const contactStatus = document.getElementById('contact-status');
 const fields = contactForm.querySelector('fieldset');
-const { fullname, email, topic, message } = contactForm.elements;
-const requestedTopic = new URLSearchParams(window.location.search).get('topic');
+const requestId = contactForm.elements.namedItem('requestId');
+const fullname = document.getElementById('contact-fullname');
+const email = document.getElementById('contact-email');
+const topic = document.getElementById('contact-topic');
+const message = document.getElementById('contact-message');
 
-if (Array.from(topic.options).some(option => option.value === requestedTopic)) {
-    topic.value = requestedTopic;
-}
-
-if (contactForm.dataset.enabled === 'true') {
+// A normal form submission remains available when JavaScript or randomUUID is unavailable.
+if (typeof globalThis.crypto?.randomUUID === 'function') {
     let pending;
-    fields.disabled = false;
 
     contactForm.addEventListener('input', event => {
         event.target.setCustomValidity('');
+        event.target.classList.remove('input-validation-error');
         contactStatus.textContent = '';
+        contactForm.querySelectorAll('[data-contact-error]').forEach(error => {
+            error.hidden = true;
+        });
     });
 
     contactForm.addEventListener('submit', async event => {
@@ -40,19 +43,30 @@ if (contactForm.dataset.enabled === 'true') {
             message: message.value.trim()
         };
         const signature = JSON.stringify(payload);
+        if (pending && pending.signature !== signature) {
+            requestId.value = crypto.randomUUID();
+        }
+        pending = { signature, requestId: requestId.value };
 
         fields.disabled = true;
         contactStatus.textContent = 'Đang gửi lời nhắn…';
         try {
-            if (pending?.signature !== signature) {
-                pending = { signature, requestId: crypto.randomUUID() };
-            }
             await sendJson(contactForm.action, contactForm, { ...payload, requestId: pending.requestId });
             pending = undefined;
-            contactForm.reset();
-            contactStatus.textContent = 'Đã gửi lời nhắn. Quản trị viên có thể xem trong bản chạy thử.';
+            requestId.value = crypto.randomUUID();
+            fullname.value = '';
+            email.value = '';
+            topic.value = '';
+            message.value = '';
+            contactStatus.textContent = 'Đã gửi lời nhắn. Lumi đã tiếp nhận thông tin của bạn.';
         } catch (error) {
-            contactStatus.textContent = error.status ? error.message : 'Chưa nhận được phản hồi. Bạn có thể thử gửi lại.';
+            if (error.status === 409) {
+                pending = undefined;
+                requestId.value = crypto.randomUUID();
+            }
+            contactStatus.textContent = error.status === 429
+                ? 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi vài phút rồi gửi lại.'
+                : error.status ? error.message : 'Chưa nhận được phản hồi. Bạn có thể gửi lại.';
         } finally {
             fields.disabled = false;
         }
