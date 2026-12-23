@@ -33,7 +33,7 @@ public sealed class ContactRequest
 
 public sealed class NewsletterRequest
 {
-    [Required, StringLength(254)]
+    [Required(ErrorMessage = "Vui lòng nhập email của bạn."), StringLength(254, ErrorMessage = "Email quá dài.")]
     public string Email { get; init; } = "";
 }
 
