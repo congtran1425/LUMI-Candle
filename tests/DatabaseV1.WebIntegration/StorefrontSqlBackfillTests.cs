@@ -84,8 +84,6 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         using var conflict = await PostWithToken(client, "/Home/Contact", token, JsonContent.Create(request with { message = "Changed" }));
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
 
-        using var newsletter = await PostWithToken(client, "/Home/SubscribeNewsletter", token, JsonContent.Create(new { request.email }));
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, newsletter.StatusCode);
         using var support = await client.GetAsync("/Admin/Support");
         using var dashboard = await client.GetAsync("/Admin/Dashboard/Data");
         Assert.Equal(HttpStatusCode.Redirect, support.StatusCode);
@@ -96,6 +94,99 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var saved = await db.ContactMessages.SingleAsync(x => x.RequestId == request.requestId);
         Assert.Equal(request.message, saved.Message);
         Assert.Equal(request.email, saved.Email);
+    }
+
+    [Fact]
+    public async Task Newsletter_is_enabled_in_production_and_records_only_valid_unique_emails()
+    {
+        using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var client = factory.CreateClient();
+        var page = await client.GetStringAsync("/");
+        var form = Regex.Match(page, "<form[^>]*id=\"lumi-newsletter-form\"[^>]*>.*?</form>", RegexOptions.Singleline);
+        Assert.True(form.Success);
+        Assert.Contains("action=\"/Home/SubscribeNewsletter\"", form.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("disabled", form.Value, StringComparison.Ordinal);
+        var token = ReadAntiforgeryToken(form.Value);
+        var email = $"newsletter-{Guid.NewGuid():N}@example.test";
+
+        using var missingToken = await client.PostAsJsonAsync("/Home/SubscribeNewsletter", new { email });
+        Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
+        using var invalid = await PostWithToken(client, "/Home/SubscribeNewsletter", token, JsonContent.Create(new { email = "invalid-email" }));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        using var subscribed = await PostWithToken(client, "/Home/SubscribeNewsletter", token, JsonContent.Create(new { email }));
+        Assert.Equal(HttpStatusCode.OK, subscribed.StatusCode);
+        using var repeated = await PostWithToken(client, "/Home/SubscribeNewsletter", token, JsonContent.Create(new { email = email.ToUpperInvariant() }));
+        Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(1, await db.NewsletterSubscriptions.CountAsync(x => x.EmailKey == email.ToUpperInvariant()));
+        Assert.False(await db.NewsletterSubscriptions.AnyAsync(x => x.EmailKey == "INVALID-EMAIL"));
+    }
+
+    [Fact]
+    public async Task Newsletter_form_works_without_javascript()
+    {
+        using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var email = $"newsletter-form-{Guid.NewGuid():N}@example.test";
+        var token = ReadAntiforgeryToken(await client.GetStringAsync("/"));
+        var fields = new Dictionary<string, string>
+        {
+            ["email"] = "invalid-email",
+            ["__RequestVerificationToken"] = token
+        };
+
+        using var invalid = await client.PostAsync("/Home/SubscribeNewsletter", new FormUrlEncodedContent(fields));
+        Assert.Equal(HttpStatusCode.Redirect, invalid.StatusCode);
+        Assert.EndsWith("#relax", invalid.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        var invalidPage = WebUtility.HtmlDecode(await client.GetStringAsync(invalid.Headers.Location!));
+        Assert.Contains("Vui lòng nhập một địa chỉ email hợp lệ.", invalidPage, StringComparison.Ordinal);
+
+        fields["email"] = email;
+        fields["__RequestVerificationToken"] = ReadAntiforgeryToken(invalidPage);
+        using var submitted = await client.PostAsync("/Home/SubscribeNewsletter", new FormUrlEncodedContent(fields));
+        Assert.Equal(HttpStatusCode.Redirect, submitted.StatusCode);
+        Assert.EndsWith("#relax", submitted.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        var successPage = WebUtility.HtmlDecode(await client.GetStringAsync(submitted.Headers.Location!));
+        Assert.Contains("Cảm ơn bạn đã đăng ký nhận bản tin từ Lumi!", successPage, StringComparison.Ordinal);
+        using var retry = await PostWithToken(client, "/Home/SubscribeNewsletter",
+            ReadAntiforgeryToken(successPage), JsonContent.Create(new { email = email.ToUpperInvariant() }));
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(1, await db.NewsletterSubscriptions.CountAsync(x => x.EmailKey == email.ToUpperInvariant()));
+    }
+
+    [Fact]
+    public async Task Newsletter_public_requests_are_rate_limited_in_production()
+    {
+        using var factory = CreateDatabaseFactory().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var client = factory.CreateClient();
+        var token = ReadAntiforgeryToken(await client.GetStringAsync("/"));
+        var email = $"newsletter-rate-{Guid.NewGuid():N}@example.test";
+        for (var i = 0; i < 10; i++)
+        {
+            using var response = await PostWithToken(client, "/Home/SubscribeNewsletter", token, JsonContent.Create(new { email }));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        var blockedEmail = $"newsletter-blocked-{Guid.NewGuid():N}@example.test";
+        using var limited = await PostWithToken(client, "/Home/SubscribeNewsletter", token, JsonContent.Create(new { email = blockedEmail }));
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        using var limitedForm = await client.PostAsync("/Home/SubscribeNewsletter", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["email"] = blockedEmail,
+            ["__RequestVerificationToken"] = token
+        }));
+        Assert.Equal(HttpStatusCode.TooManyRequests, limitedForm.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(1, await db.NewsletterSubscriptions.CountAsync(x => x.EmailKey == email.ToUpperInvariant()));
+        Assert.False(await db.NewsletterSubscriptions.AnyAsync(x => x.EmailKey == blockedEmail.ToUpperInvariant()));
     }
 
     [Fact]

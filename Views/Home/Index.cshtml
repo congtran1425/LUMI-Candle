@@ -169,17 +169,16 @@
     <div class="container position-relative z-1 text-center">
         <h2 class="lumi-section-title mb-2" id="lumi-newsletter-title">Cùng Lumi lan tỏa bình yên</h2>
         <p class="small mb-3">Đăng ký để nhận những điều dịu dàng từ Lumi nhé!</p>
-        <form id="lumi-newsletter-form" method="post" action="@Url.Action("SubscribeNewsletter")"
-              data-enabled="@Model.CanSubscribe.ToString().ToLowerInvariant()">
+        <form id="lumi-newsletter-form" method="post" action="@Url.Action("SubscribeNewsletter")">
             @Html.AntiForgeryToken()
-            <fieldset class="lumi-newsletter-fields d-flex flex-column flex-sm-row gap-2 w-100 mx-auto" disabled>
+            <fieldset class="lumi-newsletter-fields d-flex flex-column flex-sm-row gap-2 w-100 mx-auto">
                 <legend class="visually-hidden">Đăng ký nhận bản tin</legend>
                 <label class="visually-hidden" for="lumi-newsletter-email">Email của bạn</label>
                 <input class="form-control form-control-sm rounded-pill px-3" id="lumi-newsletter-email" name="email" type="email"
-                       placeholder="Nhập email của bạn..." autocomplete="email" maxlength="254" required />
+                       placeholder="Nhập email của bạn..." autocomplete="email" maxlength="254" required aria-describedby="lumi-newsletter-status" />
                 <button class="btn lumi-btn-primary rounded-pill px-4 text-nowrap" type="submit">Đăng ký</button>
             </fieldset>
-            <p id="lumi-newsletter-status" class="small mt-2 mb-0" role="status"></p>
+            <p id="lumi-newsletter-status" class="small mt-2 mb-0" role="status">@TempData["NewsletterStatus"]</p>
         </form>
     </div>
 </section>
