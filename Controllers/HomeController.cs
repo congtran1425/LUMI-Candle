@@ -56,7 +56,7 @@ namespace LUMI_Candle.Controllers
             }).Take(CustomerCatalog.FeaturedSkus.Length).ToArray();
             var campaigns = UseDatabaseCatalog ? await showcase.LoadAsync(products, cancellationToken) : [];
             var best = await LoadHomeBestSellersAsync(products, cancellationToken);
-            return View(new HomePageModel(featured, environment.IsDevelopment()) { Campaigns = campaigns, BestSellers = best });
+            return View(new HomePageModel(featured) { Campaigns = campaigns, BestSellers = best });
         }
 
         private async Task<IReadOnlyList<HomeBestSeller>> LoadHomeBestSellersAsync(
@@ -176,12 +176,12 @@ namespace LUMI_Candle.Controllers
         }
 
         [HttpPost]
+        [Consumes("application/json")]
         [ValidateAntiForgeryToken]
         [RequestSizeLimit(8192)]
+        [EnableRateLimiting("newsletter-submit")]
         public async Task<IActionResult> SubscribeNewsletter([FromBody] NewsletterRequest request, CancellationToken cancellationToken)
         {
-            if (!environment.IsDevelopment())
-                return CommunicationsUnavailable();
             if (request is null || !ModelState.IsValid)
                 return ValidationProblem(ModelState);
 
@@ -196,8 +196,31 @@ namespace LUMI_Candle.Controllers
             }
         }
 
-        private IActionResult CommunicationsUnavailable() =>
-            Problem(detail: "Biểu mẫu hiện chỉ mở trong bản chạy thử.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        [HttpPost]
+        [ActionName(nameof(SubscribeNewsletter))]
+        [Consumes("application/x-www-form-urlencoded")]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(8192)]
+        [EnableRateLimiting("newsletter-submit")]
+        public async Task<IActionResult> SubscribeNewsletterForm([FromForm] NewsletterRequest request, CancellationToken cancellationToken)
+        {
+            var status = "Vui lòng nhập một địa chỉ email hợp lệ.";
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    await communications.SubscribeAsync(request.Email, cancellationToken);
+                    status = "Cảm ơn bạn đã đăng ký nhận bản tin từ Lumi!";
+                }
+                catch (ArgumentException exception)
+                {
+                    status = exception.Message;
+                }
+            }
+
+            TempData["NewsletterStatus"] = status;
+            return RedirectToAction(nameof(Index), "Home", null, "relax");
+        }
 
         [HttpGet]
         public IActionResult About()

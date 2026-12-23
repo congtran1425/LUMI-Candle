@@ -208,25 +208,24 @@ const newsletter = document.getElementById('lumi-newsletter-form');
 const newsletterFields = newsletter.querySelector('fieldset');
 const newsletterStatus = document.getElementById('lumi-newsletter-status');
 
-if (newsletter.dataset.enabled === 'true') {
-    newsletterFields.disabled = false;
-    newsletter.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (newsletterFields.disabled) {
-            return;
-        }
+newsletter.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (newsletterFields.disabled) {
+        return;
+    }
 
-        const email = newsletter.elements.email.value.trim();
-        newsletterFields.disabled = true;
-        newsletterStatus.textContent = 'Đang ghi nhận đăng ký…';
-        try {
-            await sendJson(newsletter.action, newsletter, { email });
-            newsletter.reset();
-            newsletterStatus.textContent = 'Đã ghi nhận email đăng ký trong bản chạy thử.';
-        } catch (error) {
-            newsletterStatus.textContent = error.status ? error.message : 'Chưa kết nối được máy chủ. Bạn có thể thử lại.';
-        } finally {
-            newsletterFields.disabled = false;
-        }
-    });
-}
+    const email = newsletter.elements.email.value.trim();
+    newsletterFields.disabled = true;
+    newsletterStatus.textContent = 'Đang ghi nhận đăng ký…';
+    try {
+        await sendJson(newsletter.action, newsletter, { email });
+        newsletter.reset();
+        newsletterStatus.textContent = 'Cảm ơn bạn đã đăng ký nhận bản tin từ Lumi!';
+    } catch (error) {
+        newsletterStatus.textContent = error.status === 429
+            ? 'Bạn thao tác hơi nhanh, thử lại sau ít phút nhé.'
+            : error.status ? error.message : 'Chưa kết nối được máy chủ. Bạn có thể thử lại.';
+    } finally {
+        newsletterFields.disabled = false;
+    }
+});
