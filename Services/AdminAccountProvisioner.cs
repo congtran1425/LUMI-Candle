@@ -16,6 +16,8 @@ public sealed class AdminAccountProvisioner(
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(configuredPassword))
             throw new InvalidOperationException(
                 "Set Admin:Bootstrap:Email and Admin:Bootstrap:Password outside the repository before provisioning.");
+        if (PublicDemoAccess.IsReservedEmail(email))
+            throw new InvalidOperationException("A reserved demo email cannot be used for a production Admin account.");
 
         var existingUser = await userManager.FindByEmailAsync(email);
         if (existingUser is not null)

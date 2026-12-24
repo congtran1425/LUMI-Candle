@@ -2,9 +2,20 @@
 
 LUMI Candle là website thương mại điện tử bán nến thơm và bộ quà tặng do Nhóm 04 phát triển trong môn Phát triển ứng dụng web. Dự án dùng ASP.NET Core MVC, Razor, Entity Framework Core và PostgreSQL.
 
+**[Trang cửa hàng](https://lumi-candle.congtc145.id.vn/)** · **[Trang quản trị](https://lumi-candle.congtc145.id.vn/admin)** (cần tài khoản quản trị)
+
 - Khách hàng có thể tìm nến theo nhóm hương, chọn biến thể, lưu sản phẩm yêu thích và đặt hàng.
 - Quản trị viên quản lý danh mục, tồn kho, đơn hàng, ưu đãi và bài viết Góc thư giãn.
 - Checkout hỗ trợ COD và tích hợp ZaloPay Sandbox. Giao dịch Sandbox phục vụ kiểm thử.
+
+## Tài khoản dùng thử
+
+Hai tài khoản hoạt động trên website LUMI. Tài khoản quản trị dùng thử xem số liệu và đơn hàng minh họa. Tài khoản khách dùng thử có thể đăng nhập, duyệt sản phẩm và xem giỏ hàng. Dùng tài khoản riêng khi cần đặt hàng hoặc lưu thay đổi.
+
+| Đăng nhập | Email dùng thử | Mật khẩu công khai |
+| --- | --- | --- |
+| [Quản trị dùng thử](https://lumi-candle.congtc145.id.vn/admin) | `admin-demo@lumi-candle.example` | `LumiDemoAdmin26!` |
+| [Khách dùng thử](https://lumi-candle.congtc145.id.vn/Home/SignIn) | `khach-demo@lumi-candle.example` | `LumiDemoGuest26!` |
 
 ## Chạy trên máy phát triển
 

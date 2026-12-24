@@ -3,23 +3,24 @@
     var action = ViewContext.RouteData.Values["action"] as string;
     var controller = ViewContext.RouteData.Values["controller"] as string;
     var isLogin = action == "Login";
+    var isDemo = controller == "PublicDemo";
     var isBlog = controller == "AdminBlog";
     var isCatalog = action is "Products" or "ProductDetail";
-    var isAnalytics = controller == "Admin" && action == "Analytics";
+    var isAnalytics = (controller == "Admin" || isDemo) && action == "Analytics";
     var isOrders = controller == "Admin" && action == "Orders";
     var isCatalogTaxonomy = controller == "AdminCatalog";
     var isVouchers = controller == "AdminVoucher";
     var isPromotions = controller == "AdminPromotion";
     var isCustomers = controller == "AdminCustomer";
     var showAdminSession = AdminAccess.RequireAuthentication || User.IsInRole(AdminAccessOptions.Role);
-    var navigation = new (string Controller, string Action, string Label, string Icon)[]
+    var navigation = !isDemo ? new (string Controller, string Action, string Label, string Icon)[]
     {
         ("Admin", "Analytics", "Thống kê", "fa-chart-line"),
         ("Admin", "Products", "Sản phẩm", "fa-box-open"),
         ("Admin", "Orders", "Đơn hàng", "fa-bag-shopping"),
         ("AdminCustomer", "Index", "Khách hàng", "fa-users"),
         ("Admin", "Support", "Liên hệ và bản tin", "fa-envelope")
-    };
+    } : [("PublicDemo", "Analytics", "Thống kê mẫu", "fa-chart-line")];
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -49,7 +50,7 @@
         <div class="admin-shell">
             <aside class="admin-sidebar px-3 py-3 py-lg-4">
                 <a class="admin-brand d-inline-flex align-items-center gap-2 text-decoration-none"
-                   asp-controller="Admin" asp-action="Analytics" aria-label="Thống kê LUMI Candle">
+                   asp-controller="@(isDemo ? "PublicDemo" : "Admin")" asp-action="Analytics" aria-label="Thống kê LUMI Candle">
                     <img src="~/images/lumi/logo.jpg" alt="" width="36" height="36"
                          class="rounded-circle object-fit-cover" asp-append-version="true" />
                     <span class="lumi-wordmark">LUMI</span>
@@ -92,7 +93,7 @@
                 </nav>
                 @if (showAdminSession)
                 {
-                    <form class="admin-sidebar-action" asp-controller="Admin" asp-action="Logout" method="post">
+                    <form class="admin-sidebar-action" asp-controller="@(isDemo ? "Home" : "Admin")" asp-action="@(isDemo ? "SignOut" : "Logout")" method="post">
                         <button class="admin-nav-link w-100" type="submit">
                             <i class="fa-solid fa-right-from-bracket fa-fw" aria-hidden="true"></i>
                             <span>Đăng xuất</span>

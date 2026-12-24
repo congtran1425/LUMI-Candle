@@ -17,6 +17,8 @@
     var isAboutPage = ViewData["IsAboutPage"] is true;
     var isRelaxPage = ViewData["IsRelaxPage"] is true;
     var isContactPage = ViewData["IsContactPage"] is true;
+    var demoCustomer = User.IsInRole(PublicDemoAccess.CustomerRole);
+    var customerSignedIn = User.IsInRole(CustomerAccountDefaults.Role) || demoCustomer;
     var wishlistSignedIn = User.IsInRole(CustomerAccountDefaults.Role) &&
         (WishlistConfiguration.GetValue("Database:UseCustomerCatalog", true) || ViewData["AccountSection"] as string == "wishlist");
     var navbarClass = isHomePage ? "lumi-navbar-over-hero" : "";
@@ -59,15 +61,15 @@
                         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                     </a>
                     <a class="btn lumi-icon-button"
-                       asp-controller="@(User.IsInRole(CustomerAccountDefaults.Role) ? "CustomerAccount" : "Home")"
-                       asp-action="@(User.IsInRole(CustomerAccountDefaults.Role) ? "Account" : "SignIn")" aria-label="Tài khoản">
+                       asp-controller="@(customerSignedIn ? "CustomerAccount" : "Home")"
+                       asp-action="@(customerSignedIn ? "Account" : "SignIn")" aria-label="Tài khoản">
                         <i class="fa-regular fa-user" aria-hidden="true"></i>
                     </a>
                     <a class="btn lumi-icon-button position-relative" asp-controller="Home" asp-action="Cart" aria-label="Giỏ hàng">
                         <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
                         <span class="lumi-cart-count badge rounded-pill position-absolute" aria-hidden="true">0</span>
                     </a>
-                    @if (User.IsInRole(CustomerAccountDefaults.Role))
+                    @if (customerSignedIn)
                     {
                         <form asp-controller="Home" asp-action="SignOut" method="post" class="d-inline">
                             <button class="btn btn-sm lumi-icon-button" type="submit" aria-label="Đăng xuất">
@@ -116,6 +118,12 @@
     </header>
 
     <main id="main-content" class="@mainClass">
+        @if (demoCustomer)
+        {
+            <div class="customer-width pt-3">
+                <p class="alert alert-info" role="status">Tài khoản khách dùng thử. Bạn có thể duyệt sản phẩm và kiểm tra giỏ hàng. Đăng nhập bằng tài khoản riêng để đặt hàng hoặc lưu thay đổi.</p>
+            </div>
+        }
         @RenderBody()
     </main>
 

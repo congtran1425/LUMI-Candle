@@ -36,6 +36,12 @@ appsettings.Production.json
 appsettings.*.local.json
 *.env
 *.env.*
+secrets/
+.secrets/
+*.token
+*.credentials.json
+AGENT.md
+AGENTS.md
 *.pem
 *.key
 *.pfx
@@ -52,6 +58,8 @@ wwwroot/uploads/*
 *.mdf
 *.ldf
 *.bak
+*.dump
+*.pgdump
 *.db
 *.db-shm
 *.db-wal
