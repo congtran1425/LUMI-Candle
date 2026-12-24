@@ -56,9 +56,15 @@ jobs:
         run: dotnet build tools/PostgresImport/PostgresImport.csproj --configuration Release --nologo
 
       - name: Apply migrations to the test database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           dotnet tool restore
           dotnet ef migrations has-pending-model-changes --configuration Release --no-build
+          dotnet ef migrations script --idempotent --configuration Release --no-build --output "$RUNNER_TEMP/lumi-migrations.sql"
+          for attempt in 1 2; do
+            docker exec -i "$POSTGRES_CONTAINER" psql -U lumi_ci -d lumi_candle_ci -v ON_ERROR_STOP=1 -q < "$RUNNER_TEMP/lumi-migrations.sql"
+          done
           dotnet ef database update --configuration Release --no-build
 
       - name: Run web integration tests

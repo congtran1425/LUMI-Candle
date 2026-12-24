@@ -53,9 +53,9 @@ INSERT INTO public."RelaxArticles" ("Id", "Slug", "Title", "Category", "Excerpt"
 Thắp nến ở vị trí vững chắc, tránh luồng gió và luôn ở gần để trông chừng. Khi đã tìm được tư thế thoải mái, hãy đọc vài trang mà không đặt mục tiêu phải đọc thật nhanh hay thật nhiều.
 
 Những nghi thức nhỏ không cần hoàn hảo. Chúng chỉ nhắc ta dành một phần buổi tối cho chính mình, để ngày mới bắt đầu bằng một tâm trí nhẹ nhàng hơn.', '~/images/lumi/relax/evening-reading.webp', 3, false, '2026-12-14 01:47:05+07', '2026-12-14 01:47:05+07', DEFAULT, 1, '[{"type":"paragraph","data":{"html":"Lumi hình dung một buổi tối bình yên bắt đầu khi bạn cho phép mình làm mọi việc chậm hơn một chút. Pha một tách trà, chọn cuốn sách đang đọc dở và tắt bớt những nguồn sáng không cần thiết."}},{"type":"paragraph","data":{"html":"Thắp nến ở vị trí vững chắc, tránh luồng gió và luôn ở gần để trông chừng. Khi đã tìm được tư thế thoải mái, hãy đọc vài trang mà không đặt mục tiêu phải đọc thật nhanh hay thật nhiều."}},{"type":"paragraph","data":{"html":"Những nghi thức nhỏ không cần hoàn hảo. Chúng chỉ nhắc ta dành một phần buổi tối cho chính mình, để ngày mới bắt đầu bằng một tâm trí nhẹ nhàng hơn."}}]', '[]', 0, 'Một buổi tối chậm lại', NULL, true, NULL, '2026-12-14 01:47:05+07', true, 'Đội ngũ Lumi', NULL, NULL, NULL);
-SELECT pg_catalog.setval('public."BlogCategories_Id_seq"', 3, true);
-SELECT pg_catalog.setval('public."Categories_CategoryId_seq"', 2, true);
-SELECT pg_catalog.setval('public."ProductVariants_VariantId_seq"', 17, true);
-SELECT pg_catalog.setval('public."Products_ProductId_seq"', 10, true);
-SELECT pg_catalog.setval('public."RelaxArticles_Id_seq"', 3, true);
-SELECT pg_catalog.setval('public."ScentGroups_ScentGroupId_seq"', 5, true);
+ALTER SEQUENCE public."BlogCategories_Id_seq" RESTART WITH 4;
+ALTER SEQUENCE public."Categories_CategoryId_seq" RESTART WITH 3;
+ALTER SEQUENCE public."ProductVariants_VariantId_seq" RESTART WITH 18;
+ALTER SEQUENCE public."Products_ProductId_seq" RESTART WITH 11;
+ALTER SEQUENCE public."RelaxArticles_Id_seq" RESTART WITH 4;
+ALTER SEQUENCE public."ScentGroups_ScentGroupId_seq" RESTART WITH 6;
