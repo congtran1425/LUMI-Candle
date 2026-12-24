@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json.Serialization;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Services.Vouchers;
@@ -41,8 +40,9 @@ public sealed class AdminVoucherService(ApplicationDbContext db, TimeProvider cl
         if (!string.IsNullOrEmpty(term))
         {
             term = term[..Math.Min(term.Length, 120)];
-            query = query.Where(voucher => voucher.Code.Contains(term) ||
-                EF.Functions.Collate(voucher.Name, "Latin1_General_100_CI_AI").Contains(term));
+            var codeTerm = term.ToUpperInvariant();
+            query = query.Where(voucher => voucher.Code.Contains(codeTerm) ||
+                PostgresDatabase.Fold(EF.Functions.Collate(voucher.Name, "C")).Contains(PostgresDatabase.Fold(term)));
         }
         if (type is VoucherDiscountTypes.Percent or VoucherDiscountTypes.Fixed or VoucherDiscountTypes.FreeShipping)
             query = query.Where(voucher => voucher.DiscountType == type);
@@ -257,7 +257,7 @@ public sealed class AdminVoucherService(ApplicationDbContext db, TimeProvider cl
         {
             throw new VoucherAdminConflictException("Mã vừa được người khác cập nhật. Vui lòng tải lại.");
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (PostgresDatabase.IsUniqueViolation(exception))
         {
             throw new VoucherAdminValidationException(new() { ["code"] = "Mã giảm giá này đã tồn tại." });
         }

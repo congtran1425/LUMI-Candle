@@ -20,16 +20,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
-      sql:
-        image: mcr.microsoft.com/mssql/server:2022-latest
+      postgres:
+        image: postgres:17-alpine
         env:
-          ACCEPT_EULA: 'Y'
-          MSSQL_PID: Developer
-          MSSQL_SA_PASSWORD: LumiCI_${{ github.run_id }}_${{ github.run_attempt }}_test!42
+          POSTGRES_DB: lumi_candle_ci
+          POSTGRES_USER: lumi_ci
+          POSTGRES_PASSWORD: LumiCI_${{ github.run_id }}_${{ github.run_attempt }}_test
         ports:
-          - '127.0.0.1:1433:1433'
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U lumi_ci -d lumi_candle_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     env:
-      ConnectionStrings__DefaultConnection: Server=127.0.0.1,1433;Database=LumiCandleCI;User ID=sa;Password=LumiCI_${{ github.run_id }}_${{ github.run_attempt }}_test!42;TrustServerCertificate=True;MultipleActiveResultSets=True
+      ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=lumi_candle_ci;Username=lumi_ci;Password=LumiCI_${{ github.run_id }}_${{ github.run_attempt }}_test
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -47,18 +52,8 @@ jobs:
       - name: Build application and integration tests
         run: dotnet build tests/DatabaseV1.WebIntegration/DatabaseV1.WebIntegration.csproj --configuration Release --nologo
 
-      - name: Wait for SQL Server
-        env:
-          SQL_CONTAINER_ID: ${{ job.services.sql.id }}
-        run: |
-          for attempt in {1..30}; do
-            if docker exec "$SQL_CONTAINER_ID" bash -c '/opt/mssql-tools18/bin/sqlcmd -S 127.0.0.1,1433 -U sa -P "$MSSQL_SA_PASSWORD" -C -b -l 3 -Q "SELECT 1"' >/dev/null 2>&1; then
-              exit 0
-            fi
-            sleep 2
-          done
-          echo 'SQL Server did not accept connections.' >&2
-          exit 1
+      - name: Build one-time SQL Server import tool
+        run: dotnet build tools/PostgresImport/PostgresImport.csproj --configuration Release --nologo
 
       - name: Apply migrations to the test database
         run: |

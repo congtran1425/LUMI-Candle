@@ -63,12 +63,10 @@ public sealed class BlogAudienceService(ApplicationDbContext db, BlogArticleServ
         try
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"""
-                MERGE dbo.BlogArticleViews WITH (HOLDLOCK) AS target
-                USING (SELECT {id} AS ArticleId, {day} AS [Day]
-                    WHERE EXISTS (SELECT 1 FROM dbo.RelaxArticles WHERE Id = {id})) AS source
-                ON source.ArticleId = target.ArticleId AND source.[Day] = target.[Day]
-                WHEN MATCHED THEN UPDATE SET [Count] = target.[Count] + 1
-                WHEN NOT MATCHED THEN INSERT (ArticleId, [Day], [Count]) VALUES (source.ArticleId, source.[Day], 1);
+                INSERT INTO "BlogArticleViews" ("ArticleId", "Day", "Count")
+                SELECT "Id", {day}, 1 FROM "RelaxArticles" WHERE "Id" = {id}
+                ON CONFLICT ("ArticleId", "Day")
+                DO UPDATE SET "Count" = "BlogArticleViews"."Count" + 1;
                 """, token);
         }
         catch

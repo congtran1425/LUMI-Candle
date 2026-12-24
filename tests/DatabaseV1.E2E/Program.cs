@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
     ?? throw new InvalidOperationException("Set ConnectionStrings__DefaultConnection to the isolated E2E database.");
-var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connectionString).Options;
+var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connectionString).Options;
 var images = new ProductImageStore(Path.Combine(Path.GetTempPath(), $"lumi-e2e-{Guid.NewGuid():N}"));
 CatalogService Catalog(ApplicationDbContext db) => new(db,
     new ProductImageLibrary(db, images, Microsoft.Extensions.Logging.Abstractions.NullLogger<ProductImageLibrary>.Instance));
@@ -126,12 +126,7 @@ await Run("simultaneous identical checkout requests share the last unit and retu
     // Hold the same resource so both submissions reach checkout while the key is busy.
     await using var gate = await db.Database.BeginTransactionAsync();
     var resource = $"LUMI:Checkout:{request.CheckoutRequestId:N}";
-    await db.Database.ExecuteSqlInterpolatedAsync($"""
-        DECLARE @result int;
-        EXEC @result = sys.sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive',
-            @LockOwner = 'Transaction', @LockTimeout = 5000;
-        IF @result < 0 THROW 51000, 'Unable to hold the test checkout lock.', 1;
-        """);
+    await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({resource}, 0))");
 
     var first = Attempt();
     var second = Attempt();

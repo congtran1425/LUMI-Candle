@@ -1,12 +1,7 @@
-using System.Data;
-using System.Security.Cryptography;
-using System.Text;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models;
 using LUMI_Candle.Models.Database;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace LUMI_Candle.Services.Customers;
 
@@ -29,7 +24,7 @@ public sealed class WishlistService(ApplicationDbContext db, ICustomerCatalogSer
         bool? saved = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await AcquireCustomerLockAsync(transaction, userId, ct);
+        await AcquireCustomerLockAsync(userId, ct);
 
         var existing = await ItemsFor(userId).SingleOrDefaultAsync(item => item.ProductId == productId, ct);
         var desired = saved ?? (existing is null);
@@ -64,7 +59,7 @@ public sealed class WishlistService(ApplicationDbContext db, ICustomerCatalogSer
         if (codes.Length == 0) return new WishlistMergeResult(0, [], []);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await AcquireCustomerLockAsync(transaction, userId, ct);
+        await AcquireCustomerLockAsync(userId, ct);
 
         var existing = (await GetProductIdsAsync(userId, ct)).ToHashSet();
         var products = await db.Products.AsNoTracking().Where(product => codes.Contains(product.SKU))
@@ -166,23 +161,15 @@ public sealed class WishlistService(ApplicationDbContext db, ICustomerCatalogSer
 
     // Serialize add, remove and merge for one customer across all app
     // instances so the count limit and unique key also hold under concurrency.
-    private async Task AcquireCustomerLockAsync(IDbContextTransaction transaction, string userId, CancellationToken ct)
+    private async Task AcquireCustomerLockAsync(string userId, CancellationToken ct)
     {
-        await using var command = db.Database.GetDbConnection().CreateCommand();
-        command.Transaction = transaction.GetDbTransaction();
-        command.CommandText = """
-            DECLARE @result int;
-            EXEC @result = sys.sp_getapplock @Resource = @resource, @LockMode = 'Exclusive',
-                @LockOwner = 'Transaction', @LockTimeout = 5000;
-            SELECT @result;
-            """;
-        command.Parameters.Add(new SqlParameter("@resource", SqlDbType.NVarChar, 255)
+        try
         {
-            Value = "LUMI:Wishlist:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(userId)))
-        });
-        var result = await command.ExecuteScalarAsync(ct);
-        ct.ThrowIfCancellationRequested();
-        if (result is not int code || code < 0)
+            await PostgresDatabase.LockAsync(db, "LUMI:Wishlist:" + userId, ct);
+        }
+        catch (DatabaseLockUnavailableException)
+        {
             throw new WishlistException("Danh sách yêu thích đang được cập nhật. Vui lòng thử lại.");
+        }
     }
 }

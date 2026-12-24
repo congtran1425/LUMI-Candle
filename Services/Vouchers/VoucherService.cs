@@ -103,7 +103,7 @@ public sealed partial class VoucherService(ApplicationDbContext db, TimeProvider
         RequireTransaction();
         var completedOrderCount = await CountCompletedOrdersAsync(order.CustomerUserId, cancellationToken);
         var voucher = await db.Vouchers.FromSqlInterpolated(
-                $"SELECT * FROM [Vouchers] WITH (UPDLOCK, HOLDLOCK) WHERE [Code] = {code}")
+                $"SELECT * FROM \"Vouchers\" WHERE \"Code\" = {code} FOR UPDATE")
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         if (voucher is not { IsActive: true })
             throw Reject(MissingVoucher(code));
@@ -147,7 +147,7 @@ public sealed partial class VoucherService(ApplicationDbContext db, TimeProvider
 
         RequireTransaction();
         var voucher = await db.Vouchers.FromSqlInterpolated(
-                $"SELECT * FROM [Vouchers] WITH (UPDLOCK, HOLDLOCK) WHERE [Code] = {order.VoucherCode}")
+                $"SELECT * FROM \"Vouchers\" WHERE \"Code\" = {order.VoucherCode} FOR UPDATE")
             .AsNoTracking().SingleAsync(cancellationToken);
         var releasedAt = UtcNow;
         var affected = await db.VoucherRedemptions.Where(row =>

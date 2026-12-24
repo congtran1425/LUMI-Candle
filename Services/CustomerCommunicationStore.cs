@@ -1,7 +1,6 @@
 using System.Net.Mail;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Services;
@@ -80,5 +79,5 @@ public sealed class CustomerCommunicationStore(ApplicationDbContext db, TimeProv
     }
 
     private static bool IsDuplicateKey(DbUpdateException exception) =>
-        exception.InnerException is SqlException { Number: 2601 or 2627 };
+        PostgresDatabase.IsUniqueViolation(exception);
 }

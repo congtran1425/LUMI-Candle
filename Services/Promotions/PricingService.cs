@@ -1,7 +1,5 @@
-using System.Data;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Services.Promotions;
@@ -43,17 +41,14 @@ public sealed partial class PricingService(ApplicationDbContext db) : IPricingSe
     // the order ledger updates that allocate or release real units.
     internal static async Task LockAsync(ApplicationDbContext db, CancellationToken cancellationToken)
     {
-        if (db.Database.CurrentTransaction is null)
-            throw new InvalidOperationException("A transaction is required before locking promotions.");
-
-        var result = new SqlParameter("@result", SqlDbType.Int) { Direction = ParameterDirection.Output };
-        await db.Database.ExecuteSqlRawAsync(
-            """
-            EXEC @result = sys.sp_getapplock @Resource = N'Lumi.ProductPromotions',
-                 @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 10000;
-            """, [result], cancellationToken);
-        if (result.Value is not int code || code < 0)
+        try
+        {
+            await PostgresDatabase.LockAsync(db, "Lumi.ProductPromotions", cancellationToken, timeoutMilliseconds: 10000);
+        }
+        catch (DatabaseLockUnavailableException)
+        {
             throw new CheckoutBusyException();
+        }
     }
 
     public async Task<IReadOnlyDictionary<int, EffectivePrice>> GetEffectivePricesAsync(

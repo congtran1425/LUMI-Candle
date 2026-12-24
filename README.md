@@ -1,6 +1,6 @@
 # LUMI Candle
 
-LUMI Candle là website thương mại điện tử bán nến thơm và bộ quà tặng do Nhóm 04 phát triển trong môn Phát triển ứng dụng web. Dự án dùng ASP.NET Core MVC, Razor, Entity Framework Core và SQL Server.
+LUMI Candle là website thương mại điện tử bán nến thơm và bộ quà tặng do Nhóm 04 phát triển trong môn Phát triển ứng dụng web. Dự án dùng ASP.NET Core MVC, Razor, Entity Framework Core và PostgreSQL.
 
 - Khách hàng có thể tìm nến theo nhóm hương, chọn biến thể, lưu sản phẩm yêu thích và đặt hàng.
 - Quản trị viên quản lý danh mục, tồn kho, đơn hàng, ưu đãi và bài viết Góc thư giãn.
@@ -8,11 +8,12 @@ LUMI Candle là website thương mại điện tử bán nến thơm và bộ qu
 
 ## Chạy trên máy phát triển
 
-Cài [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0), Git và SQL Server. Trên Windows, cấu hình mặc định dùng SQL Server LocalDB. Trên hệ điều hành khác, cấu hình một máy SQL Server mà ứng dụng có thể kết nối. Xem [hướng dẫn về cơ sở dữ liệu](docs/DB_V1_SETUP_AND_TESTING.md).
+Cài [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0), Git và PostgreSQL 17 trở lên. Dùng một database PostgreSQL riêng cho LUMI. Tài khoản chạy migration cần quyền tạo đối tượng trong schema và cài extension `unaccent`. Với dữ liệu từ SQL Server, xem [hướng dẫn chuyển dữ liệu](deploy/postgres/README.md).
 
 ```sh
 git clone https://github.com/congtran1425/LUMI-Candle.git
 cd LUMI-Candle
+dotnet user-secrets set ConnectionStrings:DefaultConnection "Host=localhost;Database=lumi_candle;Username=<user>;Password=<password>"
 dotnet restore
 dotnet tool restore
 dotnet ef database update
@@ -33,7 +34,7 @@ dotnet test tests/DatabaseV1.WebIntegration/DatabaseV1.WebIntegration.csproj --c
 node --test tests/DatabaseV1.Browser/*.test.mjs
 ```
 
-GitHub Actions kiểm thử trên SQL Server và đóng gói bản phát hành từ nhánh triển khai. Chi tiết hạ tầng nằm trong [hướng dẫn vận hành](deploy/server/README.md).
+GitHub Actions kiểm thử trên PostgreSQL 17 và đóng gói bản phát hành từ nhánh triển khai. Xem [hướng dẫn vận hành PostgreSQL](deploy/postgres/README.md).
 
 ## Đóng góp
 

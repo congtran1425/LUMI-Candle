@@ -27,7 +27,7 @@ try {
     # Only ship application files from the commit, never local SMTP settings, uploads or test output.
     New-Item -ItemType Directory -Path $context | Out-Null
     $sourcePaths = @('LUMI Candle.csproj', '.config/dotnet-tools.json', 'Program.cs', 'appsettings.json',
-        'Controllers', 'Data', 'Migrations', 'Models', 'Services', 'Views', 'wwwroot')
+        'Controllers', 'Data', 'PostgresMigrations', 'Models', 'Services', 'Views', 'wwwroot')
     $sourcePaths += @(git ls-tree --name-only $revision -- ViewComponents)
     Assert-LastCommand
     git archive --format=zip --output=$zip $revision -- @sourcePaths
@@ -96,11 +96,17 @@ done
     foreach ($name in 'compose.yaml', 'preview.conf', 'README.md') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $release
     }
+    $postgresRelease = Join-Path $release 'postgres'
+    New-Item -ItemType Directory -Path $postgresRelease | Out-Null
+    foreach ($name in 'compose.yaml', 'README.md') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "postgres/$name") -Destination $postgresRelease
+    }
     Copy-Item -LiteralPath (Join-Path $destination 'revision.txt') -Destination $release
     "LUMI_IMAGE=$tag", 'LUMI_WEB_ENV=./preview.conf' |
         Set-Content -LiteralPath (Join-Path $release 'preview.env') -Encoding ascii
-    $checksums = Get-ChildItem -LiteralPath $release -File | Sort-Object Name | ForEach-Object {
-        (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $_.Name
+    $checksums = Get-ChildItem -LiteralPath $release -File -Recurse | Sort-Object FullName | ForEach-Object {
+        $relativePath = [IO.Path]::GetRelativePath($release, $_.FullName).Replace('\', '/')
+        (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $relativePath
     }
     [IO.File]::WriteAllText((Join-Path $release 'SHA256SUMS'), ($checksums -join "`n") + "`n")
     Write-Host "$tag  $release"

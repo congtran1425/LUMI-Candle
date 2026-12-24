@@ -13,7 +13,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using System.Globalization;
@@ -396,8 +395,7 @@ namespace LUMI_Candle.Controllers
         }
 
         private static bool IsDuplicatePhone(DbUpdateException exception) =>
-            exception.InnerException is SqlException { Number: 2601 or 2627 } sql &&
-            sql.Message.Contains("IX_CustomerProfiles_PhoneNormalized", StringComparison.Ordinal);
+            PostgresDatabase.IsUniqueViolation(exception, "IX_CustomerProfiles_PhoneNormalized");
 
         [HttpGet]
         [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]

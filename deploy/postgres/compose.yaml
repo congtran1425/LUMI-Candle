@@ -1,0 +1,87 @@
+name: lumi-candle
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 192m
+    shm_size: 64m
+    cpus: 0.75
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set the PostgreSQL database name}
+      POSTGRES_USER: lumi_db_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin
+    command:
+      - postgres
+      - -c
+      - max_connections=20
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - work_mem=1MB
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - autovacuum_max_workers=2
+    secrets: [postgres_admin]
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    networks: [storage]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lumi_db_admin -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging: &logs
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  web:
+    image: ${LUMI_IMAGE:?Load the LUMI release image first}
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 320m
+    cpus: 0.75
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      AllowedHosts: localhost;127.0.0.1;${PUBLIC_HOST:?Set the public hostname}
+      PasswordReset__PublicOrigin: https://${PUBLIC_HOST}
+      Tunnel__Hostname: ${PUBLIC_HOST}
+      Tunnel__Gateway: ${EDGE_GATEWAY:?Set a dedicated Docker bridge gateway}
+    ports: ["127.0.0.1:17230:8080"]
+    volumes:
+      - ./keys:/home/app/.aspnet/DataProtection-Keys
+      - ./product-images:/app/App_Data/product-images
+      - ./review-images:/app/App_Data/review-images
+      - ./secrets/web.json:/app/appsettings.Production.json:ro
+    read_only: true
+    tmpfs: ["/tmp:size=48m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      edge:
+        gw_priority: 1
+      storage: {}
+    logging: *logs
+
+volumes:
+  pg-data:
+
+networks:
+  storage:
+    internal: true
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:?Set an unused Docker subnet}
+          gateway: ${EDGE_GATEWAY}
+
+secrets:
+  postgres_admin:
+    file: ./secrets/postgres_admin

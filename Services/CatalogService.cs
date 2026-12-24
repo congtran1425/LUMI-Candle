@@ -48,7 +48,7 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
         if (request.Variants.Any(x => !ValidFilterAttributes(x.WeightGrams, x.WickType)))
             throw new ArgumentException("Khối lượng phải từ 1 đến 5.000g và loại bấc phải hợp lệ.");
 
-        var now = DateTime.UtcNow;
+        var now = NextUpdate(null);
         var product = new Product
         {
             CategoryId = request.CategoryId,
@@ -318,8 +318,11 @@ public sealed class CatalogService(ApplicationDbContext db, ProductImageLibrary 
 
     private static DateTime NextUpdate(DateTime? previous)
     {
-        var now = DateTime.UtcNow;
-        return previous >= now ? previous.Value.AddTicks(1) : now;
+        // Use the same timestamp precision in the API response and PostgreSQL.
+        const int ticksPerMicrosecond = 10;
+        var ticks = DateTime.UtcNow.Ticks;
+        var now = new DateTime(ticks - ticks % ticksPerMicrosecond, DateTimeKind.Utc);
+        return previous >= now ? previous.Value.AddTicks(ticksPerMicrosecond) : now;
     }
 
     private AdminCatalogProduct ToAdminProduct(Product product) =>
