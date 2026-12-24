@@ -17,6 +17,7 @@ using LUMI_Candle.Services.Vouchers;
 using LUMI_Candle.Services.Customers;
 using LUMI_Candle.Services.Promotions;
 using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 var tunnelHost = builder.Configuration["Tunnel:Hostname"];
@@ -169,6 +170,7 @@ builder.Services.AddSingleton<CustomerChatLinks>();
 builder.Services.AddScoped<AdminDashboardQueryService>();
 builder.Services.AddScoped<IPasswordResetEmailSender, SmtpPasswordResetEmailSender>();
 builder.Services.AddScoped<AdminAccountProvisioner>();
+builder.Services.AddScoped<PublicDemoAccountProvisioner>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(adminAccess);
 builder.Services.AddAuthorizationBuilder()
@@ -176,20 +178,20 @@ builder.Services.AddAuthorizationBuilder()
     {
         policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
               .RequireAuthenticatedUser()
-              .RequireRole(CustomerAccountDefaults.Role);
+              .RequireRole(CustomerAccountDefaults.Role, PublicDemoAccess.CustomerRole);
     })
     .AddPolicy(AdminAccessOptions.Policy, policy =>
     {
         policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme);
+        policy.RequireAssertion(context => !PublicDemoAccess.IsDemo(context.User));
         if (adminAccess.RequireAuthentication)
         {
             policy.RequireAuthenticatedUser().RequireRole(AdminAccessOptions.Role);
         }
-        else
-        {
-            policy.RequireAssertion(_ => true);
-        }
-    });
+    })
+    .AddPolicy(PublicDemoAccess.AnalyticsPolicy, policy =>
+        policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme)
+            .RequireAuthenticatedUser().RequireRole(PublicDemoAccess.AdministratorRole));
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -211,7 +213,10 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
     options.Events.OnRedirectToAccessDenied = context =>
     {
-        if (context.Request.Path.StartsWithSegments("/Admin"))
+        if (context.HttpContext.User.IsInRole(PublicDemoAccess.AdministratorRole) &&
+            string.Equals(context.Request.Path.Value?.TrimEnd('/'), "/Admin", StringComparison.OrdinalIgnoreCase))
+            context.Response.Redirect(context.Request.PathBase + "/Admin/Demo");
+        else if (context.Request.Path.StartsWithSegments("/Admin"))
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
         else
             context.Response.Redirect(context.RedirectUri);
@@ -252,6 +257,17 @@ if (args.Contains(AdminAccountProvisioner.ProvisionAdminArgument, StringComparer
     return;
 }
 
+if (args.Contains(PublicDemoAccountProvisioner.Command, StringComparer.Ordinal))
+{
+    var input = await JsonSerializer.DeserializeAsync<Dictionary<string, string>>(Console.OpenStandardInput())
+        ?? throw new InvalidOperationException("Pass the demo account passwords as JSON on stdin.");
+    await using var scope = app.Services.CreateAsyncScope();
+    var provisioner = scope.ServiceProvider.GetRequiredService<PublicDemoAccountProvisioner>();
+    await provisioner.ProvisionAsync(input.GetValueOrDefault("administratorPassword"), input.GetValueOrDefault("customerPassword"));
+    Console.WriteLine("Public demo accounts are ready.");
+    return;
+}
+
 // Configure the HTTP request pipeline.
 if (!string.IsNullOrWhiteSpace(tunnelHost))
 {
@@ -277,6 +293,21 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRouting();
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    if (PublicDemoAccess.IsDemo(context.User) &&
+        (context.Request.Path.StartsWithSegments("/checkout/zalopay") ||
+         !(HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method) ||
+           context.GetEndpoint()?.Metadata.GetMetadata<AllowPublicDemoPostAttribute>() is not null)))
+    {
+        await Results.Problem(
+            statusCode: StatusCodes.Status403Forbidden,
+            title: "Tài khoản dùng thử chỉ có quyền xem.",
+            detail: "Hãy dùng tài khoản riêng để lưu thay đổi hoặc đặt hàng.").ExecuteAsync(context);
+        return;
+    }
+    await next(context);
+});
 app.UseRateLimiter();
 app.UseAuthorization();
 

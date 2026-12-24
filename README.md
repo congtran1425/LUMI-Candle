@@ -8,6 +8,15 @@ LUMI Candle là website thương mại điện tử bán nến thơm và bộ qu
 - Quản trị viên quản lý danh mục, tồn kho, đơn hàng, ưu đãi và bài viết Góc thư giãn.
 - Checkout hỗ trợ COD và tích hợp ZaloPay Sandbox. Giao dịch Sandbox phục vụ kiểm thử.
 
+## Tài khoản dùng thử
+
+Hai tài khoản hoạt động trên website LUMI. Tài khoản quản trị dùng thử xem số liệu và đơn hàng minh họa. Tài khoản khách dùng thử có thể đăng nhập, duyệt sản phẩm và xem giỏ hàng. Dùng tài khoản riêng khi cần đặt hàng hoặc lưu thay đổi.
+
+| Đăng nhập | Email dùng thử | Mật khẩu công khai |
+| --- | --- | --- |
+| [Quản trị dùng thử](https://lumi-candle.congtc145.id.vn/admin) | `admin-demo@lumi-candle.example` | `LumiDemoAdmin26!` |
+| [Khách dùng thử](https://lumi-candle.congtc145.id.vn/Home/SignIn) | `khach-demo@lumi-candle.example` | `LumiDemoGuest26!` |
+
 ## Chạy trên máy phát triển
 
 Cài [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0), Git và PostgreSQL 17 trở lên. Dùng một database PostgreSQL riêng cho LUMI. Tài khoản chạy migration cần quyền tạo đối tượng trong schema và cài extension `unaccent`. Với dữ liệu từ SQL Server, xem [hướng dẫn chuyển dữ liệu](deploy/postgres/README.md).

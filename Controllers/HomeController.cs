@@ -402,7 +402,7 @@ namespace LUMI_Candle.Controllers
         public IActionResult Checkout()
         {
             ViewData["UseDatabaseCheckout"] = UseDatabaseCheckout;
-            ViewData["OfferZaloPay"] = UseDatabaseCheckout && zaloPay.IsEnabled;
+            ViewData["OfferZaloPay"] = UseDatabaseCheckout && zaloPay.IsEnabled && !PublicDemoAccess.IsDemo(User);
             return View();
         }
 
@@ -410,6 +410,7 @@ namespace LUMI_Candle.Controllers
         [RequestSizeLimit(8_192)]
         [ValidateAntiForgeryToken]
         [EnableRateLimiting("customer-checkout")]
+        [AllowPublicDemoPost]
         public IActionResult ValidateCheckoutAddress([FromBody] CheckoutAddressInput? input)
         {
             if (input is null || !ModelState.IsValid)
@@ -470,6 +471,7 @@ namespace LUMI_Candle.Controllers
         [ValidateAntiForgeryToken]
         [EnableRateLimiting("customer-checkout")]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        [AllowPublicDemoPost]
         public async Task<IActionResult> CheckoutPromotionQuote([FromBody] CustomerPromotionQuoteInput? input,
             CancellationToken cancellationToken)
         {
@@ -701,7 +703,7 @@ namespace LUMI_Candle.Controllers
             if (!ModelState.IsValid)
                 return View(input);
 
-            var user = await userManager.FindByEmailAsync(input.Email);
+            var user = PublicDemoAccess.IsReservedEmail(input.Email) ? null : await userManager.FindByEmailAsync(input.Email);
             if (user is not null && !string.IsNullOrWhiteSpace(user.Email))
             {
                 try
@@ -733,7 +735,8 @@ namespace LUMI_Candle.Controllers
         public async Task<IActionResult> ResetPassword(string? email, string? token)
         {
             var input = new PasswordResetInput { Email = email ?? string.Empty, Token = token ?? string.Empty };
-            var user = string.IsNullOrWhiteSpace(email) ? null : await userManager.FindByEmailAsync(email);
+            var user = string.IsNullOrWhiteSpace(email) || PublicDemoAccess.IsReservedEmail(email.Trim())
+                ? null : await userManager.FindByEmailAsync(email);
             if (user is null || string.IsNullOrWhiteSpace(token) ||
                 !await userManager.VerifyUserTokenAsync(user, TokenOptions.DefaultProvider, "ResetPassword", token))
                 ViewData["ResetLinkInvalid"] = true;
@@ -751,7 +754,8 @@ namespace LUMI_Candle.Controllers
                 return View(input);
             }
 
-            var user = await userManager.FindByEmailAsync(input.Email.Trim());
+            var email = input.Email.Trim();
+            var user = PublicDemoAccess.IsReservedEmail(email) ? null : await userManager.FindByEmailAsync(email);
             if (user is null)
             {
                 ViewData["ResetLinkInvalid"] = true;
@@ -813,9 +817,12 @@ namespace LUMI_Candle.Controllers
         [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> SignUp(CustomerSignUpInput input)
         {
+            var email = input.Email?.Trim() ?? string.Empty;
             var normalizedPhone = PhoneNumber.Normalize(input.Phone);
             if (!string.IsNullOrWhiteSpace(input.Phone) && normalizedPhone is null)
                 ModelState.AddModelError(nameof(input.Phone), PhoneNumber.InvalidMessage);
+            if (PublicDemoAccess.IsReservedEmail(email))
+                ModelState.AddModelError(nameof(input.Email), "Email này được dành cho tài khoản dùng thử.");
             if (!ModelState.IsValid)
             {
                 ClearSignUpPasswords();
@@ -830,7 +837,6 @@ namespace LUMI_Candle.Controllers
                 return View(input);
             }
 
-            var email = input.Email.Trim();
             var now = clock.GetUtcNow().UtcDateTime;
             var user = new CustomerUser
             {
@@ -935,6 +941,7 @@ namespace LUMI_Candle.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [ActionName("SignOut")]
+        [AllowPublicDemoPost]
         public async Task<IActionResult> SignOutCustomer()
         {
             await signInManager.SignOutAsync();

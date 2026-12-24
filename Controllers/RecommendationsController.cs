@@ -33,6 +33,7 @@ public sealed class RecommendationsController(RecommendationService recommendati
 
     [HttpPost("Cart")]
     [ValidateAntiForgeryToken]
+    [AllowPublicDemoPost]
     [EnableRateLimiting("customer-checkout")]
     [RequestSizeLimit(8192)]
     public async Task<IActionResult> Cart([FromBody] JsonElement input, CancellationToken ct)
