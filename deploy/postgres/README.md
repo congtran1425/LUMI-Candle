@@ -25,3 +25,16 @@ Nếu nhập dữ liệu thất bại, lưu lại thông tin lỗi và chọn m�
 - Khôi phục thử một bản sao lưu SQL Server trước khi chuyển. Sau khi nhập, kiểm tra tài khoản, ảnh sản phẩm, bài viết, đơn cũ, tồn kho và thử luồng checkout trong môi trường cô lập.
 - Khi sẵn sàng cắt chuyển, dừng ghi trên LUMI cũ, đồng bộ lại DB và các tệp thay đổi. Kiểm tra HTTPS, callback, Admin và các trang công khai qua địa chỉ VPS trước khi chuyển DNS.
 - Giữ bản sao lưu đã xác minh ngoài máy cũ. Nếu cần quay lại sau khi VPS nhận đơn mới, đối chiếu dữ liệu phát sinh trước khi cho máy cũ ghi lại.
+
+## Phát hành tự động
+
+GitHub Actions chỉ đóng gói bản phát hành khi nhánh `codex/docker-deployment` chạy CI thành công. Trên VPS, chạy `deploy/server/pull-release.py` bằng dịch vụ định kỳ với thông tin xác thực GitHub chỉ đọc. Cài `rollout-release.sh` thành tệp thực thi thuộc root rồi khai báo các biến cho dịch vụ.
+
+| Biến | Giá trị trên VPS |
+| --- | --- |
+| `LUMI_RELEASE_RUNTIME` | `/srv/lumi-candle-postgres` |
+| `LUMI_RELEASE_DESTINATION` | `/srv/lumi-candle-postgres/releases` |
+| `LUMI_RELEASE_ROLLOUT` | Đường dẫn thực thi đến `rollout-release.sh` |
+| `COMPOSE_PROJECT_NAME` | `lumi-vps` |
+
+Tạo thư mục trạng thái `/var/lib/lumi-release` với quyền 0700. Cấu hình systemd nạp token vào `CREDENTIALS_DIRECTORY/github.token`, hoặc dùng thư mục bí mật thuộc root trên phiên bản systemd chưa hỗ trợ `LoadCredential`. Chỉ bật dịch vụ trên VPS sau khi chuyển dữ liệu. Các migration tự động cần tương thích với bản web đang chạy để có thể khởi động lại bản đó nếu kiểm tra sau phát hành thất bại.

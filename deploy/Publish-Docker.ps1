@@ -96,17 +96,14 @@ done
     foreach ($name in 'compose.yaml', 'preview.conf', 'README.md') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $release
     }
-    $postgresRelease = Join-Path $release 'postgres'
-    New-Item -ItemType Directory -Path $postgresRelease | Out-Null
     foreach ($name in 'compose.yaml', 'README.md') {
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "postgres/$name") -Destination $postgresRelease
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "postgres/$name") -Destination (Join-Path $release "postgres-$name")
     }
     Copy-Item -LiteralPath (Join-Path $destination 'revision.txt') -Destination $release
     "LUMI_IMAGE=$tag", 'LUMI_WEB_ENV=./preview.conf' |
         Set-Content -LiteralPath (Join-Path $release 'preview.env') -Encoding ascii
-    $checksums = Get-ChildItem -LiteralPath $release -File -Recurse | Sort-Object FullName | ForEach-Object {
-        $relativePath = [IO.Path]::GetRelativePath($release, $_.FullName).Replace('\', '/')
-        (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $relativePath
+    $checksums = Get-ChildItem -LiteralPath $release -File | Sort-Object Name | ForEach-Object {
+        (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $_.Name
     }
     [IO.File]::WriteAllText((Join-Path $release 'SHA256SUMS'), ($checksums -join "`n") + "`n")
     Write-Host "$tag  $release"
