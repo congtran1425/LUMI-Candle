@@ -177,7 +177,7 @@ def release_files(revision):
 
 def unpack_archive(archive, destination, revision):
     required, optional = release_files(revision)
-    limits = required | optional
+    limits = {**required, **optional}
     with ZipFile(archive) as bundle:
         entries = bundle.infolist()
         names = {entry.filename for entry in entries}
@@ -203,7 +203,7 @@ def unpack_archive(archive, destination, revision):
 
 def verify_release(directory, revision):
     required, optional = release_files(revision)
-    limits = required | optional
+    limits = {**required, **optional}
     names = {entry.name for entry in directory.iterdir()}
     if not required.keys() <= names <= limits.keys():
         raise ReleaseError("Release directory does not contain the expected files.")

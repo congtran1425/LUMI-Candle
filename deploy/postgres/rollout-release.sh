@@ -65,10 +65,18 @@ fi
 install -m 0600 "$work/next.env" .env
 compose up -d --no-deps web
 base=http://127.0.0.1:17230
+smoke_page() {
+    local path=$1 attempt
+    for attempt in {1..12}; do
+        if curl --fail --silent --max-time 8 --output "$work/body" "$base$path" && [[ -s "$work/body" ]]; then
+            return
+        fi
+        sleep 1
+    done
+    fail "Could not verify $path on the new web container."
+}
 for path in /Home/Products /Home/CheckoutCatalog /css/site.css /images/lumi/banner.jpg; do
-    curl --fail --silent --show-error --retry 5 --retry-connrefused --max-time 10 \
-        --output "$work/body" "$base$path"
-    [[ -s "$work/body" ]] || fail 'A smoke check returned an empty response.'
+    smoke_page "$path"
 done
 restore_web=false
 printf 'LUMI PostgreSQL deployed %s.\n' "$revision"
