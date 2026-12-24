@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace LUMI_Candle.Services.Catalog;
 
@@ -106,7 +106,7 @@ public sealed partial class CatalogTaxonomyService(ApplicationDbContext db, Time
                 db.Remove(row);
             }, token);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 547 })
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
         {
             throw Referenced(type, await CountProductsAsync(type, id, token));
         }
@@ -136,17 +136,11 @@ public sealed partial class CatalogTaxonomyService(ApplicationDbContext db, Time
     // Catalog edits share the lock so a taxonomy write cannot invalidate an assignment during a save.
     internal static async Task LockAsync(ApplicationDbContext db, bool exclusive, CancellationToken token)
     {
-        var mode = exclusive ? "Exclusive" : "Shared";
         try
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
-                DECLARE @result int;
-                EXEC @result = sys.sp_getapplock @Resource = N'LumiCatalogTaxonomy', @LockMode = {mode},
-                    @LockOwner = N'Transaction', @LockTimeout = 5000;
-                IF @result < 0 THROW 51038, N'Catalog taxonomy write lock unavailable.', 1;
-                """, token);
+            await PostgresDatabase.LockAsync(db, "LumiCatalogTaxonomy", token, shared: !exclusive);
         }
-        catch (SqlException exception) when (exception.Number == 51038)
+        catch (DatabaseLockUnavailableException exception)
         {
             throw new DbUpdateConcurrencyException("Danh mục đang được cập nhật. Vui lòng thử lại.", exception);
         }
@@ -166,7 +160,7 @@ public sealed partial class CatalogTaxonomyService(ApplicationDbContext db, Time
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (PostgresDatabase.IsUniqueViolation(exception))
         {
             throw DuplicateName();
         }

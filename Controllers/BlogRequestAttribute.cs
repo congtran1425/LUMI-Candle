@@ -1,7 +1,8 @@
+using LUMI_Candle.Data;
 using LUMI_Candle.Services.Blog;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Controllers;
@@ -21,8 +22,8 @@ public sealed class BlogRequestAttribute : ActionFilterAttribute, IExceptionFilt
         {
             BlogRequestException request => request,
             DbUpdateConcurrencyException => BlogRequestException.Conflict("Bài đã được sửa ở nơi khác. Hãy tải lại trang."),
-            SqlException { Number: 51037 or 1205 } => BlogRequestException.Conflict("Đang có thay đổi khác. Hãy thử lại."),
-            DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 or 547 or 1205 } } =>
+            DatabaseLockUnavailableException or PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected } => BlogRequestException.Conflict("Đang có thay đổi khác. Hãy thử lại."),
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.DeadlockDetected } } =>
                 BlogRequestException.Conflict("Dữ liệu đã thay đổi. Hãy tải lại trang."),
             _ => null
         };

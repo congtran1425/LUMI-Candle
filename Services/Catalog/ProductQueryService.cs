@@ -122,11 +122,11 @@ public sealed class ProductQueryService(ApplicationDbContext db, IPricingService
         {
             var escaped = term.Replace("~", "~~").Replace("%", "~%").Replace("_", "~_").Replace("[", "~[").Replace("]", "~]");
             var pattern = terms.Length == 1 ? "%" + escaped + "%" : "% " + escaped + "%";
-            products = products.Where(product => EF.Functions.Like(EF.Functions.Collate(
-                (" " + product.Name + " " + product.SKU + " " + product.ScentGroup.Name + " " + (product.Description ?? "") +
-                    " " + (product.TopNotes ?? "") + " " + (product.HeartNotes ?? "") + " " + (product.BaseNotes ?? ""))
-                    .Replace("đ", "d").Replace("Đ", "D").Replace("\t", " ").Replace("\r", " ").Replace("\n", " ").Replace("\u00a0", " "),
-                "Latin1_General_100_CI_AI"), pattern, "~"));
+            products = products.Where(product => EF.Functions.Like(PostgresDatabase.Fold(
+                EF.Functions.Collate(" " + product.Name + " " + product.SKU + " " + product.ScentGroup.Name + " " +
+                    (product.Description ?? "") + " " + (product.TopNotes ?? "") + " " + (product.HeartNotes ?? "") +
+                    " " + (product.BaseNotes ?? ""), "C")
+                    .Replace("\t", " ").Replace("\r", " ").Replace("\n", " ").Replace("\u00a0", " ")), pattern, "~"));
         }
         return products;
     }

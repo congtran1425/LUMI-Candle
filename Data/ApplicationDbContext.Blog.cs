@@ -20,7 +20,7 @@ public sealed partial class ApplicationDbContext
     private static void ConfigureBlog(ModelBuilder modelBuilder)
     {
         var categories = modelBuilder.Entity<BlogCategory>();
-        categories.Property(x => x.Name).HasMaxLength(100);
+        categories.Property(x => x.Name).HasMaxLength(100).UseCollation("lumi_ci");
         categories.Property(x => x.Slug).HasMaxLength(120).IsUnicode(false);
         categories.Property(x => x.Description).HasMaxLength(300);
         categories.Property(x => x.ColorKey).HasMaxLength(20).IsUnicode(false);
@@ -35,8 +35,8 @@ public sealed partial class ApplicationDbContext
         articles.Property(x => x.ShowToc).HasDefaultValue(true).HasSentinel(true);
         articles.Property(x => x.AuthorName).HasDefaultValue("Đội ngũ Lumi");
         articles.Property(x => x.Status).HasComputedColumnSql(
-            "CONVERT(tinyint, CASE WHEN [TrashedAt] IS NOT NULL THEN 2 WHEN [PublishedAt] IS NOT NULL THEN 1 ELSE 0 END)", stored: true);
-        articles.HasIndex(x => x.IsFeatured).IsUnique().HasFilter("[IsFeatured] = 1");
+            "CAST(CASE WHEN \"TrashedAt\" IS NOT NULL THEN 2 WHEN \"PublishedAt\" IS NOT NULL THEN 1 ELSE 0 END AS smallint)", stored: true);
+        articles.HasIndex(x => x.IsFeatured).IsUnique().HasFilter("\"IsFeatured\" = TRUE");
         articles.Property(x => x.SeoTitle).HasMaxLength(70);
         articles.Property(x => x.SeoDescription).HasMaxLength(170);
         articles.HasOne(x => x.BlogCategory).WithMany().HasForeignKey(x => x.BlogCategoryId).OnDelete(DeleteBehavior.Restrict);
@@ -89,7 +89,6 @@ public sealed partial class ApplicationDbContext
         var settings = modelBuilder.Entity<BlogSettings>();
         settings.Property(x => x.Id).ValueGeneratedNever();
         settings.Property(x => x.BlockedKeywords).HasMaxLength(1000);
-        settings.HasData(new BlogSettings());
 
         var blockedUsers = modelBuilder.Entity<BlogBlockedUser>();
         blockedUsers.HasKey(x => x.UserId);

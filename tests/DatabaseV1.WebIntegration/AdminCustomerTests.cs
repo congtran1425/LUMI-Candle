@@ -32,7 +32,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
         var users = scope.ServiceProvider.GetRequiredService<UserManager<CustomerUser>>();
         var marker = Guid.NewGuid().ToString("N")[..8];
         var adminUser = await CreateDirectoryAdminAsync(scope.ServiceProvider, marker);
-        var now = DateTime.UtcNow.AddSeconds(-5);
+        var now = PostgreSqlTimestamp(DateTime.UtcNow.AddSeconds(-5));
         var buyer = await CreateDirectoryCustomerAsync(users, marker, "buyer", now.AddDays(-90));
         var locked = await CreateDirectoryCustomerAsync(users, marker, "locked", now.AddDays(-5));
         var created = new List<CustomerUser> { adminUser, buyer, locked };
@@ -138,7 +138,7 @@ public sealed partial class CustomerAdminDatabaseFlowTests
     [Fact]
     public async Task Admin_customer_suspension_blocks_login_and_checkout_and_revokes_existing_sessions()
     {
-        var clock = new CustomerDirectoryClock(DateTimeOffset.UtcNow);
+        var clock = new CustomerDirectoryClock(PostgreSqlTimestamp(DateTime.UtcNow));
         using var factory = CreateCustomerDirectoryFactory(clock);
         using var admin = CustomerDirectoryClient(factory);
         using var oldBuyer = CustomerDirectoryClient(factory);
@@ -296,6 +296,8 @@ public sealed partial class CustomerAdminDatabaseFlowTests
             TotalAmount = completed ? 130_000 : null
         };
     }
+
+    private static DateTime PostgreSqlTimestamp(DateTime value) => value.AddTicks(-(value.Ticks % 10));
 
     private sealed class CustomerDirectoryClock(DateTimeOffset now) : TimeProvider
     {

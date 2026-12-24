@@ -45,9 +45,9 @@ public sealed class CustomerOrderQueryService(ApplicationDbContext db, ProductIm
         {
             keyword = keyword[..Math.Min(keyword.Length, 120)];
             orders = orders.Where(order =>
-                EF.Functions.Collate(order.OrderCode, "Latin1_General_100_CI_AI").Contains(keyword) ||
+                PostgresDatabase.Fold(order.OrderCode).Contains(PostgresDatabase.Fold(keyword)) ||
                 order.Items.Any(item =>
-                    EF.Functions.Collate(item.ProductNameSnapshot, "Latin1_General_100_CI_AI").Contains(keyword)));
+                    PostgresDatabase.Fold(item.ProductNameSnapshot).Contains(PostgresDatabase.Fold(keyword))));
         }
 
         if (status is not null) orders = orders.Where(order => order.Status == status);

@@ -21,11 +21,11 @@ REPOSITORY = "congtran1425/LUMI-Candle"
 DEPLOYMENT_BRANCH = "codex/docker-deployment"
 API = f"https://api.github.com/repos/{REPOSITORY}"
 INSTALLATION = Path("/srv/pilotc/lumi-candle")
-RUNTIME = INSTALLATION / "runtime"
-RELEASES = INSTALLATION / "releases" / "ci-deployment"
+RUNTIME = Path(os.environ.get("LUMI_RELEASE_RUNTIME", INSTALLATION / "runtime"))
+RELEASES = Path(os.environ.get("LUMI_RELEASE_DESTINATION", INSTALLATION / "releases" / "ci-deployment"))
 STATE = Path("/var/lib/lumi-release")
 DEPLOYED = STATE / "deployed-revision"
-ROLLOUT = "/usr/local/libexec/lumi-rollout-release"
+ROLLOUT = os.environ.get("LUMI_RELEASE_ROLLOUT", "/usr/local/libexec/lumi-rollout-release")
 CHUNK_SIZE = 1024 * 1024
 MAX_ARCHIVE_SIZE = 1024 * CHUNK_SIZE
 MAX_API_RESPONSE = 4 * CHUNK_SIZE
@@ -169,7 +169,9 @@ def release_files(revision):
         f"lumi-candle-{revision[:7]}-linux-amd64.tar.gz": MAX_ARCHIVE_SIZE,
         "SHA256SUMS": 4096,
     }
-    optional = {name: 128 * 1024 for name in ("compose.yaml", "preview.conf", "README.md", "preview.env")}
+    optional = {name: 128 * 1024 for name in (
+        "compose.yaml", "preview.conf", "README.md", "preview.env", "postgres-compose.yaml", "postgres-README.md",
+    )}
     return required, optional
 
 

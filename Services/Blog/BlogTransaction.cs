@@ -11,12 +11,7 @@ internal static class BlogTransaction
         var transaction = await db.Database.BeginTransactionAsync(token);
         try
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
-                DECLARE @result int;
-                EXEC @result = sys.sp_getapplock @Resource = {resource}, @LockMode = N'Exclusive',
-                    @LockOwner = N'Transaction', @LockTimeout = 5000;
-                IF @result < 0 THROW 51037, N'Blog write lock unavailable', 1;
-                """, token);
+            await PostgresDatabase.LockAsync(db, resource, token);
             return transaction;
         }
         catch

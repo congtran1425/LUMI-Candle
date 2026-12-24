@@ -1,3 +1,4 @@
+using LUMI_Candle.Data;
 using LUMI_Candle.Models;
 using LUMI_Candle.Models.Database;
 using LUMI_Candle.Models.Identity;
@@ -6,7 +7,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Controllers;
@@ -288,11 +288,11 @@ public sealed class AdminController(
                 message = "Sản phẩm hoặc biến thể vừa thay đổi. Hãy tải dữ liệu mới trước khi lưu lại."
             });
         }
-        catch (SqlException exception) when (exception.Number == 51011)
+        catch (DatabaseLockUnavailableException)
         {
             return Conflict(new { message = "Thư viện ảnh đang bận. Vui lòng thử lại." });
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (PostgresDatabase.IsUniqueViolation(exception))
         {
             return Conflict(new { message = "Mã SKU hoặc tên biến thể đã được sử dụng." });
         }

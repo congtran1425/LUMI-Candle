@@ -5,9 +5,7 @@ using LUMI_Candle.Services.Vouchers;
 using LUMI_Candle.Services.Promotions;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace LUMI_Candle.Services;
 
@@ -64,7 +62,7 @@ public sealed class OrderService(ApplicationDbContext db, IPricingService? prici
             .ToLookup(x => x.VariantId, x => x.ExpectedUnitPrice!.Value);
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
-        await AcquireCheckoutLockAsync(transaction, request.CheckoutRequestId, cancellationToken);
+        await AcquireCheckoutLockAsync(request.CheckoutRequestId, cancellationToken);
         await EnsureCustomerCanOrderAsync(request.CustomerUserId, cancellationToken);
         var existing = await db.Orders.AsNoTracking().Include(x => x.Items)
             .SingleOrDefaultAsync(x => x.CheckoutRequestId == request.CheckoutRequestId, cancellationToken);
@@ -384,35 +382,23 @@ public sealed class OrderService(ApplicationDbContext db, IPricingService? prici
         // Hold the account read through commit so a concurrent suspension cannot overtake a checkout.
         var now = DateTimeOffset.UtcNow;
         var allowed = await db.Users
-            .FromSql($"SELECT * FROM [AspNetUsers] WITH (HOLDLOCK) WHERE [Id] = {customerId}")
+            .FromSql($"SELECT * FROM \"AspNetUsers\" WHERE \"Id\" = {customerId} FOR SHARE")
             .AnyAsync(user => user.LockedAt == null &&
                 (!user.LockoutEnabled || user.LockoutEnd == null || user.LockoutEnd <= now), cancellationToken);
         if (!allowed)
             throw new CustomerCheckoutLockedException();
     }
 
-    private async Task AcquireCheckoutLockAsync(IDbContextTransaction transaction, Guid requestId, CancellationToken cancellationToken)
+    private async Task AcquireCheckoutLockAsync(Guid requestId, CancellationToken cancellationToken)
     {
-        // Acquire the per-request lock before checking for a replay or touching inventory.
-        await using var command = db.Database.GetDbConnection().CreateCommand();
-        command.Transaction = transaction.GetDbTransaction();
-        command.CommandText = """
-            DECLARE @result int;
-            EXEC @result = sys.sp_getapplock @Resource = @resource, @LockMode = 'Exclusive',
-                @LockOwner = 'Transaction', @LockTimeout = 5000;
-            SELECT @result;
-            """;
-        command.Parameters.Add(new SqlParameter("@resource", SqlDbType.NVarChar, 255)
+        try
         {
-            Value = $"LUMI:Checkout:{requestId:N}"
-        });
-
-        var result = await command.ExecuteScalarAsync(cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (result is -1 or -2 or -3)
+            await PostgresDatabase.LockAsync(db, $"LUMI:Checkout:{requestId:N}", cancellationToken);
+        }
+        catch (DatabaseLockUnavailableException)
+        {
             throw new CheckoutBusyException();
-        if (result is not int code || code < 0)
-            throw new InvalidOperationException($"Unable to acquire the checkout lock (result: {result}).");
+        }
     }
 
     private static void ValidateRequest(CheckoutOrderRequest request)
@@ -464,5 +450,5 @@ public sealed class OrderService(ApplicationDbContext db, IPricingService? prici
     private static string? NormalizeNote(string? note) => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
 
     private static bool IsUniqueConstraintViolation(DbUpdateException exception) =>
-        exception.InnerException is SqlException { Number: 2601 or 2627 };
+        PostgresDatabase.IsUniqueViolation(exception);
 }
