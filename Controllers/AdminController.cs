@@ -56,7 +56,8 @@ public sealed class AdminController(
         input.Email = email;
         var user = await userManager.FindByEmailAsync(email);
         var isAdmin = user is not null && await userManager.IsInRoleAsync(user, AdminAccessOptions.Role);
-        var result = isAdmin
+        var isDemo = user is not null && await userManager.IsInRoleAsync(user, PublicDemoAccess.AdministratorRole);
+        var result = isAdmin || isDemo
             ? await signInManager.PasswordSignInAsync(user!, input.Password!, isPersistent: false, lockoutOnFailure: true)
             : Microsoft.AspNetCore.Identity.SignInResult.Failed;
         if (!result.Succeeded)
@@ -65,6 +66,9 @@ public sealed class AdminController(
             ClearPostedPassword();
             return View(input);
         }
+
+        if (isDemo)
+            return RedirectToAction(nameof(PublicDemoController.Analytics), "PublicDemo");
 
         return Url.IsLocalUrl(input.ReturnUrl) ? LocalRedirect(input.ReturnUrl!) : RedirectToAction(nameof(Analytics));
     }

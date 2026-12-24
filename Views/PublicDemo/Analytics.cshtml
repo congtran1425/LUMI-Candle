@@ -1,0 +1,73 @@
+@using System.Globalization
+@using LUMI_Candle.Models.Database
+@model PublicDemoDashboard
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Thống kê bán hàng mẫu";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var completed = Model.Orders.Where(order => order.Status == OrderStatuses.Completed).ToArray();
+    string Money(decimal total) => total.ToString("N0", vi) + " ₫";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-analytics.css" asp-append-version="true" />
+}
+
+<div class="analytics">
+    <header class="analytics-header">
+        <div>
+            <h1>Thống kê bán hàng mẫu</h1>
+            <p class="analytics-period-text">Tài khoản dùng thử có quyền xem dữ liệu minh họa.</p>
+        </div>
+        <nav class="analytics-segmented analytics-period" aria-label="Khoảng thời gian">
+            @foreach (var days in AdminAnalyticsPage.Periods)
+            {
+                <a asp-action="Analytics" asp-route-days="@days" aria-current="@(days == Model.Days ? "true" : null)">@days ngày</a>
+            }
+        </nav>
+    </header>
+
+    <section class="analytics-metrics" aria-label="Chỉ số bán hàng mẫu">
+        <div class="analytics-card analytics-metric">
+            <h2 class="fs-6">Doanh thu mẫu</h2>
+            <p class="analytics-metric-value">@Money(completed.Sum(order => order.Total))</p>
+        </div>
+        <div class="analytics-card analytics-metric">
+            <h2 class="fs-6">Đơn hàng mẫu</h2>
+            <p class="analytics-metric-value">@Model.Orders.Count</p>
+        </div>
+        <div class="analytics-card analytics-metric">
+            <h2 class="fs-6">Đơn đã hoàn tất</h2>
+            <p class="analytics-metric-value">@completed.Length</p>
+        </div>
+        <div class="analytics-card analytics-metric">
+            <h2 class="fs-6">Giá trị đơn trung bình</h2>
+            <p class="analytics-metric-value">@(completed.Length > 0 ? Money(completed.Average(order => order.Total)) : "—")</p>
+        </div>
+    </section>
+
+    <section class="analytics-card analytics-panel mt-4" aria-labelledby="demo-orders-title">
+        <div class="analytics-panel-heading">
+            <h2 id="demo-orders-title">Đơn hàng mẫu</h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr><th scope="col">Mã đơn</th><th scope="col">Sản phẩm</th><th scope="col">Ngày đặt</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Tổng tiền</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model.Orders)
+                    {
+                        <tr>
+                            <th scope="row">@order.Code</th>
+                            <td>@order.Product</td>
+                            <td>@order.Date.ToString("dd/MM/yyyy", vi)</td>
+                            <td>@OrderStatuses.Label(order.Status)</td>
+                            <td class="text-end text-nowrap">@Money(order.Total)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
