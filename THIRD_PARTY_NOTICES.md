@@ -19,4 +19,4 @@ Giao diện tải Be Vietnam Pro, Cormorant Garamond và Plus Jakarta Sans qua G
 
 ## Tài sản thương hiệu và nội dung
 
-Logo, nhận diện LUMI Candle, hình ảnh sản phẩm, ảnh minh họa, ảnh chụp giao diện, audio và video cần được đánh giá theo nguồn và quyền sử dụng của từng tệp. Điều khoản dành cho mã nguồn của dự án không tự cấp quyền dùng thương hiệu hay phân phối lại các tài sản này. Trước khi đưa một tài sản vào bản phân phối công khai, ghi nguồn, chủ thể có quyền, giấy phép hoặc văn bản cho phép phân phối lại.
+Nhóm 04 xác nhận quyền phân phối các tài sản ảnh, audio và video được liệt kê tại [giấy phép tài sản](MEDIA_LICENSE.md). Nhiều ảnh và video được nhóm thực hiện với sự hỗ trợ của công cụ AI. Giữ ghi công và điều khoản riêng nếu một tài sản có thông báo kèm theo. Logo và nhận diện LUMI Candle, ảnh chụp giao diện trong tài liệu và nội dung do người dùng tải lên chỉ áp dụng giấy phép tài sản nếu được nêu cụ thể.

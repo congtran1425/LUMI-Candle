@@ -41,4 +41,4 @@ GitHub Actions kiểm thử trên SQL Server và đóng gói bản phát hành t
 
 ## Giấy phép
 
-Mã nguồn và tài liệu kỹ thuật do nhóm đóng góp được cấp phép theo [MIT](LICENSE). Các thành phần bên thứ ba và tài sản nhận diện, hình ảnh, âm thanh, video áp dụng điều khoản của chủ thể tương ứng. Xem [ghi nhận quyền đối với thành phần và tài sản](THIRD_PARTY_NOTICES.md).
+Mã nguồn và tài liệu kỹ thuật do nhóm đóng góp được cấp phép theo [MIT](LICENSE). Ảnh, video và âm thanh được liệt kê trong [giấy phép tài sản](MEDIA_LICENSE.md) áp dụng CC BY 4.0 trong phạm vi quyền nhóm có thể cấp. Xem [ghi nhận quyền đối với thành phần và tài sản khác](THIRD_PARTY_NOTICES.md).
