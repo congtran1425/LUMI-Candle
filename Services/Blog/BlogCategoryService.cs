@@ -109,10 +109,11 @@ public sealed class BlogCategoryService(ApplicationDbContext db, BlogMediaStorag
             await articles.ExecuteUpdateAsync(setters => setters.SetProperty(x => x.BlogCategoryId, destination.Id)
                 .SetProperty(x => x.Category, destination.Name), token);
         }
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE dbo.RelaxArticles
-            SET WorkingDraftJson = JSON_MODIFY(WorkingDraftJson, '$.categoryId', {moveTo})
-            WHERE TRY_CONVERT(int, JSON_VALUE(WorkingDraftJson, '$.categoryId')) = {id};
+        await db.Database.ExecuteSqlInterpolatedAsync($$"""
+            UPDATE "RelaxArticles"
+            SET "WorkingDraftJson" = jsonb_set("WorkingDraftJson"::jsonb, '{categoryId}',
+                COALESCE(to_jsonb(CAST({{moveTo}} AS integer)), 'null'::jsonb))::text
+            WHERE "WorkingDraftJson"::jsonb ->> 'categoryId' = CAST({{id}} AS text);
             """, token);
         db.BlogCategories.Remove(category);
         await db.SaveChangesAsync(token);

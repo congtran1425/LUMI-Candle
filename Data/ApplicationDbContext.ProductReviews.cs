@@ -14,8 +14,8 @@ public sealed partial class ApplicationDbContext
         var reviews = modelBuilder.Entity<ProductReview>();
         reviews.ToTable("ProductReviews", table =>
         {
-            table.HasCheckConstraint("CK_ProductReviews_Rating", "[Rating] BETWEEN 1 AND 5");
-            table.HasCheckConstraint("CK_ProductReviews_HelpfulCount", "[HelpfulCount] >= 0");
+            table.HasCheckConstraint("CK_ProductReviews_Rating", "\"Rating\" BETWEEN 1 AND 5");
+            table.HasCheckConstraint("CK_ProductReviews_HelpfulCount", "\"HelpfulCount\" >= 0");
         });
         reviews.HasKey(review => review.ProductReviewId);
         reviews.HasOne<Product>().WithMany().HasForeignKey(review => review.ProductId).OnDelete(DeleteBehavior.Restrict);
@@ -29,13 +29,13 @@ public sealed partial class ApplicationDbContext
         reviews.Property(review => review.Comment).HasMaxLength(1000);
         reviews.Property(review => review.ImagePaths).HasMaxLength(400);
         reviews.Property(review => review.AdminReply).HasMaxLength(1000);
-        reviews.Property(review => review.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+        reviews.Property(review => review.CreatedAt).HasDefaultValueSql("now()");
 
         var votes = modelBuilder.Entity<ProductReviewVote>();
         votes.HasKey(vote => new { vote.ProductReviewId, vote.CustomerUserId });
         votes.HasOne<ProductReview>().WithMany(review => review.Votes)
             .HasForeignKey(vote => vote.ProductReviewId).OnDelete(DeleteBehavior.Cascade);
         votes.HasOne<CustomerUser>().WithMany().HasForeignKey(vote => vote.CustomerUserId).OnDelete(DeleteBehavior.Restrict);
-        votes.Property(vote => vote.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+        votes.Property(vote => vote.CreatedAt).HasDefaultValueSql("now()");
     }
 }

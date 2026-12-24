@@ -44,7 +44,7 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddMemoryCache();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
-builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddIdentity<CustomerUser, IdentityRole>(options =>
     {
         options.User.RequireUniqueEmail = true;

@@ -36,16 +36,22 @@ appsettings.Production.json
 appsettings.*.local.json
 *.env
 *.env.*
+*.pem
+*.key
+*.pfx
+*.p12
 
 # 4. Đặc thù dự án TMĐT: File uploads / Media do Admin & Khách hàng tải lên
 # (Không đưa ảnh sản phẩm upload lúc chạy web vào Git tránh phình to repo)
 wwwroot/uploads/*
 !wwwroot/uploads/.gitkeep
 /App_Data/product-images/
+/App_Data/review-images/
 
 # 5. Cơ sở dữ liệu cục bộ (Local Database / SQLite)
 *.mdf
 *.ldf
+*.bak
 *.db
 *.db-shm
 *.db-wal

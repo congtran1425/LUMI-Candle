@@ -63,14 +63,6 @@ public sealed class ProductImageLibrary(ApplicationDbContext db, ProductImageSto
     // Product saves can run together. Deletion must wait until every pending reference is committed.
     internal Task LockForSaveAsync(CancellationToken cancellationToken) => LockAsync(false, cancellationToken);
 
-    private Task LockAsync(bool exclusive, CancellationToken cancellationToken)
-    {
-        var mode = exclusive ? "Exclusive" : "Shared";
-        return db.Database.ExecuteSqlInterpolatedAsync($"""
-            DECLARE @result int;
-            EXEC @result = sys.sp_getapplock @Resource = N'LumiProductImages', @LockMode = {mode},
-                @LockOwner = 'Transaction', @LockTimeout = 5000;
-            IF @result < 0 THROW 51011, 'Product image library is busy.', 1;
-            """, cancellationToken);
-    }
+    private Task LockAsync(bool exclusive, CancellationToken cancellationToken) =>
+        PostgresDatabase.LockAsync(db, "LumiProductImages", cancellationToken, shared: !exclusive);
 }

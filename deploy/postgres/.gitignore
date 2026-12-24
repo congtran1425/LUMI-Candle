@@ -1,0 +1,6 @@
+.env
+secrets/
+keys/
+product-images/
+review-images/
+backups/

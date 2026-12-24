@@ -45,7 +45,6 @@ public sealed class AdminCustomerService(
     ILogger<AdminCustomerService> logger)
 {
     private const int PageSize = 20;
-    private const string SearchCollation = "Latin1_General_100_CI_AI";
 
     public async Task<AdminCustomerPage> GetPageAsync(
         string? tab, string? query, string? sort, int page, CancellationToken cancellationToken)
@@ -61,9 +60,9 @@ public sealed class AdminCustomerService(
         {
             keyword = keyword[..Math.Min(keyword.Length, 120)];
             var phoneQuery = PhoneNumber.Normalize(keyword) ?? (keyword.All(char.IsAsciiDigit) ? keyword : null);
-            matches = all.Where(customer => EF.Functions.Collate(customer.Name, SearchCollation).Contains(keyword)
-                || EF.Functions.Collate(customer.DisplayName, SearchCollation).Contains(keyword)
-                || (customer.Email != null && EF.Functions.Collate(customer.Email, SearchCollation).Contains(keyword))
+            matches = all.Where(customer => PostgresDatabase.Fold(customer.Name).Contains(PostgresDatabase.Fold(keyword))
+                || PostgresDatabase.Fold(customer.DisplayName).Contains(PostgresDatabase.Fold(keyword))
+                || (customer.Email != null && PostgresDatabase.Fold(customer.Email).Contains(PostgresDatabase.Fold(keyword)))
                 || (phoneQuery != null && customer.SearchPhone != null && customer.SearchPhone.Contains(phoneQuery)));
             matchingStats = await GetStatsAsync(matches, recentCutoff, cancellationToken);
         }

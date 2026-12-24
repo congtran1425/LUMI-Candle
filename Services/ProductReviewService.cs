@@ -1,7 +1,6 @@
 using System.Globalization;
 using LUMI_Candle.Data;
 using LUMI_Candle.Models.Database;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace LUMI_Candle.Services;
@@ -68,8 +67,8 @@ public sealed class ProductReviewService(ApplicationDbContext db, ReviewImageSto
         {
             search = search[..Math.Min(150, search.Length)];
             reviews = reviews.Where(review =>
-                EF.Functions.Collate(review.ReviewerName, "Latin1_General_100_CI_AI").Contains(search) ||
-                EF.Functions.Collate(review.Comment, "Latin1_General_100_CI_AI").Contains(search) ||
+                PostgresDatabase.Fold(review.ReviewerName).Contains(PostgresDatabase.Fold(search)) ||
+                PostgresDatabase.Fold(review.Comment).Contains(PostgresDatabase.Fold(search)) ||
                 review.OrderItem.Order.OrderCode.Contains(search));
         }
         return ReadPageAsync(productId, reviews, sort, page, 10, null, admin: true, ct);
@@ -157,7 +156,7 @@ public sealed class ProductReviewService(ApplicationDbContext db, ReviewImageSto
             logger.LogWarning(exception, "Could not save a product review image.");
             throw new ProductReviewException("Chưa lưu được ảnh đánh giá. Bạn hãy thử lại.");
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (PostgresDatabase.IsUniqueViolation(exception))
         {
             CleanFiles(paths);
             throw new ProductReviewException("Bạn đã đánh giá sản phẩm trong lần mua này.");

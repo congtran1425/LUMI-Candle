@@ -15,7 +15,7 @@ public sealed partial class ApplicationDbContext
         items.HasIndex(item => new { item.CustomerUserId, item.ProductId }).IsUnique();
         items.HasIndex(item => item.ProductId);
         items.Property(item => item.CustomerUserId).HasMaxLength(450);
-        items.Property(item => item.CreatedAt).HasColumnType("datetime2").HasDefaultValueSql("SYSUTCDATETIME()");
+        items.Property(item => item.CreatedAt).HasDefaultValueSql("now()");
         items.HasOne(item => item.CustomerUser).WithMany().HasForeignKey(item => item.CustomerUserId)
             .OnDelete(DeleteBehavior.Cascade);
         items.HasOne(item => item.Product).WithMany().HasForeignKey(item => item.ProductId)

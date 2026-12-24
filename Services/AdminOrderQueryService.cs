@@ -117,8 +117,8 @@ public sealed class AdminOrderQueryService(ApplicationDbContext db, TimeProvider
         {
             keyword = keyword[..Math.Min(keyword.Length, 120)];
             orders = orders.Where(order =>
-                EF.Functions.Collate(order.OrderCode, "Latin1_General_100_CI_AI").Contains(keyword) ||
-                EF.Functions.Collate(order.RecipientName, "Latin1_General_100_CI_AI").Contains(keyword) ||
+                PostgresDatabase.Fold(order.OrderCode).Contains(PostgresDatabase.Fold(keyword)) ||
+                PostgresDatabase.Fold(order.RecipientName).Contains(PostgresDatabase.Fold(keyword)) ||
                 order.Phone.Contains(keyword));
         }
 

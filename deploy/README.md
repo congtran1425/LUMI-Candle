@@ -1,6 +1,6 @@
 # Chạy thử LUMI Candle bằng Docker
 
-Gói web dành cho Docker Linux `amd64`. Để xem thử trên máy cá nhân, dùng Docker Desktop ở chế độ Linux containers hoặc Docker Engine với Compose hỗ trợ `env_file.format: raw`. Bản thử chỉ dùng danh mục mẫu. Image không chứa SQL Server, dữ liệu khách hàng, mật khẩu hay cấu hình SMTP cá nhân.
+Gói web dành cho Docker Linux `amd64`. Để xem thử trên máy cá nhân, dùng Docker Desktop ở chế độ Linux containers hoặc Docker Engine với Compose hỗ trợ `env_file.format: raw`. Bản thử chỉ dùng danh mục mẫu. Image không chứa PostgreSQL, dữ liệu khách hàng, mật khẩu hay cấu hình SMTP cá nhân.
 
 ## Mở bản xem thử
 
@@ -29,13 +29,9 @@ Bản thử hiển thị sản phẩm, giỏ hàng và các biểu mẫu. Đăng
 docker compose -p lumi-preview --env-file preview.env down
 ```
 
-## Khi đã có SQL Server
+## Triển khai PostgreSQL
 
-1. Tạo hoặc chọn cơ sở dữ liệu SQL Server riêng cho LUMI. Sao lưu nếu có dữ liệu cũ. Kiểm tra rồi chạy `lumi-migrations.sql` trên đúng database bằng SSMS hoặc sqlcmd. File này đối chiếu lịch sử migration của EF Core. Container web không tự tạo DB hay chạy migration.
-2. Tạo file `lumi.env` riêng trên máy chủ, chỉ cho người vận hành đọc. Đặt `ConnectionStrings__DefaultConnection` trỏ đến SQL Server mà container truy cập được. LocalDB của Windows và `localhost` trong container không trỏ đến SQL Server của máy chủ. Dùng mỗi dòng một cặp `TÊN=giá trị`, không bọc toàn bộ giá trị bằng dấu nháy. Giữ các cờ Database mặc định và không dùng `preview.conf` cho dữ liệu thật.
-3. Tạo `release.env` chỉ chứa dòng `LUMI_IMAGE=...` sao chép từ `preview.env`. Chạy `docker compose -p lumi-candle --env-file release.env up -d` sau khi dừng bản thử. File `lumi.env` là cấu hình mặc định của dịch vụ web. Không đưa hai file cấu hình thật vào gói phát hành hay Git.
-4. Khi dùng quên mật khẩu, cấu hình `PasswordReset__PublicOrigin` bằng địa chỉ HTTPS thực, cùng với `Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__EnableSsl`, `Email__Smtp__From`, `Email__Smtp__Username` và `Email__Smtp__Password` trong môi trường chạy. Thử lại liên kết từ thiết bị nhận email.
-5. Trước khi cho người dùng truy cập, cần thiết lập HTTPS, kiểm tra proxy, sao lưu DB và bảo vệ volume `keys`. ASP.NET Core lưu khóa Data Protection trong volume này qua các lần tạo lại container. Bản thử chưa cấu hình mã hóa khóa khi lưu. Giữ nguyên tên project Compose và không xóa volume khi nâng cấp.
+Gói phát hành cung cấp lumi-migrations.sql dành cho PostgreSQL. Container web cần chuỗi kết nối đến database đã áp dụng migration. Xem [cấu hình máy chủ và quy trình chuyển dữ liệu](postgres/README.md).
 
 ## Đóng gói lại từ mã nguồn
 

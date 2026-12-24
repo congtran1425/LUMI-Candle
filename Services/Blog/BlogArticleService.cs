@@ -301,7 +301,8 @@ public sealed class BlogArticleService(ApplicationDbContext db, BlogMediaStorage
     {
         var search = BlogInput.Text(q, 120, "Tìm sản phẩm");
         var matches = db.Products.AsNoTracking().Where(p => p.IsActive &&
-                (p.Name.Contains(search) || p.SKU.Contains(search)))
+                (PostgresDatabase.Fold(EF.Functions.Collate(p.Name, "C")).Contains(PostgresDatabase.Fold(search)) ||
+                 PostgresDatabase.Fold(EF.Functions.Collate(p.SKU, "C")).Contains(PostgresDatabase.Fold(search))))
             .OrderBy(p => p.Name).ThenBy(p => p.ProductId).Take(20);
         return await QueryProducts(matches).ToListAsync(token);
     }

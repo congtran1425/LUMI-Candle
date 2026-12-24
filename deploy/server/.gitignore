@@ -2,6 +2,7 @@ secrets/
 sql-data/
 keys/
 product-images/
+review-images/
 .env
 *.pem
 *.json
