@@ -1,0 +1,44 @@
+# LUMI Candle
+
+LUMI Candle là website thương mại điện tử bán nến thơm và bộ quà tặng do Nhóm 04 phát triển trong môn Phát triển ứng dụng web. Dự án dùng ASP.NET Core MVC, Razor, Entity Framework Core và SQL Server.
+
+- Khách hàng có thể tìm nến theo nhóm hương, chọn biến thể, lưu sản phẩm yêu thích và đặt hàng.
+- Quản trị viên quản lý danh mục, tồn kho, đơn hàng, ưu đãi và bài viết Góc thư giãn.
+- Checkout hỗ trợ COD và tích hợp ZaloPay Sandbox. Giao dịch Sandbox phục vụ kiểm thử.
+
+## Chạy trên máy phát triển
+
+Cài [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0), Git và SQL Server. Trên Windows, cấu hình mặc định dùng SQL Server LocalDB. Trên hệ điều hành khác, cấu hình một máy SQL Server mà ứng dụng có thể kết nối. Xem [hướng dẫn về cơ sở dữ liệu](docs/DB_V1_SETUP_AND_TESTING.md).
+
+```sh
+git clone https://github.com/congtran1425/LUMI-Candle.git
+cd LUMI-Candle
+dotnet restore
+dotnet tool restore
+dotnet ef database update
+dotnet run
+```
+
+Mở địa chỉ được in trong terminal. Migration tạo lược đồ và danh mục mẫu trên cơ sở dữ liệu mới. Để thử quyền Admin bằng tài khoản cục bộ, xem [cách cấp tài khoản và bật xác thực](docs/ISSUE_10_ADMIN_AUTH.md).
+
+Khai báo chuỗi kết nối qua `ConnectionStrings__DefaultConnection` hoặc kho bí mật của môi trường chạy. SMTP và ZaloPay là tùy chọn, mỗi môi trường dùng cấu hình riêng. Xem [hướng dẫn cấu hình email](docs/ISSUE_15_CUSTOMER_PASSWORD_RESET.md) và [hướng dẫn đóng gói Docker](deploy/README.md).
+
+## Kiểm thử
+
+Chọn cơ sở dữ liệu riêng cho kiểm thử, trỏ `ConnectionStrings__DefaultConnection` vào đó và áp dụng migration trước khi chạy bộ tích hợp. Cần Node.js để chạy kiểm thử mô-đun trình duyệt.
+
+```sh
+dotnet ef database update
+dotnet test tests/DatabaseV1.WebIntegration/DatabaseV1.WebIntegration.csproj --configuration Release
+node --test tests/DatabaseV1.Browser/*.test.mjs
+```
+
+GitHub Actions kiểm thử trên SQL Server và đóng gói bản phát hành từ nhánh triển khai. Chi tiết hạ tầng nằm trong [hướng dẫn vận hành](deploy/server/README.md).
+
+## Đóng góp
+
+Đọc [hướng dẫn đóng góp](CONTRIBUTING.md), [quy tắc ứng xử](CODE_OF_CONDUCT.md) và [chính sách báo lỗi bảo mật](SECURITY.md). Xem [ghi nhận giấy phép bên thứ ba và quyền đối với tài sản](THIRD_PARTY_NOTICES.md).
+
+## Giấy phép
+
+Mã nguồn và tài liệu kỹ thuật do nhóm đóng góp được cấp phép theo [MIT](LICENSE). Các thành phần bên thứ ba và tài sản nhận diện, hình ảnh, âm thanh, video áp dụng điều khoản của chủ thể tương ứng. Xem [ghi nhận quyền đối với thành phần và tài sản](THIRD_PARTY_NOTICES.md).
